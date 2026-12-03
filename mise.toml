@@ -10,6 +10,10 @@ pkl = "0.33.1"
 hk = "2.15.0"
 shellcheck = "0.11.0"
 
+# Evaluating the pinned hk package needs a CA bundle in some environments.
+# Set HK_HOOKS_PKL_CA to the bundle path to use one. When it is unset and the
+# agent proxy bundle exists, that bundle is used. TLS verification stays on.
+
 [tasks."test:shell"]
 description = "Run the ShellSpec suite under sh, bash, and zsh"
 run = '''
@@ -26,8 +30,10 @@ exit "$status"
 description = "Evaluate every Pkl module and run shellcheck"
 run = '''
 set -e
+ca="${HK_HOOKS_PKL_CA:-}"
+if [ -z "$ca" ] && [ -f /root/.ccr/ca-bundle.crt ]; then ca=/root/.ccr/ca-bundle.crt; fi
 for f in PklProject $(find . -name '*.pkl' -not -path './.git/*' -not -path './.pkl-*' | sort); do
-  pkl eval "$f" >/dev/null
+  pkl eval ${ca:+--ca-certificates "$ca"} "$f" >/dev/null
 done
 files=$(find . -name '*.sh' -not -path './.git/*' | sort)
 # shellcheck disable=SC2086
@@ -37,8 +43,10 @@ shellcheck $files
 [tasks."test:pkl"]
 description = "Run the Pkl tests"
 run = '''
+ca="${HK_HOOKS_PKL_CA:-}"
+if [ -z "$ca" ] && [ -f /root/.ccr/ca-bundle.crt ]; then ca=/root/.ccr/ca-bundle.crt; fi
 if find . -name '*.test.pkl' -not -path './.git/*' | grep -q .; then
-  pkl test $(find . -name '*.test.pkl' -not -path './.git/*' | sort)
+  pkl test ${ca:+--ca-certificates "$ca"} $(find . -name '*.test.pkl' -not -path './.git/*' | sort)
 else
   echo "no Pkl tests yet"
 fi

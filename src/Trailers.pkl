@@ -1,0 +1,21 @@
+/// The commit-msg steps that add the Hooks-Config and Hooks-Skipped trailers.
+module Trailers
+
+import "package://github.com/jdx/hk/releases/download/v2.15.0/hk@2.15.0#/Config.pkl" as hk
+import "Script.pkl"
+
+/// Prepares the script's first argument. hk renders `{{commit_msg_file}}` to a
+/// path relative to the repository root, which is the working directory of the
+/// step. The single quotes keep the shell from interpreting the path, and the
+/// script itself never contains a template marker.
+local const argument = "set -- '{{commit_msg_file}}'\n"
+
+/// The steps, keyed by step id.
+steps: Mapping<String, hk.Step> = new {
+  ["add-config-trailer"] {
+    check = argument + Script.load("scripts/add-config-trailer.sh")
+  }
+  ["add-skipped-trailer"] {
+    check = argument + Script.load("scripts/add-skipped-trailer.sh")
+  }
+}

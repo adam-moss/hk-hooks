@@ -1,0 +1,34 @@
+amends "pkl:test"
+
+import "../../src/Trailers.pkl"
+
+local argument = "set -- '{{commit_msg_file}}'\n"
+
+local function scriptText(path: String): String = read("../../src/scripts/\(path)").text
+
+// Template markers other than hk's own message file variable are forbidden.
+local function foreignMarkers(text: String): Boolean =
+  text.replaceAll("{{commit_msg_file}}", "").contains("{{") ||
+  text.replaceAll("{{commit_msg_file}}", "").contains("{%")
+
+facts {
+  ["both steps exist"] {
+    Trailers.steps.keys == Set("add-config-trailer", "add-skipped-trailer")
+  }
+  ["add-config-trailer runs the script text with the message file argument"] {
+    Trailers.steps["add-config-trailer"].check == argument + scriptText("add-config-trailer.sh")
+  }
+  ["add-skipped-trailer runs the script text with the message file argument"] {
+    Trailers.steps["add-skipped-trailer"].check == argument + scriptText("add-skipped-trailer.sh")
+  }
+  ["the scripts themselves hold no template marker"] {
+    !scriptText("add-config-trailer.sh").contains("{{")
+    !scriptText("add-skipped-trailer.sh").contains("{{")
+    !scriptText("add-config-trailer.sh").contains("{%")
+    !scriptText("add-skipped-trailer.sh").contains("{%")
+  }
+  ["no step holds a marker other than the message file variable"] {
+    Trailers.steps.toMap().values.every((s) -> !foreignMarkers(s.check as String))
+    Trailers.steps.toMap().values.every((s) -> (s.check as String).contains("{{commit_msg_file}}"))
+  }
+}

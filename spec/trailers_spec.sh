@@ -1,0 +1,356 @@
+# shellcheck shell=sh
+# shellcheck disable=SC2016,SC2034
+# SC2016: ShellSpec hooks and the generated hook scripts need literal single-quoted code.
+# SC2034: the script paths are used by the spec blocks, which shellcheck cannot see.
+
+# Specs for the commit-msg trailer scripts. Real git decides when the hook
+# fires, as recorded in docs/hk-behaviour.md: a new commit and an amend fire
+# it, a rebase reword fires it (through a child amend), a rebase pick does
+# not, and an edit stop followed by an amend fires it.
+
+CONFIG_SCRIPT="$SHELLSPEC_PROJECT_ROOT/src/scripts/add-config-trailer.sh"
+SKIPPED_SCRIPT="$SHELLSPEC_PROJECT_ROOT/src/scripts/add-skipped-trailer.sh"
+
+sha256_of() {
+  if command -v sha256sum >/dev/null 2>&1; then
+    sha256sum "$1" | cut -d ' ' -f 1
+  else
+    shasum -a 256 "$1" | cut -d ' ' -f 1
+  fi
+}
+
+# prepare <script> <skip-json>: a throwaway repository whose path contains a
+# space, an hk.pkl with known content, a fake hk on PATH that answers
+# `hk config get skip_steps`, and a real commit-msg hook running the script
+# with the shell that runs the spec.
+prepare() {
+  P_ROOT=$(mktemp -d)
+  P_REPO="$P_ROOT/repo with space"
+  mkdir -p "$P_REPO" "$P_ROOT/bin"
+  git init --quiet "$P_REPO"
+  git -C "$P_REPO" config user.name 'hk-hooks test'
+  git -C "$P_REPO" config user.email 'hk-hooks-test@example.invalid'
+  git -C "$P_REPO" config commit.gpgsign false
+  printf 'amends "x"\n// known content\n' >"$P_REPO/hk.pkl"
+  {
+    printf '%s\n' '#!/bin/sh'
+    printf '%s\n' 'if [ "$1 $2 $3" = "config get skip_steps" ]; then'
+    printf "  printf '%%s\\\\n' '%s'\\n" "$2"
+    printf '%s\n' '  exit 0'
+    printf '%s\n' 'fi'
+    printf '%s\n' 'exit 1'
+  } >"$P_ROOT/bin/hk"
+  chmod +x "$P_ROOT/bin/hk"
+  P_SCRIPT=$1
+  {
+    printf '%s\n' '#!/bin/sh'
+    printf '%s\n' 'echo run >>"$(git rev-parse --git-dir)/hook-runs"'
+    printf '"%s" "%s" "$1"\n' "$SHELLSPEC_SHELL" "$P_SCRIPT"
+  } >"$P_REPO/.git/hooks/commit-msg"
+  chmod +x "$P_REPO/.git/hooks/commit-msg"
+  P_PATH="$P_ROOT/bin:$PATH"
+  : >"$P_REPO/.git/hook-runs"
+}
+
+cleanup() { rm -rf "$P_ROOT"; }
+
+# g <git args>: git in the repository, fake hk first on PATH, nothing waits.
+g() {
+  : "${P_REPO:?prepare has not run}"
+  PATH="$P_PATH" GIT_EDITOR=true GIT_SEQUENCE_EDITOR=true git -C "$P_REPO" "$@"
+}
+
+msg_of() { : "${P_REPO:?prepare has not run}"; git -C "$P_REPO" log -1 --format=%B "$1"; }
+
+runs() { wc -l <"$P_REPO/.git/hook-runs" | tr -d ' '; }
+
+count() { grep -c -- "$1" || true; }
+
+# summary <rev>: counts of each trailer in the message of a commit.
+summary() {
+  m=$(msg_of "$1")
+  printf '%s: config=%s skipped_a=%s skipped_b=%s\n' "$1" \
+    "$(printf '%s\n' "$m" | count '^Hooks-Config: ')" \
+    "$(printf '%s\n' "$m" | count '^Hooks-Skipped: a$')" \
+    "$(printf '%s\n' "$m" | count '^Hooks-Skipped: b$')"
+}
+
+# Rewrites the first pick of the todo list to the given verb.
+seq_editor() {
+  printf '#!/bin/sh\nsed "1s/^pick/%s/" "$1" >"$1.new" && mv "$1.new" "$1"\n' "$1" >"$P_ROOT/seq.sh"
+  chmod +x "$P_ROOT/seq.sh"
+}
+
+# Two plain commits on topic, made without hooks, replayed onto a moved main
+# so a rebase performs real cherry-picks.
+rebase_setup() {
+  echo base >"$P_REPO/base.txt"
+  g add base.txt hk.pkl
+  g commit --quiet --no-verify -m base
+  g checkout --quiet -b topic
+  echo 1 >"$P_REPO/t1.txt"; g add t1.txt; g commit --quiet --no-verify -m t1
+  echo 2 >"$P_REPO/t2.txt"; g add t2.txt; g commit --quiet --no-verify -m t2
+  g checkout --quiet -B main "$(git -C "$P_REPO" rev-list --max-parents=0 topic)"
+  echo ahead >"$P_REPO/ahead.txt"; g add ahead.txt; g commit --quiet --no-verify -m ahead
+  g checkout --quiet topic
+  : >"$P_REPO/.git/hook-runs"
+}
+
+rebase_with() { # rebase_with <editor program>
+  PATH="$P_PATH" GIT_EDITOR=true GIT_SEQUENCE_EDITOR="$1" git -C "$P_REPO" rebase --quiet -i main >/dev/null 2>&1
+}
+
+scenario_direct_twice() {
+  printf 'subject\n\nbody\n' >"$P_ROOT/msg file.txt"
+  (cd "$P_REPO" && PATH="$P_PATH" run_hook "$P_SCRIPT" "$P_ROOT/msg file.txt") || return 1
+  (cd "$P_REPO" && PATH="$P_PATH" run_hook "$P_SCRIPT" "$P_ROOT/msg file.txt") || return 1
+  cat "$P_ROOT/msg file.txt"
+}
+
+scenario_commit() {
+  echo a >"$P_REPO/a.txt"
+  g add a.txt hk.pkl
+  g commit --quiet -m first
+  summary HEAD
+  echo "runs=$(runs)"
+}
+
+scenario_amend() {
+  echo a >"$P_REPO/a.txt"
+  g add a.txt hk.pkl
+  g commit --quiet -m first
+  g commit --quiet --amend --no-edit
+  g commit --quiet --amend --no-edit
+  summary HEAD
+  echo "runs=$(runs)"
+}
+
+scenario_reword() {
+  rebase_setup
+  seq_editor reword
+  rebase_with "$P_ROOT/seq.sh"
+  summary HEAD~1
+  summary HEAD
+  echo "runs=$(runs)"
+}
+
+scenario_reword_twice() {
+  rebase_setup
+  seq_editor reword
+  rebase_with "$P_ROOT/seq.sh"
+  g checkout --quiet -B main HEAD~2
+  g checkout --quiet topic
+  : >"$P_REPO/.git/hook-runs"
+  rebase_with "$P_ROOT/seq.sh"
+  summary HEAD~1
+  echo "runs=$(runs)"
+}
+
+scenario_pick() {
+  rebase_setup
+  rebase_with true
+  summary HEAD~1
+  summary HEAD
+  echo "runs=$(runs)"
+}
+
+# Commits made through the hook carry trailers; a later pick keeps them.
+scenario_pick_keeps() {
+  echo base >"$P_REPO/base.txt"; g add base.txt hk.pkl; g commit --quiet -m base
+  g checkout --quiet -b side
+  echo 1 >"$P_REPO/t1.txt"; g add t1.txt; g commit --quiet -m t1
+  g checkout --quiet -B main "$(git -C "$P_REPO" rev-list --max-parents=0 side)"
+  echo ahead >"$P_REPO/ahead.txt"; g add ahead.txt; g commit --quiet --no-verify -m ahead
+  g checkout --quiet side
+  before=$(msg_of HEAD)
+  : >"$P_REPO/.git/hook-runs"
+  rebase_with true
+  [ "$before" = "$(msg_of HEAD)" ] && echo unchanged
+  summary HEAD
+  echo "runs=$(runs)"
+}
+
+scenario_edit() {
+  rebase_setup
+  seq_editor edit
+  rebase_with "$P_ROOT/seq.sh"
+  echo "runs after stop=$(runs)"
+  g commit --quiet --amend --no-edit
+  PATH="$P_PATH" GIT_EDITOR=true git -C "$P_REPO" rebase --continue >/dev/null 2>&1
+  summary HEAD~1
+  summary HEAD
+  echo "runs=$(runs)"
+}
+
+# shared_assertions: expectations that depend on the trailer under test are
+# written in each Describe below; the firing counts are the same for both.
+
+Describe 'add-config-trailer.sh'
+  BeforeEach 'prepare "$CONFIG_SCRIPT" "[]"'
+  AfterEach 'cleanup'
+
+  It 'adds the digest of hk.pkl once after two runs, with spaces in both paths'
+    digest_ok() {
+      out=$(scenario_direct_twice) || return 1
+      want="Hooks-Config: $(sha256_of "$P_REPO/hk.pkl")"
+      [ "$(printf '%s\n' "$out" | grep -c -x -- "$want")" -eq 1 ] || return 1
+      [ "$(printf '%s\n' "$out" | grep -c '^Hooks-Config: ')" -eq 1 ] || return 1
+      printf '%s\n' "$out" | grep -q '^body$' || return 1
+      echo ok
+    }
+    When call digest_ok
+    The status should be success
+    The output should equal ok
+  End
+
+  It 'keeps only the hex digest, 64 characters'
+    digest_shape() {
+      scenario_direct_twice | grep '^Hooks-Config: ' | grep -c -E '^Hooks-Config: [0-9a-f]{64}$'
+    }
+    When call digest_shape
+    The output should equal 1
+  End
+
+  It 'adds one trailer on a new commit'
+    When call scenario_commit
+    The line 1 of output should equal 'HEAD: config=1 skipped_a=0 skipped_b=0'
+    The line 2 of output should equal 'runs=1'
+  End
+
+  It 'adds no duplicate on repeated amends'
+    When call scenario_amend
+    The line 1 of output should equal 'HEAD: config=1 skipped_a=0 skipped_b=0'
+    The line 2 of output should equal 'runs=3'
+  End
+
+  It 'adds one trailer to a reworded commit and leaves a picked one alone'
+    When call scenario_reword
+    The line 1 of output should equal 'HEAD~1: config=1 skipped_a=0 skipped_b=0'
+    The line 2 of output should equal 'HEAD: config=0 skipped_a=0 skipped_b=0'
+    The line 3 of output should equal 'runs=1'
+  End
+
+  It 'keeps one trailer when a commit is reworded a second time'
+    When call scenario_reword_twice
+    The line 1 of output should equal 'HEAD~1: config=1 skipped_a=0 skipped_b=0'
+    The line 2 of output should equal 'runs=1'
+  End
+
+  It 'does not run on a plain pick'
+    When call scenario_pick
+    The line 1 of output should equal 'HEAD~1: config=0 skipped_a=0 skipped_b=0'
+    The line 2 of output should equal 'HEAD: config=0 skipped_a=0 skipped_b=0'
+    The line 3 of output should equal 'runs=0'
+  End
+
+  It 'leaves existing trailers unchanged on a plain pick'
+    When call scenario_pick_keeps
+    The line 1 of output should equal 'unchanged'
+    The line 2 of output should equal 'HEAD: config=1 skipped_a=0 skipped_b=0'
+    The line 3 of output should equal 'runs=0'
+  End
+
+  It 'behaves like an amend after an edit stop'
+    When call scenario_edit
+    The line 1 of output should equal 'runs after stop=0'
+    The line 2 of output should equal 'HEAD~1: config=1 skipped_a=0 skipped_b=0'
+    The line 3 of output should equal 'HEAD: config=0 skipped_a=0 skipped_b=0'
+    The line 4 of output should equal 'runs=1'
+  End
+End
+
+Describe 'add-skipped-trailer.sh'
+  AfterEach 'cleanup'
+
+  Describe 'with an empty skip list'
+    BeforeEach 'prepare "$SKIPPED_SCRIPT" "[]"'
+
+    empty_run() {
+      printf 'subject\n\nbody\n' >"$P_ROOT/msg file.txt"
+      (cd "$P_REPO" && PATH="$P_PATH" run_hook "$P_SCRIPT" "$P_ROOT/msg file.txt")
+      rc=$?
+      cat "$P_ROOT/msg file.txt"
+      return "$rc"
+    }
+    It 'adds no trailer and exits 0'
+      When call empty_run
+      The status should be success
+      The output should not include 'Hooks-Skipped'
+      The output should include 'body'
+    End
+
+    It 'adds no trailer on a new commit'
+      When call scenario_commit
+      The line 1 of output should equal 'HEAD: config=0 skipped_a=0 skipped_b=0'
+      The line 2 of output should equal 'runs=1'
+    End
+  End
+
+  Describe 'with the list b,a,b'
+    BeforeEach 'prepare "$SKIPPED_SCRIPT" "[\"b\",\"a\",\"b\"]"'
+
+    twice() {
+      scenario_direct_twice || return 1
+      printf 'skipped_lines=%s\n' "$(scenario_direct_twice | grep -c '^Hooks-Skipped: ')"
+    }
+    It 'adds a and b once each after two runs, with spaces in both paths'
+      When call twice
+      The status should be success
+      The output should include 'Hooks-Skipped: a'
+      The output should include 'Hooks-Skipped: b'
+      The output should include 'skipped_lines=2'
+    End
+
+    It 'adds each once on a new commit'
+      When call scenario_commit
+      The line 1 of output should equal 'HEAD: config=0 skipped_a=1 skipped_b=1'
+      The line 2 of output should equal 'runs=1'
+    End
+
+    It 'adds no duplicate on repeated amends'
+      When call scenario_amend
+      The line 1 of output should equal 'HEAD: config=0 skipped_a=1 skipped_b=1'
+      The line 2 of output should equal 'runs=3'
+    End
+
+    It 'adds each once to a reworded commit and leaves a picked one alone'
+      When call scenario_reword
+      The line 1 of output should equal 'HEAD~1: config=0 skipped_a=1 skipped_b=1'
+      The line 2 of output should equal 'HEAD: config=0 skipped_a=0 skipped_b=0'
+      The line 3 of output should equal 'runs=1'
+    End
+
+    It 'keeps each once when a commit is reworded a second time'
+      When call scenario_reword_twice
+      The line 1 of output should equal 'HEAD~1: config=0 skipped_a=1 skipped_b=1'
+    End
+
+    It 'does not run on a plain pick'
+      When call scenario_pick
+      The line 3 of output should equal 'runs=0'
+    End
+
+    It 'leaves existing trailers unchanged on a plain pick'
+      When call scenario_pick_keeps
+      The line 1 of output should equal 'unchanged'
+      The line 2 of output should equal 'HEAD: config=0 skipped_a=1 skipped_b=1'
+      The line 3 of output should equal 'runs=0'
+    End
+
+    It 'behaves like an amend after an edit stop'
+      When call scenario_edit
+      The line 1 of output should equal 'runs after stop=0'
+      The line 2 of output should equal 'HEAD~1: config=0 skipped_a=1 skipped_b=1'
+      The line 3 of output should equal 'HEAD: config=0 skipped_a=0 skipped_b=0'
+      The line 4 of output should equal 'runs=1'
+    End
+  End
+
+  Describe 'with a list of one'
+    BeforeEach 'prepare "$SKIPPED_SCRIPT" "[ \"a\" ]"'
+    It 'tolerates spaces inside the list'
+      When call scenario_commit
+      The line 1 of output should equal 'HEAD: config=0 skipped_a=1 skipped_b=0'
+    End
+  End
+End
