@@ -13,7 +13,7 @@
 # test. Two caches are needed, because two evaluators are involved:
 #
 # - hk 2.15.0 evaluates hk.pkl with its own embedded evaluator (pklr). It
-#   ignores PKL_CACHE_DIR, fetches https://<host>/<path>.zip for a package://
+#   ignores PKL_CACHE_DIR (pkl does too), fetches https://<host>/<path>.zip for a package://
 #   import, and caches the ZIP at $XDG_CACHE_HOME/pklr/packages/<h>.zip with
 #   the URL in <h>.url, where <h> is the 64-bit FNV-1a hash of the URL in
 #   lower-case hexadecimal.
@@ -44,12 +44,49 @@ cache_zip() {
   printf %s "$1" >"$E2E_ROOT/xdg/pklr/packages/$ck.url"
 }
 
+# show_log <file> <title>: print a captured log to standard error, so a failed
+# set-up step names its cause instead of failing silently.
+show_log() {
+  printf '%s\n' "--- $2 ---" >&2
+  cat "$1" >&2
+  printf '%s\n' "--- end of $2 ---" >&2
+}
+
+# hash_selfcheck: the hash must reproduce the file name that hk itself wrote
+# for the pinned hk package. If hk changes its cache naming, fail with the
+# expected and found names instead of a generic hook failure later.
+hash_selfcheck() {
+  hs_url=https://github.com/jdx/hk/releases/download/v2.15.0/hk@2.15.0.zip
+  hs_expected=485cf212426096d5
+  hs_found=$(fnv1a64 "$hs_url")
+  if [ "$hs_found" != "$hs_expected" ]; then
+    printf '%s\n' "hk cache file name mismatch: expected $hs_expected.zip, computed $hs_found.zip" >&2
+    return 1
+  fi
+  hs_dir=${XDG_CACHE_HOME:-${HOME:-/nonexistent}/.cache}/pklr/packages
+  for hs_file in "$hs_dir"/*.url; do
+    [ -f "$hs_file" ] || continue
+    [ "$(cat "$hs_file")" = "$hs_url" ] || continue
+    hs_real=$(basename "$hs_file" .url)
+    if [ "$hs_real" != "$hs_found" ]; then
+      printf '%s\n' "hk cache file name mismatch: hk wrote $hs_real.zip, computed $hs_found.zip" >&2
+      return 1
+    fi
+  done
+}
+
+# install_hooks <repo> <log>: run hk install, printing the log on failure.
+install_hooks() {
+  (cd "$1" && hk install) >"$2" 2>&1 || { show_log "$2" "hk install"; return 1; }
+}
+
 # build_package: build, place in both caches, and record the package URI.
 build_package() {
   E2E_ROOT=$(mktemp -d) || return 1
   mkdir -p "$E2E_ROOT/out" "$E2E_ROOT/cache" "$E2E_ROOT/xdg/pklr/packages" || return 1
   (cd "$SHELLSPEC_PROJECT_ROOT" && pkl project package . --skip-publish-check \
-    --output-path "$E2E_ROOT/out") >"$E2E_ROOT/package.log" 2>&1 || return 1
+    --output-path "$E2E_ROOT/out") >"$E2E_ROOT/package.log" 2>&1 \
+    || { show_log "$E2E_ROOT/package.log" "pkl project package"; return 1; }
   meta=$(find "$E2E_ROOT/out" -name 'hk-hooks@*' ! -name '*.zip' ! -name '*.sha256' | head -n 1)
   [ -n "$meta" ] || return 1
   E2E_URI=$(sed -n 's/.*"packageUri": *"\([^"]*\)".*/\1/p' "$meta")
@@ -106,7 +143,7 @@ hooks {
   ["pre-push"] { steps = Hooks.prePush }
 }
 PKL
-  (cd "$E2E_REPO" && hk install) >"$E2E_ROOT/install.log" 2>&1 || return 1
+  install_hooks "$E2E_REPO" "$E2E_ROOT/install.log" || return 1
   git init --quiet --bare "$E2E_BARE" || return 1
   git -C "$E2E_BARE" config receive.advertisePushOptions true
   git -C "$E2E_REPO" remote add origin "$E2E_BARE"
@@ -121,10 +158,10 @@ trailers() {
 }
 
 setup_all() {
+  hash_selfcheck || return 1
   build_package || return 1
-  PKL_CACHE_DIR="$E2E_ROOT/cache"
   XDG_CACHE_HOME="$E2E_ROOT/xdg"
-  export PKL_CACHE_DIR XDG_CACHE_HOME
+  export XDG_CACHE_HOME
   ca=$(ca_bundle)
   if [ -n "$ca" ]; then HK_PKL_CA_CERTIFICATES="$ca"; export HK_PKL_CA_CERTIFICATES; fi
   GIT_CONFIG_GLOBAL=/dev/null; export GIT_CONFIG_GLOBAL
@@ -139,10 +176,24 @@ Describe 'end to end through real hk'
   It 'reads the packaged scripts through the pkl CLI from the package cache'
     expr='commitMsg["add-config-trailer"].check'
     packaged() { pkl eval --cache-dir "$E2E_ROOT/cache" --ca-certificates "${HK_PKL_CA_CERTIFICATES:-/dev/null}" -x "$expr" "$E2E_URI#/src/Hooks.pkl"; }
-    local_check() { (cd "$SHELLSPEC_PROJECT_ROOT" && pkl eval --ca-certificates "${HK_PKL_CA_CERTIFICATES:-/dev/null}" -x "$expr" src/Hooks.pkl); }
+    local_check() { (cd "$SHELLSPEC_PROJECT_ROOT" && pkl eval --cache-dir "$E2E_ROOT/cache" --ca-certificates "${HK_PKL_CA_CERTIFICATES:-/dev/null}" -x "$expr" src/Hooks.pkl); }
     When call packaged
     The status should be success
     The output should eq "$(local_check)"
+  End
+
+  It 'prints the hk install log when the package is missing from the cache'
+    missing_cache() {
+      XDG_CACHE_HOME="$E2E_ROOT/empty-xdg" install_hooks "$E2E_REPO" "$E2E_ROOT/missing.log"
+    }
+    # make_repo already installed with the good cache, so rebuild the
+    # repository without installing, then install against an empty cache.
+    prepare_missing() { rm -rf "$E2E_ROOT/empty-xdg"; mkdir -p "$E2E_ROOT/empty-xdg/pklr/packages"; rm -rf "$E2E_REPO/.git/hooks/commit-msg"; }
+    BeforeCall prepare_missing
+    When call missing_cache
+    The status should be failure
+    The stderr should include '--- hk install ---'
+    The stderr should include 'HTTP fetch failed'
   End
 
   It 'puts exactly one Hooks-Config trailer on a normal commit'

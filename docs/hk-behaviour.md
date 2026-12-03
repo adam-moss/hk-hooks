@@ -699,6 +699,80 @@ No file named `PWNED` exists afterwards. The scripts also refuse a message file 
 
 hk runs the steps of a hook in parallel unless told otherwise. The step field `exclusive = true` ("blocks other steps from starting until this one finishes", from the `Config.pkl` doc comment) is set on both trailer steps, because both rewrite the message file in place. The `depends` field would also serialise them but names another step, which breaks a user who enables only one of the two. With both steps exclusive and a non-empty skip list (`git config hk.skipSteps b,a`), real hk output was the run above: one `Hooks-Config` and one each of `Hooks-Skipped: a` and `Hooks-Skipped: b`. A race cannot be proven absent by output alone, so the guarantee rests on the documented meaning of `exclusive`.
 
+## Resolving a package:// import from a local build
+
+Task 7 built the package locally and consumed it through real hk. The findings below decide how any test (and the Task 8 publication) must treat package URLs. Outputs were captured on 2026-12-03 with hk 2.15.0 and pkl 0.33.1.
+
+### hk does not use pkl for hk.pkl, and it ignores `packageZipUrl`
+
+hk evaluates `hk.pkl` with an embedded evaluator (pklr), not with the `pkl` CLI. For a `package://host/path@version` import it requests `https://host/path@version.zip`, derived from the package URI. It does not read the metadata JSON, so the `packageZipUrl` in the package metadata is ignored. With no cached ZIP, `hk install` failed on the placeholder host:
+
+```text
+$ XDG_CACHE_HOME=$(mktemp -d) hk install   (hk.pkl imports package://example.invalid/hk-hooks@0.1.0#/src/Hooks.pkl)
+      Error output:
+      Eval error: HTTP fetch failed for https://example.invalid/hk-hooks@0.1.0.zip: error sending request for url (https://example.invalid/hk-hooks@0.1.0.zip)
+```
+
+Consequence for Task 8: the real `baseUri` must serve the ZIP at exactly `https://<host>/<path>@<version>.zip`, because hk ignores `packageZipUrl`. A `packageZipUrl` that differs from that URL (as the placeholder one does) works for the `pkl` CLI and fails for hk.
+
+### hk's package cache layout
+
+hk caches each downloaded ZIP under `$XDG_CACHE_HOME/pklr/packages` (default `~/.cache/pklr/packages`), named by the 64-bit FNV-1a hash of the ZIP URL as 16 lower-case hexadecimal digits. A `.url` file with the same stem holds the URL. The hash was derived, then checked against the file hk wrote:
+
+```text
+$ ls -l /root/.cache/pklr/packages
+-rw-r--r-- 1 root root     65 Dec  3 01:32 485cf212426096d5.url
+-rw-r--r-- 1 root root 181778 Dec  3 01:32 485cf212426096d5.zip
+$ cat /root/.cache/pklr/packages/485cf212426096d5.url
+https://github.com/jdx/hk/releases/download/v2.15.0/hk@2.15.0.zip
+$ fnv1a64 https://github.com/jdx/hk/releases/download/v2.15.0/hk@2.15.0.zip   (the function in spec/e2e_spec.sh)
+485cf212426096d5
+```
+
+hk reads a ZIP placed there without any network request, and does not verify it against the metadata checksum (a ZIP built locally, with no published metadata, was accepted). `spec/e2e_spec.sh` computes the hash in POSIX shell arithmetic, checks it against the real file name (`hash_selfcheck`), and fails with the expected and found names if hk changes its naming.
+
+### The pkl CLI uses a different cache, set with `--cache-dir`
+
+The `pkl` CLI keeps packages under `<cache-dir>/package-2/<host>/<path>/<name>@<version>/<name>@<version>.{json,zip}`, with the metadata JSON and the ZIP side by side:
+
+```text
+$ find /root/.cache/pkl/package-2 -type f
+/root/.cache/pkl/package-2/github.com/jdx/hk/releases/download/v2.15.0/hk@2.15.0/hk@2.15.0.zip
+/root/.cache/pkl/package-2/github.com/jdx/hk/releases/download/v2.15.0/hk@2.15.0/hk@2.15.0.json
+```
+
+The `PKL_CACHE_DIR` variable is not honoured by pkl 0.33.1. With that variable set to a pre-seeded cache and no `--cache-dir`, pkl went to the network for the package metadata:
+
+```text
+Exception when making request `GET https://example.invalid/hk-hooks@0.1.0`:
+Tunnel failed, got: 502
+```
+
+Passing `--cache-dir <dir>` made the same evaluation succeed from the cache. The string `PKL_CACHE_DIR` does appear in the hk binary, but it did not make hk's evaluator read a pkl-layout cache.
+
+### The packaged relative read works
+
+With the built ZIP in both caches, `hk install` accepted `hk.pkl` importing `package://example.invalid/hk-hooks@0.1.0#/src/Hooks.pkl`, and real commits ran the packaged scripts (one `Hooks-Config` trailer per commit). So a relative `read()` inside a package ZIP resolves correctly in pkl and in hk's evaluator. Ruling 8 of Task 3 is now proven.
+
+### The ZIP holds the whole repository
+
+`PklProject` has no `exclude` list, so `pkl project package` packs every non-hidden file. Hidden files and directories (`.git`, `.superpowers`, `.shellspec`) are left out:
+
+```text
+$ pkl project package . --skip-publish-check --output-path "$out"
+$ unzip -Z1 "$out/hk-hooks@0.1.0.zip" | cut -d/ -f1 | sort | uniq -c
+      1 LICENSE
+      1 NOTICE
+      1 README.md
+      3 docs
+      1 mise.toml
+      8 spec
+     12 src
+      8 tests
+```
+
+That is 35 files, about 56 KB, including docs, specs, and tests. Task 8 should add an `exclude` list so the published ZIP holds `src/`, the licence files, and the README only. The end-to-end spec needs only `src/`, so it works with or without the list.
+
 ## Consequences for the design
 
 None of the answers contradicts the design. These points need attention in the later tasks:
