@@ -4,18 +4,26 @@ module Trailers
 import "package://github.com/jdx/hk/releases/download/v2.15.0/hk@2.15.0#/Config.pkl" as hk
 import "Script.pkl"
 
-/// Prepares the script's first argument. hk renders `{{commit_msg_file}}` to a
-/// path relative to the repository root, which is the working directory of the
-/// step. The single quotes keep the shell from interpreting the path, and the
+/// Prepares the script's first argument. hk renders the message file path
+/// relative to the repository root, which is the working directory of the
+/// step. hk 2.15.0 has no shell quoting filter for command templates, so the
+/// path travels in an environment variable (see `env` below) and the command
+/// expands it inside double quotes. The path is data and never code. The
 /// script itself never contains a template marker.
-local const argument = "set -- '{{commit_msg_file}}'\n"
+local const argument = "set -- \"$HK_HOOKS_MESSAGE_FILE\"\n"
 
-/// The steps, keyed by step id.
+/// The steps, keyed by step id. Both rewrite the same message file in place,
+/// so both are exclusive: hk runs each alone and never in parallel with the
+/// other, which rules out a lost update.
 steps: Mapping<String, hk.Step> = new {
   ["add-config-trailer"] {
+    exclusive = true
+    env { ["HK_HOOKS_MESSAGE_FILE"] = "{{commit_msg_file}}" }
     check = argument + Script.load("scripts/add-config-trailer.sh")
   }
   ["add-skipped-trailer"] {
+    exclusive = true
+    env { ["HK_HOOKS_MESSAGE_FILE"] = "{{commit_msg_file}}" }
     check = argument + Script.load("scripts/add-skipped-trailer.sh")
   }
 }

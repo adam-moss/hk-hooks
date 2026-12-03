@@ -662,6 +662,43 @@ $ git commit --no-verify -m nv   (hooks that fired, with hk and owner process)
     owner:    8020  7675 git commit --no-verify -m nv
 ```
 
+## Passing the message file path to a step safely
+
+Task 4 verified how a step can receive `{{commit_msg_file}}` without the rendered path becoming shell code. The command template has no shell quoting filter in hk 2.15.0. Each of `shell_quote`, `shell_escape`, `shell_join`, and `quote` was tried in a step command:
+
+```text
+$ # step check = "set -- {{ commit_msg_file | shell_quote }}" (the same error for shell_escape and shell_join)
+✗ add-config-trailer – ERROR
+hk ERROR commit-msg: hook finished with error: add-config-trailer: failed to render command template
+
+Caused by:
+    error: Unknown filter `shell_quote`
+     --> __tera_one_off:1:29
+```
+
+Interpolating the path inside single quotes is unsafe, because a path holding a single quote ends the quotation. The step `env` mapping is templated and reaches the process as an environment variable, so the path never passes through the shell parser. The step sets `env { ["HK_HOOKS_MESSAGE_FILE"] = "{{commit_msg_file}}" }` and the command begins with `set -- "$HK_HOOKS_MESSAGE_FILE"`. Real hk, given a message file named `it's $(touch PWNED) file`:
+
+```text
+$ hk run commit-msg --from-hook "it's \$(touch PWNED) file"
+✔ add-config-trailer
+✔ add-skipped-trailer
+$ cat "it's \$(touch PWNED) file"
+subj
+
+Hooks-Config: 99149e287035225b22a80e50431e1166d7b6b6a021f4e3dee9bdb245c0f2bd3c
+Hooks-Skipped: a
+Hooks-Skipped: b
+$ ls
+hk.pkl
+it's $(touch PWNED) file
+```
+
+No file named `PWNED` exists afterwards. The scripts also refuse a message file that is not a regular file.
+
+### Serialising steps that edit the same file
+
+hk runs the steps of a hook in parallel unless told otherwise. The step field `exclusive = true` ("blocks other steps from starting until this one finishes", from the `Config.pkl` doc comment) is set on both trailer steps, because both rewrite the message file in place. The `depends` field would also serialise them but names another step, which breaks a user who enables only one of the two. With both steps exclusive and a non-empty skip list (`git config hk.skipSteps b,a`), real hk output was the run above: one `Hooks-Config` and one each of `Hooks-Skipped: a` and `Hooks-Skipped: b`. A race cannot be proven absent by output alone, so the guarantee rests on the documented meaning of `exclusive`.
+
 ## Consequences for the design
 
 None of the answers contradicts the design. These points need attention in the later tasks:

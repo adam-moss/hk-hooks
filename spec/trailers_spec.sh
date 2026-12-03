@@ -32,10 +32,11 @@ prepare() {
   git -C "$P_REPO" config user.email 'hk-hooks-test@example.invalid'
   git -C "$P_REPO" config commit.gpgsign false
   printf 'amends "x"\n// known content\n' >"$P_REPO/hk.pkl"
+  printf '%s\n' "$2" >"$P_ROOT/skip.json"
   {
     printf '%s\n' '#!/bin/sh'
     printf '%s\n' 'if [ "$1 $2 $3" = "config get skip_steps" ]; then'
-    printf "  printf '%%s\\\\n' '%s'\\n" "$2"
+    printf 'cat "%s/skip.json"\n' "$P_ROOT"
     printf '%s\n' '  exit 0'
     printf '%s\n' 'fi'
     printf '%s\n' 'exit 1'
@@ -50,6 +51,27 @@ prepare() {
   chmod +x "$P_REPO/.git/hooks/commit-msg"
   P_PATH="$P_ROOT/bin:$PATH"
   : >"$P_REPO/.git/hook-runs"
+}
+
+set_skip() { printf '%s\n' "$1" >"$P_ROOT/skip.json"; }
+
+# Runs the generated step command, exactly as `Trailers.steps[...].check`
+# evaluates, the way hk runs it: `sh -o errexit -c <check>` in the repository
+# root, with the message file path supplied only through the step env.
+pkl_check() {
+  ca="${HK_HOOKS_PKL_CA:-}"
+  if [ -z "$ca" ] && [ -f /root/.ccr/ca-bundle.crt ]; then ca=/root/.ccr/ca-bundle.crt; fi
+  if [ -n "$ca" ]; then
+    pkl eval --ca-certificates "$ca" -f plain -x "steps[\"$1\"].check" \
+      "$SHELLSPEC_PROJECT_ROOT/src/Trailers.pkl"
+  else
+    pkl eval -f plain -x "steps[\"$1\"].check" "$SHELLSPEC_PROJECT_ROOT/src/Trailers.pkl"
+  fi
+}
+
+run_check() { # run_check <step id> <message file>
+  chk=$(pkl_check "$1") || return 1
+  (cd "$P_REPO" && PATH="$P_PATH" HK_HOOKS_MESSAGE_FILE="$2" run_hook -o errexit -c "$chk")
 }
 
 cleanup() { rm -rf "$P_ROOT"; }
@@ -352,5 +374,121 @@ Describe 'add-skipped-trailer.sh'
       When call scenario_commit
       The line 1 of output should equal 'HEAD: config=0 skipped_a=1 skipped_b=0'
     End
+  End
+End
+
+Describe 'trailer refresh across amends'
+  AfterEach 'cleanup'
+  BeforeEach 'prepare "$SKIPPED_SCRIPT" "[\"a\",\"b\"]"'
+
+  change_list() {
+    echo a >"$P_REPO/a.txt"; g add a.txt hk.pkl
+    g commit --quiet -m first
+    set_skip '["b","c"]'
+    g commit --quiet --amend --no-edit
+    msg_of HEAD | grep '^Hooks-Skipped: ' | tr '\n' ' '
+  }
+  It 'replaces stale Hooks-Skipped trailers when the list changes'
+    When call change_list
+    The output should equal 'Hooks-Skipped: b Hooks-Skipped: c '
+  End
+
+  empty_list() {
+    echo a >"$P_REPO/a.txt"; g add a.txt hk.pkl
+    g commit --quiet -m first
+    set_skip '[]'
+    g commit --quiet --amend --no-edit
+    echo "left=$(msg_of HEAD | grep -c '^Hooks-Skipped: ' || true)"
+  }
+  It 'removes every Hooks-Skipped trailer when the list becomes empty'
+    When call empty_list
+    The output should equal 'left=0'
+  End
+
+  missing_file() { (cd "$P_REPO" && PATH="$P_PATH" run_hook "$P_SCRIPT" "$P_ROOT/nope"); }
+  It 'fails on a message file that does not exist'
+    When call missing_file
+    The status should be failure
+    The stderr should include 'no such message file'
+  End
+End
+
+Describe 'generated step command'
+  AfterEach 'cleanup'
+  BeforeEach 'prepare "$CONFIG_SCRIPT" "[\"a\"]"'
+
+  hostile_path() { printf '%s' "$P_ROOT/it's \$(touch PWNED) \"x\" file"; }
+
+  both_steps() {
+    f=$(hostile_path)
+    printf 'subject\n' >"$f"
+    run_check add-config-trailer "$f" || return 1
+    run_check add-skipped-trailer "$f" || return 1
+    run_check add-config-trailer "$f" || return 1
+    run_check add-skipped-trailer "$f" || return 1
+    cat "$f"
+    [ ! -e "$P_REPO/PWNED" ] && echo no-injection
+  }
+  It 'runs under sh -o errexit -c with a hostile message file path and injects nothing'
+    When call both_steps
+    The status should be success
+    The output should include 'Hooks-Config: '
+    The output should include 'Hooks-Skipped: a'
+    The output should include 'no-injection'
+  End
+
+  one_each() {
+    f=$(hostile_path)
+    printf 'subject\n' >"$f"
+    run_check add-config-trailer "$f"; run_check add-skipped-trailer "$f"
+    run_check add-config-trailer "$f"; run_check add-skipped-trailer "$f"
+    printf 'config=%s skipped=%s\n' "$(grep -c '^Hooks-Config: ' "$f")" "$(grep -c '^Hooks-Skipped: ' "$f")"
+  }
+  It 'is idempotent when run twice'
+    When call one_each
+    The output should equal 'config=1 skipped=1'
+  End
+
+  marker_check() {
+    chk=$(pkl_check add-config-trailer) || return 1
+    case $chk in *'{{'*) echo marker ;; *) echo clean ;; esac
+  }
+  It 'holds no template marker in the command'
+    When call marker_check
+    The output should equal clean
+  End
+End
+
+Describe 'both steps through real hk'
+  AfterEach 'cleanup'
+  BeforeEach 'prepare "$CONFIG_SCRIPT" "[]"'
+
+  real_hk() {
+    command -v hk >/dev/null 2>&1 || { echo no-hk; return 0; }
+    cat >"$P_REPO/hk.pkl" <<EOF
+amends "package://github.com/jdx/hk/releases/download/v2.15.0/hk@2.15.0#/Config.pkl"
+import "$SHELLSPEC_PROJECT_ROOT/src/Trailers.pkl"
+hooks { ["commit-msg"] { steps = Trailers.steps } }
+EOF
+    rm -f "$P_REPO/.git/hooks/commit-msg"
+    ( cd "$P_REPO" && git config hk.skipSteps b,a && hk install >/dev/null 2>&1 ) || return 1
+    echo a >"$P_REPO/a.txt"; git -C "$P_REPO" add a.txt hk.pkl
+    for i in 1 2 3; do
+      git -C "$P_REPO" commit --quiet --allow-empty -m "c$i" >/dev/null 2>&1 || return 1
+      git -C "$P_REPO" commit --quiet --amend --allow-empty --no-edit >/dev/null 2>&1 || return 1
+    done
+    f="$P_ROOT/it's \$(touch PWNED) file"
+    printf 'subject\n' >"$f"
+    ( cd "$P_REPO" && hk run commit-msg --from-hook "$f" >/dev/null 2>&1 ) || return 1
+    m=$(git -C "$P_REPO" log -1 --format=%B)
+    printf 'config=%s skipped=%s\n' "$(printf '%s\n' "$m" | grep -c '^Hooks-Config: ')" "$(printf '%s\n' "$m" | grep -c '^Hooks-Skipped: ')"
+    printf 'hostile config=%s skipped=%s\n' "$(grep -c '^Hooks-Config: ' "$f")" "$(grep -c '^Hooks-Skipped: ' "$f")"
+    [ ! -e "$P_REPO/PWNED" ] && echo no-injection
+  }
+  It 'writes one Hooks-Config and one of each skipped step, with nothing injected'
+    When call real_hk
+    The line 1 of output should equal 'config=1 skipped=2'
+    The line 2 of output should equal 'hostile config=1 skipped=2'
+    The line 3 of output should equal 'no-injection'
   End
 End

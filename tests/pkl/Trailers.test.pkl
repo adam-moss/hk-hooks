@@ -2,14 +2,13 @@ amends "pkl:test"
 
 import "../../src/Trailers.pkl"
 
-local argument = "set -- '{{commit_msg_file}}'\n"
+local argument = "set -- \"$HK_HOOKS_MESSAGE_FILE\"\n"
 
 local function scriptText(path: String): String = read("../../src/scripts/\(path)").text
 
 // Template markers other than hk's own message file variable are forbidden.
 local function foreignMarkers(text: String): Boolean =
-  text.replaceAll("{{commit_msg_file}}", "").contains("{{") ||
-  text.replaceAll("{{commit_msg_file}}", "").contains("{%")
+  text.contains("{{") || text.contains("{%")
 
 facts {
   ["both steps exist"] {
@@ -27,8 +26,14 @@ facts {
     !scriptText("add-config-trailer.sh").contains("{%")
     !scriptText("add-skipped-trailer.sh").contains("{%")
   }
-  ["no step holds a marker other than the message file variable"] {
+  ["the command holds no template marker, so no path is interpolated into code"] {
     Trailers.steps.toMap().values.every((s) -> !foreignMarkers(s.check as String))
-    Trailers.steps.toMap().values.every((s) -> (s.check as String).contains("{{commit_msg_file}}"))
+    Trailers.steps.toMap().values.every((s) -> !(s.check as String).contains("{{"))
+  }
+  ["the message file reaches the step only through its environment"] {
+    Trailers.steps.toMap().values.every((s) -> s.env["HK_HOOKS_MESSAGE_FILE"] == "{{commit_msg_file}}")
+  }
+  ["both steps are exclusive, so they never rewrite the message file in parallel"] {
+    Trailers.steps.toMap().values.every((s) -> s.exclusive)
   }
 }

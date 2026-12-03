@@ -5,6 +5,7 @@
 set -eu
 
 msg_file=${1:?usage: add-config-trailer.sh MESSAGE_FILE}
+[ -f "$msg_file" ] || { echo "add-config-trailer: no such message file" >&2; exit 1; }
 
 root=$(git rev-parse --show-toplevel)
 
