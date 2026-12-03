@@ -1,0 +1,23 @@
+/// The steps that load the SSH signing key into ssh-agent for a commit and
+/// remove it afterwards.
+module SshSigningKey
+
+import "package://github.com/jdx/hk/releases/download/v2.15.0/hk@2.15.0#/Config.pkl" as hk
+import "Script.pkl"
+
+/// The steps, keyed by step id. `add-ssh-signing-key` belongs to commit-msg
+/// and `remove-ssh-signing-key` to post-commit, which hk 2.15.0 supports.
+/// A rebase pick runs post-commit without commit-msg, so the remove script
+/// is a no-op when the key is not loaded. Both steps change the state of the
+/// one ssh-agent, so both are exclusive. Neither needs the message file, so
+/// the command is the script text alone.
+steps: Mapping<String, hk.Step> = new {
+  ["add-ssh-signing-key"] {
+    exclusive = true
+    check = Script.load("scripts/add-ssh-signing-key.sh")
+  }
+  ["remove-ssh-signing-key"] {
+    exclusive = true
+    check = Script.load("scripts/remove-ssh-signing-key.sh")
+  }
+}

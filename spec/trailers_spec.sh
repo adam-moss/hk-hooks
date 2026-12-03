@@ -58,16 +58,7 @@ set_skip() { printf '%s\n' "$1" >"$P_ROOT/skip.json"; }
 # Runs the generated step command, exactly as `Trailers.steps[...].check`
 # evaluates, the way hk runs it: `sh -o errexit -c <check>` in the repository
 # root, with the message file path supplied only through the step env.
-pkl_check() {
-  ca="${HK_HOOKS_PKL_CA:-}"
-  if [ -z "$ca" ] && [ -f /root/.ccr/ca-bundle.crt ]; then ca=/root/.ccr/ca-bundle.crt; fi
-  if [ -n "$ca" ]; then
-    pkl eval --ca-certificates "$ca" -f plain -x "steps[\"$1\"].check" \
-      "$SHELLSPEC_PROJECT_ROOT/src/Trailers.pkl"
-  else
-    pkl eval -f plain -x "steps[\"$1\"].check" "$SHELLSPEC_PROJECT_ROOT/src/Trailers.pkl"
-  fi
-}
+pkl_check() { pkl_step_check Trailers.pkl "$1"; }
 
 run_check() { # run_check <step id> <message file>
   chk=$(pkl_check "$1") || return 1

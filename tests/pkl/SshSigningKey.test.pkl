@@ -1,0 +1,27 @@
+amends "pkl:test"
+
+import "../../src/SshSigningKey.pkl"
+
+local function scriptText(path: String): String = read("../../src/scripts/\(path)").text
+
+facts {
+  ["both steps exist"] {
+    SshSigningKey.steps.keys == Set("add-ssh-signing-key", "remove-ssh-signing-key")
+  }
+  ["add-ssh-signing-key runs the script text alone"] {
+    SshSigningKey.steps["add-ssh-signing-key"].check == scriptText("add-ssh-signing-key.sh")
+  }
+  ["remove-ssh-signing-key runs the script text alone"] {
+    SshSigningKey.steps["remove-ssh-signing-key"].check == scriptText("remove-ssh-signing-key.sh")
+  }
+  ["no command holds a template marker"] {
+    SshSigningKey.steps.toMap().values.every((s) -> !(s.check as String).contains("{{"))
+    SshSigningKey.steps.toMap().values.every((s) -> !(s.check as String).contains("{%"))
+  }
+  ["neither step takes the message file or any other environment"] {
+    SshSigningKey.steps.toMap().values.every((s) -> s.env.isEmpty)
+  }
+  ["both steps are exclusive, so they never change the agent in parallel"] {
+    SshSigningKey.steps.toMap().values.every((s) -> s.exclusive)
+  }
+}
