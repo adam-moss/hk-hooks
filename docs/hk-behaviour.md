@@ -38,14 +38,29 @@ All experiments ran on the following, installed through `mise.toml`:
 
 The GitHub release page and the GitHub API are blocked for this session. `https://github.com/jdx/hk/releases/latest` returned HTTP 403, and `gh api repos/jdx/hk/releases/latest` reported that GitHub access to the repository is not enabled. I did not work around either block.
 
-The latest stable release was therefore derived, not read from the release page. Four independent sources agree on 2.15.0:
+The latest stable release was therefore derived, not read from the release page. Four sources agree on 2.15.0. Each command and its output follows, run on 2026-12-03:
 
-- The hk documentation site navigation shows `v2.15.0` as the current version.
-- The first entry of `CHANGELOG.md` on the main branch is `## [2.15.0] ... - 2026-11-30`.
+- The release page and API are blocked (HTTP 403 and the `gh` refusal).
+- The hk documentation site names `v2.15.0` (the other match, `v1.6.4`, is an old version string elsewhere on the page).
+- The first entry of `CHANGELOG.md` on the main branch is 2.15.0, dated 2026-11-30.
 - `Cargo.toml` on the main branch has `version = "2.15.0"`.
-- Release assets exist for `v2.15.0` and do not exist for `v2.15.1`, `v2.15.2`, `v2.16.0`, `v2.16.1`, `v2.17.0`, or `v3.0.0`.
+- A release asset exists for `v2.15.0` and not for the higher versions probed.
 
 ```text
+$ curl -sS -o /dev/null -w '%{http_code}\n' https://github.com/jdx/hk/releases/latest
+403
+$ gh api repos/jdx/hk/releases/latest --jq .tag_name
+{"message":"GitHub access to this repository is not enabled for this session. If this session has an add_repo tool (it may be a deferred tool that has to be loaded first), use it to request access to the repository you need, then retry. If add_repo answers that read access is already available and y
+$ curl -sSL https://hk.jdx.dev/ | grep -o "v[0-9]*\.[0-9]*\.[0-9]*" | sort -u
+v1.6.4
+v2.15.0
+$ curl -sSL https://raw.githubusercontent.com/jdx/hk/main/CHANGELOG.md | sed -n 1,4p
+# Changelog
+
+## [2.15.0](https://github.com/jdx/hk/compare/v2.14.0..v2.15.0) - 2026-11-30
+
+$ curl -sSL https://raw.githubusercontent.com/jdx/hk/main/Cargo.toml | grep -m1 "^version"
+version = "2.15.0"
 $ for v in 2.15.0 2.15.1 2.15.2 2.16.0 2.16.1 2.17.0 3.0.0; do printf "%s " $v; curl -sS -o /dev/null -w '%{http_code}\n' -I https://github.com/jdx/hk/releases/download/v$v/hk@$v; done
 2.15.0 302
 2.15.1 404
@@ -97,17 +112,29 @@ Pkl 0.33.1 (Linux 7.0.0-1019-azure, native)
 
 The package metadata names `https://github.com/jdx/hk/releases/download/v2.15.0/hk@2.15.0.zip`, and the SHA-256 of the downloaded ZIP matches `packageZipChecksums`.
 
-A direct `pkl eval` of the URL fails TLS verification in this workspace unless Pkl is given the proxy certificate bundle, as `~/.ccr/README.md` directs:
+A direct `pkl eval` of the URL fails TLS verification in this workspace when Pkl has an empty package cache, unless it is given the proxy certificate bundle, as `~/.ccr/README.md` directs. Both commands below were re-run with an empty cache directory:
 
 ```text
-$ pkl eval hk.pkl
+$ pkl eval --cache-dir "$(mktemp -d)" hk.pkl   (empty cache, so the package must be downloaded)
+–– Pkl Error ––
+Exception when making request `GET https://github.com/jdx/hk/releases/download/v2.15.0/hk@2.15.0`:
 Error during SSL handshake with host `github.com`:
 unable to find valid certification path to requested target
 
-$ pkl eval --ca-certificates /root/.ccr/ca-bundle.crt hk.pkl     # succeeds, prints the default Config
+1 | amends "package://github.com/jdx/hk/releases/download/v2.15.0/hk@2.15.0#/Config.pkl"
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+at hk (file:///tmp/tmp.1C2eGwt5Vj/repo/hk.pkl, line 1)
+
+$ pkl eval --cache-dir "$(mktemp -d)" --ca-certificates /root/.ccr/ca-bundle.crt hk.pkl | head -6
+min_hk_version = "{{version | truncate(length=1)}}.0.0"
+default_branch = null
+env {}
+exclude = null
+fail_fast = null
+display_skip_reasons = null
 ```
 
-`hk validate` and `hk run` loaded the package without any extra option. TLS verification was never disabled.
+The `hk validate` and `hk run` commands in this document succeeded without that option. This does not show that hk handles TLS differently from Pkl, because the Pkl cache was already warm from an earlier `pkl eval --ca-certificates` download when they ran. TLS verification was never disabled.
 
 ## Experiment set-up
 
@@ -295,111 +322,318 @@ $ grep -c PUSH_OPTION $PROBE_LOG
 0
 ```
 
-The first push attempt to a bare remote without `receive.advertisePushOptions` failed with `fatal: the receiving end does not support push options`, after the pre-push step had already run. Setting that option on the remote let the push succeed. The option does not affect what the hook sees.
+A push to a bare remote without `receive.advertisePushOptions` fails after the pre-push step has already run. The pre-push step is the `p-pp` line. The output below was produced by a re-run:
+
+```text
+$ git init --bare nopo.git   # receive.advertisePushOptions not set
+$ git push -o skip.ci -o ci.skip nopo master
+git fatal: ref refs/remotes/origin/HEAD is not a symbolic ref
+❯ p-pp
+  p-pp – 6 files –  – sh $PROBE_SH pre-push hook_args=nopo /tmp/tmp.fE0lqyAPBv/nopo.git stdin=refs/heads/master 59a4b3bbc28e8ab53b010bb16c46455a63236778 refs/heads/master 00000000000000000000000
+✔ p-pp
+fatal: the receiving end does not support push options
+fatal: the remote end hung up unexpectedly
+exit=128
+```
+
+Setting `receive.advertisePushOptions true` on the remote, as in the successful push above, lets the push succeed. The option does not affect what the hook sees.
 
 ## Step 2, question 5: hooks on a new commit, amend, and rebase
 
 The matrix lists, for every hook that fired, the arguments the step received, the `hk run` process, and the owner. The owner is the parent of the `hk run` process, which is the process that git started to run the hook. Each `hk:` and `owner:` line shows `pid ppid args`, copied from `ps` output in the step.
 
-Setup: `GIT_EDITOR=true` so no editor waits. For rebase, `GIT_SEQUENCE_EDITOR` was `true` for pick, a script that changes the first `pick` to `reword` for reword, and a script that changes the first `pick` to `edit` for edit. The rebase replayed two commits onto a diverged base, so git performed real cherry-picks rather than a fast-forward.
+Setup: `GIT_EDITOR=true` so no editor waits. The history, the `GIT_SEQUENCE_EDITOR` scripts, and every scenario come from the driver script below. The rebase replays two commits (`t1`, `t2`) onto a `main` that has moved ahead of their base, so git performs real cherry-picks rather than a fast-forward. The matrix was produced by running this driver in a fresh throwaway directory (with `tools/probe.sh` and `repo/hk.pkl` as documented above, and hk and pkl on `PATH`), then reducing the log with the extraction script.
+
+Driver script (`sh driver.sh WORKDIR`):
+
+```sh
+#!/bin/sh
+# Driver for the hook matrix. Usage: driver.sh WORKDIR   (WORKDIR must exist and be empty)
+# Requires hk and pkl on PATH, and probe.sh and hk.pkl (as documented) in WORKDIR/tools and WORKDIR/repo.
+set -u
+W=$1
+export PROBE_SH=$W/tools/probe.sh PROBE_LOG=$W/probe.log
+export GIT_CONFIG_GLOBAL=$W/gitconfig GIT_CONFIG_NOSYSTEM=1 GIT_EDITOR=true
+printf '[user]\n name = T\n email = t@example.invalid\n[commit]\n gpgsign = false\n[init]\n defaultBranch = main\n' > "$W/gitconfig"
+cat > "$W/tools/seq-reword.sh" <<'E2'
+#!/bin/sh
+sed -i '1s/^pick/reword/' "$1"
+E2
+cat > "$W/tools/seq-edit.sh" <<'E2'
+#!/bin/sh
+sed -i '1s/^pick/edit/' "$1"
+E2
+chmod +x "$W"/tools/*.sh
+cd "$W/repo" || exit 1
+git init -q .
+# History: base commit, then main moves ahead (diverged base), topic holds two commits on the base.
+echo base > base.txt; git add base.txt hk.pkl; git commit -q --no-verify -m base
+git checkout -q -b topic
+echo t1 > t1.txt; git add t1.txt; git commit -q --no-verify -m t1
+echo t2 > t2.txt; git add t2.txt; git commit -q --no-verify -m t2
+TOPIC=$(git rev-parse topic)
+git checkout -q -B main "$(git rev-list --max-parents=0 HEAD)"
+echo ahead > ahead.txt; git add ahead.txt; git commit -q --no-verify -m ahead
+hk install >/dev/null 2>&1
+run() { echo "##### SCENARIO: $1" >> "$PROBE_LOG"; shift; "$@" > "$W/last.out" 2>&1; echo "exit=$?" >> "$PROBE_LOG"; }
+reset() { git rebase --abort >/dev/null 2>&1; git checkout -q -B topic "$TOPIC"; }
+: > "$PROBE_LOG"
+git checkout -q main
+echo n > n.txt; git add n.txt
+run "1 new commit: git commit -m new" git commit -m new
+echo n2 >> n.txt; git add n.txt
+run "2a amend: git commit --amend (editor)" git commit --amend
+run "2b amend: git commit --amend --no-edit" git commit --amend --no-edit
+reset; GIT_SEQUENCE_EDITOR=true run "3 rebase pick: git rebase -i main (both picks)" git rebase -i main
+reset; GIT_SEQUENCE_EDITOR="$W/tools/seq-reword.sh" run "4 rebase reword (first commit reworded, second picked)" git rebase -i main
+reset; GIT_SEQUENCE_EDITOR="$W/tools/seq-edit.sh" run "5a rebase edit (first commit; stops)" git rebase -i main
+run "5b git commit --amend (during edit stop)" git commit --amend
+GIT_SEQUENCE_EDITOR=true run "5c git rebase --continue" git rebase --continue
+```
+
+Extraction script (`sh extract.sh WORKDIR/probe.log`):
+
+```sh
+#!/bin/sh
+# Reduce probe.log to the matrix: per hook, the arguments, the hk process, and its parent (the owner).
+awk '/^#####/{print ""; print $0; next}
+/^--- /{split($0,a," argv_after_label="); print a[1] "  args=" a[2]; next}
+/^ +[0-9]+ +[0-9]+ +hk run/{print "    hk:    " substr($0,1,130); getline; print "    owner: " substr($0,1,130)}' "$1"
+```
+
+Raw log for one scenario (scenario 4, rebase reword), exactly as the probe wrote it, with each line cut to 160 columns. The matrix lines for this scenario are derived from it: each `--- step=` line gives the step and arguments, and the `hk run` line and the line after it give the `hk:` and `owner:` lines.
+
+```text
+##### SCENARIO: 4 rebase reword (first commit reworded, second picked)
+--- step=prepare-commit-msg argv_after_label=[file=.git/COMMIT_EDITMSG|source=message|sha=|hook_args=.git/COMMIT_EDITMSG|message|]
+cwd=/tmp/tmp.py94H34DQ6/repo
+env HK_*/GIT_*:
+  GIT_EDITOR=:
+  GIT_INDEX_FILE=.git/index
+  GIT_SEQUENCE_EDITOR=/tmp/tmp.py94H34DQ6/tools/seq-reword.sh
+  HK_FROM_REF=
+  HK_TO_REF=
+all GIT_/HK_/PUSH variable names: GIT_ASKPASS GIT_CHERRY_PICK_HELP GIT_CONFIG_COUNT GIT_CONFIG_GLOBAL GIT_CONFIG_KEY_0 GIT_CONFIG_KEY_1 GIT_CONFIG_KEY_2 GIT_CON
+ancestors:
+   9828  9827 sh /tmp/tmp.py94H34DQ6/tools/probe.sh prepare-commit-msg file=.git/COMMIT_EDITMSG source=message sha= hook_args=.git/COMMIT_EDIT
+   9827  9820 sh -o errexit -c sh $PROBE_SH prepare-commit-msg file=.git/COMMIT_EDITMSG source=message sha= hook_args=.git/COMMIT_EDITMSG mess
+   9820  9817 hk run prepare-commit-msg --from-hook .git/COMMIT_EDITMSG message
+   9817  8926 git rebase -i main
+   8926  8916 sh /tmp/hkdocs/driver.sh /tmp/tmp.py94H34DQ6
+   8916   132 /usr/bin/zsh -c source /root/.claude/shell-snapshots/snapshot-zsh-1796261272185-rblfb2.sh 2>/dev/null || true && \builtin export
+    132   100 /opt/claude-code/bin/claude mcp serve --transport http --port 28471 --result-format rendered --session-tunnel
+--- step=post-commit argv_after_label=[hook_args=|]
+cwd=/tmp/tmp.py94H34DQ6/repo
+env HK_*/GIT_*:
+  GIT_EDITOR=:
+  GIT_INDEX_FILE=.git/index
+  GIT_SEQUENCE_EDITOR=/tmp/tmp.py94H34DQ6/tools/seq-reword.sh
+  HK_FROM_REF=
+  HK_TO_REF=
+all GIT_/HK_/PUSH variable names: GIT_ASKPASS GIT_CHERRY_PICK_HELP GIT_CONFIG_COUNT GIT_CONFIG_GLOBAL GIT_CONFIG_KEY_0 GIT_CONFIG_KEY_1 GIT_CONFIG_KEY_2 GIT_CON
+ancestors:
+   9891  9890 sh /tmp/tmp.py94H34DQ6/tools/probe.sh post-commit hook_args=
+   9890  9883 sh -o errexit -c sh $PROBE_SH post-commit hook_args=
+   9883  9817 hk run post-commit --from-hook
+   9817  8926 git rebase -i main
+   8926  8916 sh /tmp/hkdocs/driver.sh /tmp/tmp.py94H34DQ6
+   8916   132 /usr/bin/zsh -c source /root/.claude/shell-snapshots/snapshot-zsh-1796261272185-rblfb2.sh 2>/dev/null || true && \builtin export
+    132   100 /opt/claude-code/bin/claude mcp serve --transport http --port 28471 --result-format rendered --session-tunnel
+--- step=prepare-commit-msg argv_after_label=[file=.git/COMMIT_EDITMSG|source=commit|sha=HEAD|hook_args=.git/COMMIT_EDITMSG|commit|HEAD|]
+cwd=/tmp/tmp.py94H34DQ6/repo
+env HK_*/GIT_*:
+  GIT_AUTHOR_DATE=@1796261936 +0000
+  GIT_EDITOR=true
+  GIT_INDEX_FILE=.git/index
+  GIT_REFLOG_ACTION=rebase (reword)
+  GIT_SEQUENCE_EDITOR=/tmp/tmp.py94H34DQ6/tools/seq-reword.sh
+  HK_FROM_REF=
+  HK_TO_REF=
+all GIT_/HK_/PUSH variable names: GIT_ASKPASS GIT_AUTHOR_DATE GIT_AUTHOR_EMAIL GIT_AUTHOR_NAME GIT_CHERRY_PICK_HELP GIT_CONFIG_COUNT GIT_CONFIG_GLOBAL GIT_CONFI
+ancestors:
+   9955  9954 sh /tmp/tmp.py94H34DQ6/tools/probe.sh prepare-commit-msg file=.git/COMMIT_EDITMSG source=commit sha=HEAD hook_args=.git/COMMIT_E
+   9954  9947 sh -o errexit -c sh $PROBE_SH prepare-commit-msg file=.git/COMMIT_EDITMSG source=commit sha=HEAD hook_args=.git/COMMIT_EDITMSG c
+   9947  9946 hk run prepare-commit-msg --from-hook .git/COMMIT_EDITMSG commit HEAD
+   9946  9817 /usr/lib/git-core/git commit --amend --no-gpg-sign -e
+   9817  8926 git rebase -i main
+   8926  8916 sh /tmp/hkdocs/driver.sh /tmp/tmp.py94H34DQ6
+   8916   132 /usr/bin/zsh -c source /root/.claude/shell-snapshots/snapshot-zsh-1796261272185-rblfb2.sh 2>/dev/null || true && \builtin export
+--- step=commit-msg argv_after_label=[file=.git/COMMIT_EDITMSG|]
+cwd=/tmp/tmp.py94H34DQ6/repo
+env HK_*/GIT_*:
+  GIT_AUTHOR_DATE=@1796261936 +0000
+  GIT_EDITOR=true
+  GIT_INDEX_FILE=.git/index
+  GIT_REFLOG_ACTION=rebase (reword)
+  GIT_SEQUENCE_EDITOR=/tmp/tmp.py94H34DQ6/tools/seq-reword.sh
+  HK_FROM_REF=
+  HK_TO_REF=
+all GIT_/HK_/PUSH variable names: GIT_ASKPASS GIT_AUTHOR_DATE GIT_AUTHOR_EMAIL GIT_AUTHOR_NAME GIT_CHERRY_PICK_HELP GIT_CONFIG_COUNT GIT_CONFIG_GLOBAL GIT_CONFI
+ancestors:
+  10020 10018 sh /tmp/tmp.py94H34DQ6/tools/probe.sh commit-msg file=.git/COMMIT_EDITMSG
+SKIPCFG=["pkl-step"] HOOKS=[]
+  10018 10011 sh -o errexit -c sh $PROBE_SH commit-msg file=.git/COMMIT_EDITMSG
+  10011  9946 hk run commit-msg --from-hook .git/COMMIT_EDITMSG
+   9946  9817 /usr/lib/git-core/git commit --amend --no-gpg-sign -e
+   9817  8926 git rebase -i main
+   8926  8916 sh /tmp/hkdocs/driver.sh /tmp/tmp.py94H34DQ6
+   8916   132 /usr/bin/zsh -c source /root/.claude/shell-snapshots/snapshot-zsh-1796261272185-rblfb2.sh 2>/dev/null || true && \builtin export
+--- step=post-commit argv_after_label=[hook_args=|]
+cwd=/tmp/tmp.py94H34DQ6/repo
+env HK_*/GIT_*:
+  GIT_AUTHOR_DATE=@1796261936 +0000
+  GIT_EDITOR=true
+  GIT_INDEX_FILE=.git/index
+  GIT_REFLOG_ACTION=rebase (reword)
+  GIT_SEQUENCE_EDITOR=/tmp/tmp.py94H34DQ6/tools/seq-reword.sh
+  HK_FROM_REF=
+  HK_TO_REF=
+all GIT_/HK_/PUSH variable names: GIT_ASKPASS GIT_AUTHOR_DATE GIT_AUTHOR_EMAIL GIT_AUTHOR_NAME GIT_CHERRY_PICK_HELP GIT_CONFIG_COUNT GIT_CONFIG_GLOBAL GIT_CONFI
+ancestors:
+  10090 10089 sh /tmp/tmp.py94H34DQ6/tools/probe.sh post-commit hook_args=
+  10089 10082 sh -o errexit -c sh $PROBE_SH post-commit hook_args=
+  10082  9946 hk run post-commit --from-hook
+   9946  9817 /usr/lib/git-core/git commit --amend --no-gpg-sign -e
+   9817  8926 git rebase -i main
+   8926  8916 sh /tmp/hkdocs/driver.sh /tmp/tmp.py94H34DQ6
+   8916   132 /usr/bin/zsh -c source /root/.claude/shell-snapshots/snapshot-zsh-1796261272185-rblfb2.sh 2>/dev/null || true && \builtin export
+--- step=prepare-commit-msg argv_after_label=[file=.git/COMMIT_EDITMSG|source=message|sha=|hook_args=.git/COMMIT_EDITMSG|message|]
+cwd=/tmp/tmp.py94H34DQ6/repo
+env HK_*/GIT_*:
+  GIT_EDITOR=:
+  GIT_INDEX_FILE=.git/index
+  GIT_SEQUENCE_EDITOR=/tmp/tmp.py94H34DQ6/tools/seq-reword.sh
+  HK_FROM_REF=
+  HK_TO_REF=
+all GIT_/HK_/PUSH variable names: GIT_ASKPASS GIT_CHERRY_PICK_HELP GIT_CONFIG_COUNT GIT_CONFIG_GLOBAL GIT_CONFIG_KEY_0 GIT_CONFIG_KEY_1 GIT_CONFIG_KEY_2 GIT_CON
+ancestors:
+  10153 10152 sh /tmp/tmp.py94H34DQ6/tools/probe.sh prepare-commit-msg file=.git/COMMIT_EDITMSG source=message sha= hook_args=.git/COMMIT_EDIT
+  10152 10145 sh -o errexit -c sh $PROBE_SH prepare-commit-msg file=.git/COMMIT_EDITMSG source=message sha= hook_args=.git/COMMIT_EDITMSG mess
+  10145  9817 hk run prepare-commit-msg --from-hook .git/COMMIT_EDITMSG message
+   9817  8926 git rebase -i main
+   8926  8916 sh /tmp/hkdocs/driver.sh /tmp/tmp.py94H34DQ6
+   8916   132 /usr/bin/zsh -c source /root/.claude/shell-snapshots/snapshot-zsh-1796261272185-rblfb2.sh 2>/dev/null || true && \builtin export
+    132   100 /opt/claude-code/bin/claude mcp serve --transport http --port 28471 --result-format rendered --session-tunnel
+--- step=post-commit argv_after_label=[hook_args=|]
+cwd=/tmp/tmp.py94H34DQ6/repo
+env HK_*/GIT_*:
+  GIT_EDITOR=:
+  GIT_INDEX_FILE=.git/index
+  GIT_SEQUENCE_EDITOR=/tmp/tmp.py94H34DQ6/tools/seq-reword.sh
+  HK_FROM_REF=
+  HK_TO_REF=
+all GIT_/HK_/PUSH variable names: GIT_ASKPASS GIT_CHERRY_PICK_HELP GIT_CONFIG_COUNT GIT_CONFIG_GLOBAL GIT_CONFIG_KEY_0 GIT_CONFIG_KEY_1 GIT_CONFIG_KEY_2 GIT_CON
+ancestors:
+  10216 10215 sh /tmp/tmp.py94H34DQ6/tools/probe.sh post-commit hook_args=
+  10215 10208 sh -o errexit -c sh $PROBE_SH post-commit hook_args=
+  10208  9817 hk run post-commit --from-hook
+   9817  8926 git rebase -i main
+   8926  8916 sh /tmp/hkdocs/driver.sh /tmp/tmp.py94H34DQ6
+   8916   132 /usr/bin/zsh -c source /root/.claude/shell-snapshots/snapshot-zsh-1796261272185-rblfb2.sh 2>/dev/null || true && \builtin export
+    132   100 /opt/claude-code/bin/claude mcp serve --transport http --port 28471 --result-format rendered --session-tunnel
+exit=0
+```
+
+The reduced matrix for all scenarios. Each `hk:` and `owner:` line shows `pid ppid args`. The owner is the parent of the `hk run` process, which is the process that git started to run the hook.
 
 ```text
  
 ##### SCENARIO: 1 new commit: git commit -m new
 --- step=prepare-commit-msg  args=[file=.git/COMMIT_EDITMSG|source=message|sha=|hook_args=.git/COMMIT_EDITMSG|message|]
-    hk:    4147  4146 hk run prepare-commit-msg --from-hook .git/COMMIT_EDITMSG message
-    owner: 4146  4141 git commit -m new
+    hk:       8963  8962 hk run prepare-commit-msg --from-hook .git/COMMIT_EDITMSG message
+    owner:    8962  8926 git commit -m new
 --- step=commit-msg  args=[file=.git/COMMIT_EDITMSG|]
-    hk:    4210  4146 hk run commit-msg --from-hook .git/COMMIT_EDITMSG
-    owner: 4146  4141 git commit -m new
+    hk:       9026  8962 hk run commit-msg --from-hook .git/COMMIT_EDITMSG
+    owner:    8962  8926 git commit -m new
 --- step=post-commit  args=[hook_args=|]
-    hk:    4281  4146 hk run post-commit --from-hook
-    owner: 4146  4141 git commit -m new
-
+    hk:       9097  8962 hk run post-commit --from-hook
+    owner:    8962  8926 git commit -m new
+ 
 ##### SCENARIO: 2a amend: git commit --amend (editor)
 --- step=prepare-commit-msg  args=[file=.git/COMMIT_EDITMSG|source=commit|sha=HEAD|hook_args=.git/COMMIT_EDITMSG|commit|HEAD|]
-    hk:    4346  4345 hk run prepare-commit-msg --from-hook .git/COMMIT_EDITMSG commit HEAD
-    owner: 4345  4141 git commit --amend
+    hk:       9162  9161 hk run prepare-commit-msg --from-hook .git/COMMIT_EDITMSG commit HEAD
+    owner:    9161  8926 git commit --amend
 --- step=commit-msg  args=[file=.git/COMMIT_EDITMSG|]
-    hk:    4410  4345 hk run commit-msg --from-hook .git/COMMIT_EDITMSG
-    owner: 4345  4141 git commit --amend
+    hk:       9226  9161 hk run commit-msg --from-hook .git/COMMIT_EDITMSG
+    owner:    9161  8926 git commit --amend
 --- step=post-commit  args=[hook_args=|]
-    hk:    4481  4345 hk run post-commit --from-hook
-    owner: 4345  4141 git commit --amend
-
+    hk:       9297  9161 hk run post-commit --from-hook
+    owner:    9161  8926 git commit --amend
+ 
 ##### SCENARIO: 2b amend: git commit --amend --no-edit
 --- step=prepare-commit-msg  args=[file=.git/COMMIT_EDITMSG|source=commit|sha=HEAD|hook_args=.git/COMMIT_EDITMSG|commit|HEAD|]
-    hk:    4545  4544 hk run prepare-commit-msg --from-hook .git/COMMIT_EDITMSG commit HEAD
-    owner: 4544  4141 git commit --amend --no-edit
+    hk:       9361  9360 hk run prepare-commit-msg --from-hook .git/COMMIT_EDITMSG commit HEAD
+    owner:    9360  8926 git commit --amend --no-edit
 --- step=commit-msg  args=[file=.git/COMMIT_EDITMSG|]
-    hk:    4608  4544 hk run commit-msg --from-hook .git/COMMIT_EDITMSG
-    owner: 4544  4141 git commit --amend --no-edit
+    hk:       9424  9360 hk run commit-msg --from-hook .git/COMMIT_EDITMSG
+    owner:    9360  8926 git commit --amend --no-edit
 --- step=post-commit  args=[hook_args=|]
-    hk:    4679  4544 hk run post-commit --from-hook
-    owner: 4544  4141 git commit --amend --no-edit
-##### SCENARIO: 3 rebase pick: git rebase -i master (both picks)
+    hk:       9495  9360 hk run post-commit --from-hook
+    owner:    9360  8926 git commit --amend --no-edit
+ 
+##### SCENARIO: 3 rebase pick: git rebase -i main (both picks)
 --- step=prepare-commit-msg  args=[file=.git/COMMIT_EDITMSG|source=message|sha=|hook_args=.git/COMMIT_EDITMSG|message|]
-    hk:    4761  4759 hk run prepare-commit-msg --from-hook .git/COMMIT_EDITMSG message
-    owner: 4759  4753 git rebase -i master
+    hk:       9562  9560 hk run prepare-commit-msg --from-hook .git/COMMIT_EDITMSG message
+    owner:    9560  8926 git rebase -i main
 --- step=post-commit  args=[hook_args=|]
-    hk:    4824  4759 hk run post-commit --from-hook
-    owner: 4759  4753 git rebase -i master
+    hk:       9625  9560 hk run post-commit --from-hook
+    owner:    9560  8926 git rebase -i main
 --- step=prepare-commit-msg  args=[file=.git/COMMIT_EDITMSG|source=message|sha=|hook_args=.git/COMMIT_EDITMSG|message|]
-    hk:    4887  4759 hk run prepare-commit-msg --from-hook .git/COMMIT_EDITMSG message
-    owner: 4759  4753 git rebase -i master
+    hk:       9688  9560 hk run prepare-commit-msg --from-hook .git/COMMIT_EDITMSG message
+    owner:    9560  8926 git rebase -i main
 --- step=post-commit  args=[hook_args=|]
-    hk:    4950  4759 hk run post-commit --from-hook
-    owner: 4759  4753 git rebase -i master
-
+    hk:       9751  9560 hk run post-commit --from-hook
+    owner:    9560  8926 git rebase -i main
+ 
 ##### SCENARIO: 4 rebase reword (first commit reworded, second picked)
 --- step=prepare-commit-msg  args=[file=.git/COMMIT_EDITMSG|source=message|sha=|hook_args=.git/COMMIT_EDITMSG|message|]
-    hk:    5247  5244 hk run prepare-commit-msg --from-hook .git/COMMIT_EDITMSG message
-    owner: 5244  5237 git rebase -i master
+    hk:       9820  9817 hk run prepare-commit-msg --from-hook .git/COMMIT_EDITMSG message
+    owner:    9817  8926 git rebase -i main
 --- step=post-commit  args=[hook_args=|]
-    hk:    5310  5244 hk run post-commit --from-hook
-    owner: 5244  5237 git rebase -i master
+    hk:       9883  9817 hk run post-commit --from-hook
+    owner:    9817  8926 git rebase -i main
 --- step=prepare-commit-msg  args=[file=.git/COMMIT_EDITMSG|source=commit|sha=HEAD|hook_args=.git/COMMIT_EDITMSG|commit|HEAD|]
-    hk:    5374  5373 hk run prepare-commit-msg --from-hook .git/COMMIT_EDITMSG commit HEAD
-    owner: 5373  5244 /usr/lib/git-core/git commit --amend --no-gpg-sign -e
+    hk:       9947  9946 hk run prepare-commit-msg --from-hook .git/COMMIT_EDITMSG commit HEAD
+    owner:    9946  9817 /usr/lib/git-core/git commit --amend --no-gpg-sign -e
 --- step=commit-msg  args=[file=.git/COMMIT_EDITMSG|]
-    hk:    5438  5373 hk run commit-msg --from-hook .git/COMMIT_EDITMSG
-    owner: 5373  5244 /usr/lib/git-core/git commit --amend --no-gpg-sign -e
+    hk:      10011  9946 hk run commit-msg --from-hook .git/COMMIT_EDITMSG
+    owner:    9946  9817 /usr/lib/git-core/git commit --amend --no-gpg-sign -e
 --- step=post-commit  args=[hook_args=|]
-    hk:    5509  5373 hk run post-commit --from-hook
-    owner: 5373  5244 /usr/lib/git-core/git commit --amend --no-gpg-sign -e
+    hk:      10082  9946 hk run post-commit --from-hook
+    owner:    9946  9817 /usr/lib/git-core/git commit --amend --no-gpg-sign -e
 --- step=prepare-commit-msg  args=[file=.git/COMMIT_EDITMSG|source=message|sha=|hook_args=.git/COMMIT_EDITMSG|message|]
-    hk:    5572  5244 hk run prepare-commit-msg --from-hook .git/COMMIT_EDITMSG message
-    owner: 5244  5237 git rebase -i master
+    hk:      10145  9817 hk run prepare-commit-msg --from-hook .git/COMMIT_EDITMSG message
+    owner:    9817  8926 git rebase -i main
 --- step=post-commit  args=[hook_args=|]
-    hk:    5635  5244 hk run post-commit --from-hook
-    owner: 5244  5237 git rebase -i master
-
+    hk:      10208  9817 hk run post-commit --from-hook
+    owner:    9817  8926 git rebase -i main
+ 
 ##### SCENARIO: 5a rebase edit (first commit; stops)
 --- step=prepare-commit-msg  args=[file=.git/COMMIT_EDITMSG|source=message|sha=|hook_args=.git/COMMIT_EDITMSG|message|]
-    hk:    5713  5710 hk run prepare-commit-msg --from-hook .git/COMMIT_EDITMSG message
-    owner: 5710  5237 git rebase -i master
+    hk:      10277 10274 hk run prepare-commit-msg --from-hook .git/COMMIT_EDITMSG message
+    owner:   10274  8926 git rebase -i main
 --- step=post-commit  args=[hook_args=|]
-    hk:    5776  5710 hk run post-commit --from-hook
-    owner: 5710  5237 git rebase -i master
-
+    hk:      10340 10274 hk run post-commit --from-hook
+    owner:   10274  8926 git rebase -i main
+ 
 ##### SCENARIO: 5b git commit --amend (during edit stop)
 --- step=prepare-commit-msg  args=[file=.git/COMMIT_EDITMSG|source=commit|sha=HEAD|hook_args=.git/COMMIT_EDITMSG|commit|HEAD|]
-    hk:    5842  5841 hk run prepare-commit-msg --from-hook .git/COMMIT_EDITMSG commit HEAD
-    owner: 5841  5237 git commit --amend
+    hk:      10404 10403 hk run prepare-commit-msg --from-hook .git/COMMIT_EDITMSG commit HEAD
+    owner:   10403  8926 git commit --amend
 --- step=commit-msg  args=[file=.git/COMMIT_EDITMSG|]
-    hk:    5906  5841 hk run commit-msg --from-hook .git/COMMIT_EDITMSG
-    owner: 5841  5237 git commit --amend
+    hk:      10468 10403 hk run commit-msg --from-hook .git/COMMIT_EDITMSG
+    owner:   10403  8926 git commit --amend
 --- step=post-commit  args=[hook_args=|]
-    hk:    5977  5841 hk run post-commit --from-hook
-    owner: 5841  5237 git commit --amend
-
+    hk:      10539 10403 hk run post-commit --from-hook
+    owner:   10403  8926 git commit --amend
+ 
 ##### SCENARIO: 5c git rebase --continue
 --- step=prepare-commit-msg  args=[file=.git/COMMIT_EDITMSG|source=message|sha=|hook_args=.git/COMMIT_EDITMSG|message|]
-    hk:    6041  6040 hk run prepare-commit-msg --from-hook .git/COMMIT_EDITMSG message
-    owner: 6040  5237 git rebase --continue
+    hk:      10603 10602 hk run prepare-commit-msg --from-hook .git/COMMIT_EDITMSG message
+    owner:   10602  8926 git rebase --continue
 --- step=post-commit  args=[hook_args=|]
-    hk:    6104  6040 hk run post-commit --from-hook
-    owner: 6040  5237 git rebase --continue
+    hk:      10666 10602 hk run post-commit --from-hook
+    owner:   10602  8926 git rebase --continue
 ```
 
 Reading the matrix:
@@ -408,9 +642,9 @@ Reading the matrix:
 |---|---|---|---|---|
 | New commit with `-m` | fires, `source=message`, no sha | fires | fires | `git commit -m ...` |
 | `git commit --amend`, with or without `--no-edit` | fires, `source=commit`, `sha=HEAD` | fires | fires | `git commit --amend` (plus `--no-edit` when given) |
-| Rebase, pick | fires, `source=message` | does not fire | fires | `git rebase -i master` itself, not a `git commit` child |
-| Rebase, reword | fires with `source=message` on the replay, then with `source=commit` and `sha=HEAD` on the reword | fires on the reword only | fires on the replay and again on the reword | replay: `git rebase`; reword: a child `/usr/lib/git-core/git commit --amend --no-gpg-sign -e` |
-| Rebase, edit, then `git commit --amend` | the edit stop fires with `source=message`; the amend fires with `source=commit`, `sha=HEAD` | amend only | edit stop and amend | edit stop: `git rebase -i master`; amend: the user's `git commit --amend`; `git rebase --continue` owns the later pick |
+| Rebase, pick | fires, `source=message` | does not fire | fires | `git rebase -i main` itself, not a `git commit` child |
+| Rebase, reword | fires with `source=message` on the replay, then with `source=commit` and `sha=HEAD` on the reword | fires on the reword only | fires on the replay and again on the reword | replay: `git rebase -i main`; reword: a child `/usr/lib/git-core/git commit --amend --no-gpg-sign -e` |
+| Rebase, edit, then `git commit --amend` | the edit stop fires with `source=message`; the amend fires with `source=commit`, `sha=HEAD` | amend only | edit stop and amend | edit stop: `git rebase -i main`; amend: the user's `git commit --amend`; `git rebase --continue` owns the later pick |
 
 For `prepare-commit-msg`, hk passes the message file, then the source (`message` or `commit`), then the commit when the source is `commit`. For `commit-msg` it passes only the file. For `post-commit` it passes nothing.
 
