@@ -53,5 +53,9 @@ fi
 '''
 
 [tasks.package]
-description = "Build the Pkl package"
-run = "pkl project package . --output-path .pkl-package"
+description = "Build the Pkl package locally, skipping the publish check that the placeholder baseUri fails"
+run = '''
+ca="${HK_HOOKS_PKL_CA:-}"
+if [ -z "$ca" ] && [ -f /root/.ccr/ca-bundle.crt ]; then ca=/root/.ccr/ca-bundle.crt; fi
+pkl project package . --skip-publish-check ${ca:+--ca-certificates "$ca"} --output-path .pkl-package
+'''
