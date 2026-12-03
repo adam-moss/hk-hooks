@@ -21,9 +21,14 @@ The list reflects the repository at the time of writing. A control that rests on
 | Injection prevention: no template injection into step commands | `Script.load` fails evaluation when a script holds `{{` or `{%`, which hk would render as a template. | `src/Script.pkl`. `tests/pkl/Script.test.pkl`. `spec/trailers_spec.sh` and `spec/ssh_spec.sh`, tests "holds no template marker". |
 | Injection prevention: match options by whole argument, not by substring | The blocking scripts compare whole arguments of the owning git command. | `src/scripts/block-no-verify.sh`, `src/scripts/block-skip-ci-push.sh`. `spec/community_health_spec.sh`, tests such as "allows a message that merely contains --no-verify" and "allows a remote named skip.ci-mirror". |
 | Safe failure on bad input | The trailer scripts refuse a message file that is not a regular file. All scripts run with `set -eu`. | `src/scripts/*.sh`. `spec/trailers_spec.sh`, test "fails on a message file that does not exist". |
-| Secure defaults and least privilege: no network access | The scripts contain no network client. The only external commands are `git`, `hk config get`, `ssh-add`, a SHA-256 tool, and POSIX utilities. | Source review of `src/scripts/` (a search for `curl` and `wget` found none). No test asserts this. |
-| Secure defaults and least privilege: write only what is needed | The trailer scripts write only the commit message file. The signing key scripts change only the state of `ssh-agent`. The blocking scripts write nothing. | Source review of `src/scripts/`. No test asserts that nothing else is written. |
 | Static analysis of shell code | `shellcheck` runs on every shell file. | `mise.toml`, task `check`. |
+
+## Source review, not tested
+
+These two properties were checked by reading `src/scripts/`, and no test asserts them. They are not claimed as met controls.
+
+- No network access. The scripts contain no network client, and a search for `curl` and `wget` found none. The only external commands are `git`, `hk config get`, `ssh-add`, a SHA-256 tool, and POSIX utilities.
+- Writes limited to what is needed. The trailer scripts write only the commit message file, the signing key scripts change only the state of `ssh-agent`, and the blocking scripts write nothing.
 
 ## NIST SSDF
 
@@ -31,10 +36,10 @@ The practice identifiers are those of NIST SP 800-218, Secure Software Developme
 
 | Practice | How the package meets it | Evidence |
 |---|---|---|
-| PO.3 Implement supporting toolchains | The tools that build and test the package are declared with pinned versions, and tasks run through one file. | `mise.toml` pins `pkl`, `hk`, and `shellcheck`. ShellSpec is supplied from a checkout of a recorded tag, as the comment in `mise.toml` explains. |
-| PW.5 Create source code by adhering to secure coding practices | Expansions are quoted, untrusted values are treated as data, and scripts run with `set -eu`. | The OWASP evidence above. |
-| PW.7 Review and analyse human-readable code | The scripts are plain text in the repository and are inlined, unencoded, into the command that hk prints, so a person can read what runs. `shellcheck` analyses them. | `src/scripts/`, `docs/decisions/0001-inline-scripts.md`, `mise.toml` task `check`. Independent human review by someone other than the author is not evidenced here. |
-| PW.8 Test executable code | Pkl tests and ShellSpec tests run under `sh`, `bash`, and `zsh`, and an end-to-end spec runs real git and real hk 2.15.0 against the built package. | `tests/pkl/`, `spec/`, `spec/e2e_spec.sh`, `mise.toml` tasks `test:pkl` and `test:shell`. |
+| PO.3 Implement supporting toolchains (partially met) | `pkl`, `hk`, and `shellcheck` are declared with pinned versions in one file, and tasks run through it. ShellSpec is not pinned in `mise.toml`. It is supplied from a checkout of a recorded tag, as the comment in `mise.toml` explains. | `mise.toml`. |
+| PW.5 Create source code by adhering to secure coding practices | Expansions are quoted, untrusted values are treated as data, and scripts run with `set -eu`. | `src/scripts/add-ssh-signing-key.sh`, `src/scripts/remove-ssh-signing-key.sh`, `src/scripts/add-config-trailer.sh`, `src/scripts/add-skipped-trailer.sh`, and `src/Trailers.pkl`. The matching tests are named in the OWASP table. |
+| PW.7 "Review and/or Analyze Human-Readable Code to Identify Vulnerabilities and Verify Compliance with Security Requirements" (partially met) | The scripts are plain text in the repository and are inlined, unencoded, into the command that hk prints, so a person can read what runs. `shellcheck` analyzes them. | `src/scripts/`, `docs/decisions/0001-inline-scripts.md`, `mise.toml` task `check`. Independent human review by someone other than the author is not evidenced here. |
+| PW.8 Test executable code (functional testing only) | The Pkl tests and ShellSpec tests are mainly functional tests, run under `sh`, `bash`, and `zsh`, and an end-to-end spec runs real git and real hk 2.15.0 against the built package. Injection is covered by specific tests only: the hostile message file path test in `spec/trailers_spec.sh`, the shell metacharacter tests in `spec/ssh_spec.sh`, and the template marker guard test in `tests/pkl/Script.test.pkl`. No fuzzing, penetration testing, or dynamic security testing is claimed. | `tests/pkl/`, `spec/`, `spec/e2e_spec.sh`, `mise.toml` tasks `test:pkl` and `test:shell`. |
 | Recorded licence (a design commitment, not a numbered SSDF practice) | The licence is Apache-2.0 and is recorded in three places. | `LICENSE`, `NOTICE`, and `license` in `PklProject`. |
 
 ## Controls not claimed

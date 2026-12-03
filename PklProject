@@ -12,8 +12,8 @@ package {
   packageZipUrl = "https://example.invalid/hk-hooks/\(version)/hk-hooks-\(version).zip"
   authors { "Adam Moss <178271-adam-moss@users.noreply.gitlab.com>" }
   license = "Apache-2.0"
-  // Keep only what consumers need in the ZIP: src/, the PklProject files,
-  // the licence files, and the README. The scripts read their text with
+  // Keep only what consumers need in the ZIP: src/, the licence files, and
+  // the README. pkl records the project metadata in a separate file. The scripts read their text with
   // relative read() calls, so everything under src/ must stay in the ZIP.
   exclude {
     "docs/**"

@@ -78,7 +78,7 @@ A rebase pick does not run `commit-msg`, so replayed commits keep their trailers
 
 ### SSH signing key steps
 
-- The key search is narrowed to public key files. The scripts search `$HOME/.ssh` for files named `*.pub` that contain the text of `user.signingKey`, and treat the file name without `.pub` as the private key. The upstream hook searched every file under the directory. The narrowing is a behaviour change from upstream that is not in the original design (see docs/migration.md).
+- The key search is narrowed to public key files. The scripts search `$HOME/.ssh` for files named `*.pub` that contain the text of `user.signingKey`, and treat the file name without `.pub` as the private key. The upstream hook searched every file under the directory. The narrowing is a behaviour change from the original hooks. A private key file does not hold the public key text, so the wider search could match only public key files or unrelated files such as `known_hosts` (see docs/migration.md).
 - `add-ssh-signing-key` does nothing, and says why on standard error, when `user.signingKey` is unset, is not an SSH public key (for example a GPG key identifier), matches no `*.pub` file, matches more than one `*.pub` file, or names a public key whose private key file is missing.
 - `ssh-add` may prompt for a passphrase, and the scripts do not suppress the prompt. Whether the prompt is visible when hk runs the step was not tested. A step that waits for a passphrase in a non-interactive session can block the commit.
 - `remove-ssh-signing-key` removes the configured key after every commit, including a key that was already loaded before the commit started. `add-ssh-signing-key` returns early when the key is already loaded, so the removal step cannot tell a key it added from a key the user loaded. This matches the upstream behaviour. `ssh_spec.sh` tests the removal of a loaded key.
@@ -141,7 +141,7 @@ mise run test:shell   # runs ShellSpec under sh, bash, and zsh
 mise run package      # builds the package ZIP into .pkl-package
 ```
 
-The package ZIP holds `src/`, `PklProject`, `LICENSE`, `NOTICE`, and this README. The `exclude` list in `PklProject` leaves out tests, specs, documentation, and `mise.toml`. The scripts are read with relative `read()` calls, so all of `src/`, including `src/scripts/lib/`, stays in the ZIP.
+The package ZIP holds `src/`, `LICENSE`, `NOTICE`, and this README. It does not hold `PklProject`, because `pkl project package` writes the project metadata to a separate file (`hk-hooks@0.1.0`) next to the ZIP. The `exclude` list in `PklProject` leaves out tests, specs, documentation, and `mise.toml`. The scripts are read with relative `read()` calls, so all of `src/`, including `src/scripts/lib/`, stays in the ZIP.
 
 ## Release checklist
 
