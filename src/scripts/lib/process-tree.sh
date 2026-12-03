@@ -2,8 +2,9 @@
 # Finds the git process that owns the running hook and reads its command line.
 #
 # hk renders each step command as one script, so this file is concatenated in
-# front of each blocking script by src/CommunityHealth.pkl. It defines
-# functions only and changes no shell option.
+# front of each blocking script by src/CommunityHealth.pkl, and of each
+# trailer script by src/Trailers.pkl. It defines functions only and changes
+# no shell option.
 #
 # The walk starts at the shell running the script and goes up one parent at a
 # time. It stops at the first ancestor whose executable is named git. That is
@@ -132,4 +133,85 @@ git_subcommand_args() {
       *) printf '%s\n' "$gsa_line" ;;
     esac
   done
+}
+
+# git_message_cleanup: print the cleanup mode that the owning git commit or
+# git merge applies to the message after commit-msg: strip, whitespace,
+# verbatim, or scissors. Only strip removes comment lines. The mode comes from
+# --cleanup on the command line, then commit.cleanup in the git
+# configuration, then git's default: strip when the message is edited, and
+# whitespace when it is not. The message is edited unless -m, -F, or -C (or
+# their long forms) gives it, and -e, --edit, -c, and --no-edit override
+# that. For any other owner, and when no git process owns the hook, it prints
+# strip, the mode of an edited message. GIT_MERGE_AUTOEDIT is not read.
+git_message_cleanup() {
+  gmc_argv=$(git_command_line) || { echo strip; return 0; }
+  gmc_sub=$(printf '%s\n' "$gmc_argv" | git_subcommand_args)
+  case $(printf '%s\n' "$gmc_sub" | sed -n 1p) in
+    commit | merge) ;;
+    *) echo strip; return 0 ;;
+  esac
+  gmc_mode=
+  gmc_given=no
+  gmc_edit=
+  gmc_pending=
+  gmc_args=$(printf '%s\n' "$gmc_sub" | sed 1d)
+  while IFS= read -r gmc_line; do
+    case $gmc_pending in
+      cleanup) gmc_mode=$gmc_line; gmc_pending=; continue ;;
+      value) gmc_pending=; continue ;;
+    esac
+    case $gmc_line in
+      --) break ;;
+      --cleanup=*) gmc_mode=${gmc_line#--cleanup=} ;;
+      --cleanup) gmc_pending=cleanup ;;
+      --message=* | --file=* | --reuse-message=*) gmc_given=yes ;;
+      --message | --file | --reuse-message) gmc_given=yes; gmc_pending=value ;;
+      --reedit-message=*) gmc_edit=yes ;;
+      --reedit-message) gmc_edit=yes; gmc_pending=value ;;
+      --edit) gmc_edit=yes ;;
+      --no-edit) gmc_edit=no ;;
+      --template | --author | --date | --fixup | --squash | --pathspec-from-file | \
+        --trailer | --strategy | --strategy-option | --into-name)
+        gmc_pending=value
+        ;;
+      --*) ;;
+      - | '') ;;
+      -*)
+        # A cluster of short options. A value option takes the rest of the
+        # cluster as its value, or the next argument when nothing follows.
+        gmc_rest=${gmc_line#-}
+        while [ -n "$gmc_rest" ]; do
+          gmc_char=${gmc_rest%"${gmc_rest#?}"}
+          gmc_rest=${gmc_rest#?}
+          case $gmc_char in
+            e) gmc_edit=yes ;;
+            m | F | C | c | t | s | X)
+              case $gmc_char in
+                m | F | C) gmc_given=yes ;;
+                c) gmc_edit=yes ;;
+              esac
+              if [ -z "$gmc_rest" ]; then gmc_pending=value; fi
+              break
+              ;;
+            u | S) break ;;
+          esac
+        done
+        ;;
+    esac
+  done <<EOF_GMC
+$gmc_args
+EOF_GMC
+  if [ -z "$gmc_mode" ]; then
+    gmc_mode=$(git config commit.cleanup 2>/dev/null || true)
+  fi
+  case $gmc_mode in
+    strip | whitespace | verbatim | scissors) echo "$gmc_mode" ;;
+    *)
+      if [ -z "$gmc_edit" ]; then
+        if [ "$gmc_given" = yes ]; then gmc_edit=no; else gmc_edit=yes; fi
+      fi
+      if [ "$gmc_edit" = yes ]; then echo strip; else echo whitespace; fi
+      ;;
+  esac
 }

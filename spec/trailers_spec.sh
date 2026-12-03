@@ -42,7 +42,10 @@ prepare() {
     printf '%s\n' 'exit 1'
   } >"$P_ROOT/bin/hk"
   chmod +x "$P_ROOT/bin/hk"
-  P_SCRIPT=$1
+  # The script as the step runs it: the process-tree functions, then the
+  # script text (see src/Trailers.pkl).
+  P_SCRIPT="$P_ROOT/$(basename "$1")"
+  cat "$SHELLSPEC_PROJECT_ROOT/src/scripts/lib/process-tree.sh" "$1" >"$P_SCRIPT"
   {
     printf '%s\n' '#!/bin/sh'
     printf '%s\n' 'echo run >>"$(git rev-parse --git-dir)/hook-runs"'
@@ -664,5 +667,100 @@ Describe 'add-config-trailer.sh and the hk.pkl file'
   It 'writes a plain hex digest when the repository path holds a backslash'
     When call backslash_root
     The output should equal "Hooks-Config: $(sha256_of "$P_REPO/hk.pkl")"
+  End
+End
+
+# ---- messages whose every line starts with the comment character ---------
+
+# text_editor: an editor that replaces the message with one line that starts
+# with the comment character.
+text_editor() {
+  printf '#!/bin/sh\nprintf "%%s\\n" "#123 fix the parser" >"$1"\n' >"$P_ROOT/text-editor.sh"
+  chmod +x "$P_ROOT/text-editor.sh"
+  printf '%s\n' "$P_ROOT/text-editor.sh"
+}
+
+# hash_commit <trailer key> <git commit args>: a staged change, then the
+# commit. Prints the status, the subject, and how many trailers with the key
+# git itself parses.
+hash_commit() {
+  key=$1; shift
+  echo a >"$P_REPO/a.txt"; g add a.txt hk.pkl
+  PATH="$P_PATH" git -C "$P_REPO" commit --quiet "$@" >/dev/null 2>&1; rc=$?
+  if [ "$rc" -ne 0 ]; then echo "rc_zero=no commits=$(git -C "$P_REPO" rev-list --count HEAD 2>/dev/null || echo 0)"; return 0; fi
+  echo "rc_zero=yes subject=$(git -C "$P_REPO" log -1 --format=%s) parsed=$(git -C "$P_REPO" log -1 --format=%B | git interpret-trailers --parse | grep -c "^$key: " || true)"
+}
+
+with_file() { printf '%s\n' '#123 fix the parser' >"$P_ROOT/msg.txt"; hash_commit "$1" -F "$P_ROOT/msg.txt"; }
+with_editor() { k=$1; shift; GIT_EDITOR=$(text_editor) hash_commit "$k" "$@"; }
+with_config() { git -C "$P_REPO" config commit.cleanup "$2"; GIT_EDITOR=$(text_editor) hash_commit "$1"; }
+
+Describe 'a real commit whose every line starts with the comment character'
+  AfterEach 'cleanup'
+
+  Parameters
+    "$CONFIG_SCRIPT" '[]' 'Hooks-Config'
+    "$SKIPPED_SCRIPT" '["a"]' 'Hooks-Skipped'
+  End
+
+  It "gets $3 with git commit -m"
+    prepare "$1" "$2"
+    When call hash_commit "$3" -m '#123 fix the parser'
+    The output should equal 'rc_zero=yes subject=#123 fix the parser parsed=1'
+  End
+
+  It "gets $3 with git commit -F"
+    prepare "$1" "$2"
+    When call with_file "$3"
+    The output should equal 'rc_zero=yes subject=#123 fix the parser parsed=1'
+  End
+
+  It "gets $3 with --cleanup=whitespace and an editor"
+    prepare "$1" "$2"
+    When call with_editor "$3" --cleanup=whitespace
+    The output should equal 'rc_zero=yes subject=#123 fix the parser parsed=1'
+  End
+
+  It "gets $3 with --cleanup=verbatim and an editor"
+    prepare "$1" "$2"
+    When call with_editor "$3" --cleanup=verbatim
+    The output should equal 'rc_zero=yes subject=#123 fix the parser parsed=1'
+  End
+
+  It "gets $3 with commit.cleanup=whitespace in the git configuration"
+    prepare "$1" "$2"
+    When call with_config "$3" whitespace
+    The output should equal 'rc_zero=yes subject=#123 fix the parser parsed=1'
+  End
+
+  It "gets $3 with -m and the comment character changed to ;"
+    prepare "$1" "$2"
+    git -C "$P_REPO" config core.commentChar ';'
+    When call hash_commit "$3" -m ';123 fix the parser'
+    The output should equal 'rc_zero=yes subject=;123 fix the parser parsed=1'
+  End
+
+  It "gets $3 through an alias, which git 2.43 runs as a child git commit"
+    prepare "$1" "$2"
+    alias_commit() {
+      git -C "$P_REPO" config alias.ci commit
+      echo a >"$P_REPO/a.txt"; g add a.txt hk.pkl
+      PATH="$P_PATH" git -C "$P_REPO" ci --quiet -m '#123 fix the parser' >/dev/null 2>&1 || return 1
+      echo "parsed=$(git -C "$P_REPO" log -1 --format=%B | git interpret-trailers --parse | grep -c "^$1: " || true)"
+    }
+    When call alias_commit "$3"
+    The output should equal 'parsed=1'
+  End
+
+  It "is still aborted by git with the default cleanup and an editor, with $(basename "$1")"
+    prepare "$1" "$2"
+    When call with_editor "$3"
+    The output should equal 'rc_zero=no commits=0'
+  End
+
+  It "is still aborted by git with --cleanup=strip and -e, with $(basename "$1")"
+    prepare "$1" "$2"
+    When call with_editor "$3" --cleanup=strip -e -m 'replaced by the editor'
+    The output should equal 'rc_zero=no commits=0'
   End
 End

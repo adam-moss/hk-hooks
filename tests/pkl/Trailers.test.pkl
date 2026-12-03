@@ -14,11 +14,11 @@ facts {
   ["both steps exist"] {
     Trailers.steps.keys == Set("add-config-trailer", "add-skipped-trailer")
   }
-  ["add-config-trailer runs the script text with the message file argument"] {
-    Trailers.steps["add-config-trailer"].check == argument + scriptText("add-config-trailer.sh")
+  ["add-config-trailer runs the message file argument, the process-tree functions, then its script"] {
+    Trailers.steps["add-config-trailer"].check == argument + scriptText("lib/process-tree.sh") + scriptText("add-config-trailer.sh")
   }
-  ["add-skipped-trailer runs the script text with the message file argument"] {
-    Trailers.steps["add-skipped-trailer"].check == argument + scriptText("add-skipped-trailer.sh")
+  ["add-skipped-trailer runs the message file argument, the process-tree functions, then its script"] {
+    Trailers.steps["add-skipped-trailer"].check == argument + scriptText("lib/process-tree.sh") + scriptText("add-skipped-trailer.sh")
   }
   ["the scripts themselves hold no template marker"] {
     !scriptText("add-config-trailer.sh").contains("{{")

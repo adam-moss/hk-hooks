@@ -7,10 +7,13 @@
 # first, so the result always matches the current list, including an empty
 # one. Other trailers, including empty ones such as `Fixes:`, are kept.
 #
-# An abandoned message is left alone. When the message holds no text before
-# the scissors line once comments are removed, git aborts the commit after
-# commit-msg, so adding a trailer would turn the abandoned message into a
-# commit. The comment character is the one in core.commentChar, as
+# An abandoned message is left alone. When the message holds no text once
+# git's cleanup is applied, git aborts the commit after commit-msg, so adding
+# a trailer would turn the abandoned message into a commit. The cleanup mode
+# comes from git_message_cleanup (lib/process-tree.sh, which the step command
+# puts in front of this script). Only the strip mode removes comment lines,
+# so a message such as `#123 fix the parser` given with -m or -F still gets
+# its trailers. The comment character is the one in core.commentChar, as
 # `git stripspace --strip-comments` reads it.
 #
 # A message file with no final newline, which is how git writes MERGE_MSG,
@@ -22,8 +25,12 @@ msg_file=${1:?usage: add-skipped-trailer.sh MESSAGE_FILE}
 
 scissors=' ------------------------ >8 ------------------------$'
 
-# The text before the scissors line, without comments and blank lines.
-content=$(sed "/$scissors/,\$d" "$msg_file" | git stripspace --strip-comments)
+# The text that git keeps after its cleanup, without blank lines.
+case $(git_message_cleanup) in
+  strip) content=$(sed "/$scissors/,\$d" "$msg_file" | git stripspace --strip-comments) ;;
+  scissors) content=$(sed "/$scissors/,\$d" "$msg_file" | git stripspace) ;;
+  *) content=$(git stripspace <"$msg_file") ;;
+esac
 [ -n "$content" ] || exit 0
 
 list=$(hk config get skip_steps)

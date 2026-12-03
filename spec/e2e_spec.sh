@@ -408,4 +408,34 @@ Describe 'end to end through real hk'
     The line 2 of output should include 'ci.skip'
     The line 3 of output should include 'skip.ci'
   End
+  It 'adds the trailer to a commit whose every line starts with the comment character'
+    hash_lines() {
+      printf '#!/bin/sh\nprintf "%%s\\n" "#123 fix the parser" >"$1"\n' >"$E2E_ROOT/text-editor.sh"; chmod +x "$E2E_ROOT/text-editor.sh"
+      printf '%s\n' '#123 fix the parser' >"$E2E_ROOT/msg.txt"
+      n=0
+      for how in m F whitespace verbatim strip; do
+        n=$((n + 1)); echo "$n" >"$E2E_REPO/f$n.txt"; g add "f$n.txt"
+        before=$(git -C "$E2E_REPO" rev-list --count HEAD 2>/dev/null || echo 0)
+        case $how in
+          m) g commit --quiet -m '#123 fix the parser' >"$E2E_ROOT/h.log" 2>&1 ;;
+          F) g commit --quiet -F "$E2E_ROOT/msg.txt" >"$E2E_ROOT/h.log" 2>&1 ;;
+          strip) GIT_EDITOR="$E2E_ROOT/text-editor.sh" g commit --quiet >"$E2E_ROOT/h.log" 2>&1 ;;
+          *) GIT_EDITOR="$E2E_ROOT/text-editor.sh" g commit --quiet "--cleanup=$how" >"$E2E_ROOT/h.log" 2>&1 ;;
+        esac
+        rc=$?
+        after=$(git -C "$E2E_REPO" rev-list --count HEAD 2>/dev/null || echo 0)
+        if [ "$after" -gt "$before" ]; then
+          echo "$how: rc=$(rc_word "$rc") subject=$(git -C "$E2E_REPO" log -1 --format=%s) parsed=$(parsed HEAD)"
+        else
+          echo "$how: rc=$(rc_word "$rc") no commit"
+        fi
+      done
+    }
+    When call hash_lines
+    The line 1 of output should eq 'm: rc=0 subject=#123 fix the parser parsed=1'
+    The line 2 of output should eq 'F: rc=0 subject=#123 fix the parser parsed=1'
+    The line 3 of output should eq 'whitespace: rc=0 subject=#123 fix the parser parsed=1'
+    The line 4 of output should eq 'verbatim: rc=0 subject=#123 fix the parser parsed=1'
+    The line 5 of output should eq 'strip: rc=nonzero no commit'
+  End
 End

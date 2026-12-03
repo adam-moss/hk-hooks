@@ -12,6 +12,12 @@ import "Script.pkl"
 /// script itself never contains a template marker.
 local const argument = "set -- \"$HK_HOOKS_MESSAGE_FILE\"\n"
 
+/// The shared process-tree functions. The trailer scripts use them to learn
+/// the cleanup mode of the owning git command, so that they can tell an
+/// abandoned message from a message whose lines start with the comment
+/// character.
+local processTree: String = Script.load("scripts/lib/process-tree.sh")
+
 /// The steps, keyed by step id. Both rewrite the same message file in place,
 /// so both are exclusive: hk runs each alone and never in parallel with the
 /// other, which rules out a lost update.
@@ -19,11 +25,11 @@ steps: Mapping<String, hk.Step> = new {
   ["add-config-trailer"] {
     exclusive = true
     env { ["HK_HOOKS_MESSAGE_FILE"] = "{{commit_msg_file}}" }
-    check = argument + Script.load("scripts/add-config-trailer.sh")
+    check = argument + processTree + Script.load("scripts/add-config-trailer.sh")
   }
   ["add-skipped-trailer"] {
     exclusive = true
     env { ["HK_HOOKS_MESSAGE_FILE"] = "{{commit_msg_file}}" }
-    check = argument + Script.load("scripts/add-skipped-trailer.sh")
+    check = argument + processTree + Script.load("scripts/add-skipped-trailer.sh")
   }
 }
