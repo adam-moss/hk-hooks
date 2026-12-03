@@ -1,0 +1,20 @@
+amends "pkl:test"
+
+import "../../src/Script.pkl"
+
+// Fixtures live under tests/, so they are read through a path relative to src/.
+local fixtures = "../tests/pkl/fixtures"
+
+facts {
+  ["load returns the file text unchanged"] {
+    Script.load("\(fixtures)/ok.sh") == "#!/bin/sh\necho \"plain script\"\n"
+  }
+  ["load rejects the double brace marker"] {
+    module.catch(() -> Script.load("\(fixtures)/braces.sh")).contains("braces.sh")
+    module.catch(() -> Script.load("\(fixtures)/braces.sh")).contains("{{")
+  }
+  ["load rejects the brace percent marker"] {
+    module.catch(() -> Script.load("\(fixtures)/percent.sh")).contains("percent.sh")
+    module.catch(() -> Script.load("\(fixtures)/percent.sh")).contains("{%")
+  }
+}

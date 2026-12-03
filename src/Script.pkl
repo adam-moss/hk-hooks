@@ -1,0 +1,19 @@
+/// Loads hook scripts and refuses text that hk would treat as a template.
+///
+/// hk renders hook commands through a template engine, so a script containing
+/// `{{` or `{%` would be interpreted rather than run verbatim.
+module Script
+
+local markers = List("{{", "{%")
+
+/// Returns the text of `relativePath`, read relative to this module.
+///
+/// Fails evaluation, naming the file and the marker, when the text contains
+/// a template marker.
+function load(relativePath: String): String =
+  let (text = read(relativePath).text)
+    let (found = markers.filter((m) -> text.contains(m)))
+      if (found.isEmpty)
+        text
+      else
+        throw("Script '\(relativePath)' contains the template marker '\(found.first)', which hk would interpret as a template. Remove or rewrite it.")

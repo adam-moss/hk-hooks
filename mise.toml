@@ -37,8 +37,8 @@ shellcheck $files
 [tasks."test:pkl"]
 description = "Run the Pkl tests"
 run = '''
-if find . -name '*.pkl' -path '*test*' -not -path './.git/*' | grep -q .; then
-  pkl test $(find . -name '*.pkl' -path '*test*' -not -path './.git/*' | sort)
+if find . -name '*.test.pkl' -not -path './.git/*' | grep -q .; then
+  pkl test $(find . -name '*.test.pkl' -not -path './.git/*' | sort)
 else
   echo "no Pkl tests yet"
 fi
