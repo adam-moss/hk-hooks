@@ -438,4 +438,33 @@ Describe 'end to end through real hk'
     The line 4 of output should eq 'verbatim: rc=0 subject=#123 fix the parser parsed=1'
     The line 5 of output should eq 'strip: rc=nonzero no commit'
   End
+  It 'aborts every message that git counts as empty, whatever the options'
+    empties() {
+      printf '#!/bin/sh\n{ grep "^#" "$1" || true; } >"$1.new" && mv "$1.new" "$1"\n' >"$E2E_ROOT/comments-only.sh"; chmod +x "$E2E_ROOT/comments-only.sh"
+      printf 'Subject line\n' >"$E2E_ROOT/template.txt"
+      n=0
+      for how in s-e-m ed edi cl-strip signoff template; do
+        n=$((n + 1)); echo "$n" >"$E2E_REPO/e$n.txt"; g add "e$n.txt"
+        before=$(git -C "$E2E_REPO" rev-list --count HEAD 2>/dev/null || echo 0)
+        case $how in
+          s-e-m) GIT_EDITOR="$E2E_ROOT/comments-only.sh" g commit --quiet -s -e -m WIP ;;
+          ed) GIT_EDITOR="$E2E_ROOT/comments-only.sh" g commit --quiet -m WIP --ed ;;
+          edi) GIT_EDITOR="$E2E_ROOT/comments-only.sh" g commit --quiet -m WIP --edi ;;
+          cl-strip) g commit --quiet --cl=strip -m '#123 fix the parser' ;;
+          signoff) GIT_EDITOR=true g commit --quiet -s ;;
+          template) GIT_EDITOR=true g -c commit.template="$E2E_ROOT/template.txt" commit --quiet ;;
+        esac >"$E2E_ROOT/e.log" 2>&1
+        rc=$?
+        after=$(git -C "$E2E_REPO" rev-list --count HEAD 2>/dev/null || echo 0)
+        if [ "$after" -eq "$before" ]; then echo "$how: rc=$(rc_word "$rc") no commit"; else echo "$how: rc=$(rc_word "$rc") committed $(git -C "$E2E_REPO" log -1 --format=%s)"; fi
+      done
+    }
+    When call empties
+    The line 1 of output should eq 's-e-m: rc=nonzero no commit'
+    The line 2 of output should eq 'ed: rc=nonzero no commit'
+    The line 3 of output should eq 'edi: rc=nonzero no commit'
+    The line 4 of output should eq 'cl-strip: rc=nonzero no commit'
+    The line 5 of output should eq 'signoff: rc=nonzero no commit'
+    The line 6 of output should eq 'template: rc=nonzero no commit'
+  End
 End

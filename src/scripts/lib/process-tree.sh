@@ -135,83 +135,255 @@ git_subcommand_args() {
   done
 }
 
-# git_message_cleanup: print the cleanup mode that the owning git commit or
-# git merge applies to the message after commit-msg: strip, whitespace,
-# verbatim, or scissors. Only strip removes comment lines. The mode comes from
-# --cleanup on the command line, then commit.cleanup in the git
-# configuration, then git's default: strip when the message is edited, and
-# whitespace when it is not. The message is edited unless -m, -F, or -C (or
-# their long forms) gives it, and -e, --edit, -c, and --no-edit override
-# that. For any other owner, and when no git process owns the hook, it prints
-# strip, the mode of an edited message. GIT_MERGE_AUTOEDIT is not read.
+# The long options of git 2.43.0, as `git commit --git-completion-helper-all`
+# and `git merge --git-completion-helper-all` print them. A trailing = marks
+# an option that takes a value, given after = or as the next argument. git
+# accepts any unambiguous prefix of a long option, so the list must be
+# complete for the prefix test in gm_long to match git.
+gm_commit_longs='quiet verbose file= author= date= message= reedit-message=
+reuse-message= fixup= squash= reset-author trailer= signoff template= edit
+cleanup= status gpg-sign all include interactive patch only no-verify dry-run
+short branch ahead-behind porcelain long null amend no-post-rewrite
+untracked-files pathspec-from-file= pathspec-file-nul allow-empty
+allow-empty-message verify post-rewrite no-quiet no-verbose no-file no-author
+no-date no-message no-reedit-message no-reuse-message no-fixup no-squash
+no-reset-author no-signoff no-template no-edit no-cleanup no-status
+no-gpg-sign no-all no-include no-interactive no-patch no-only no-dry-run
+no-short no-branch no-ahead-behind no-porcelain no-long no-null no-amend
+no-untracked-files no-pathspec-from-file no-pathspec-file-nul no-allow-empty
+no-allow-empty-message'
+gm_merge_longs='stat summary log squash commit edit cleanup= ff ff-only
+rerere-autoupdate verify-signatures strategy= strategy-option= message= file=
+into-name= verbose quiet abort quit continue allow-unrelated-histories
+progress gpg-sign autostash overwrite-ignore signoff no-verify verify no-stat
+no-summary no-log no-squash no-commit no-edit no-cleanup no-ff
+no-rerere-autoupdate no-verify-signatures no-strategy no-strategy-option
+no-message no-into-name no-verbose no-quiet no-abort no-quit no-continue
+no-allow-unrelated-histories no-progress no-gpg-sign no-autostash
+no-overwrite-ignore no-signoff'
+
+# gm_long <list> <name>: print the long option of the list that git takes for
+# the name, which may be an abbreviation, followed by = when it takes a value.
+# Print nothing when no option or more than one option matches.
+gm_long() {
+  gl_found=
+  gl_count=0
+  for gl_word in $(printf '%s\n' "$1" | tr ' ' '\n'); do
+    gl_bare=${gl_word%=}
+    if [ "$gl_bare" = "$2" ]; then
+      printf '%s\n' "$gl_word"
+      return 0
+    fi
+    case $gl_bare in
+      "$2"*)
+        gl_found=$gl_word
+        gl_count=$((gl_count + 1))
+        ;;
+    esac
+  done
+  if [ "$gl_count" -eq 1 ]; then printf '%s\n' "$gl_found"; fi
+}
+
+# git_message_cleanup: print two lines about the owning git commit or git
+# merge: the cleanup mode that git applies to the message after commit-msg
+# (strip, whitespace, verbatim, or scissors), then the commit template file
+# that git compares the message with, or an empty line. Only strip removes
+# comment lines. The mode comes from --cleanup on the command line, then
+# commit.cleanup in the git configuration, then git's default: strip when the
+# message is edited, and whitespace when it is not. The message is edited
+# unless -m, -F, or -C (or their long forms) gives it, and -e, -c, and
+# --no-edit (or their long forms) override that.
+#
+# It fails safe: whenever it cannot be certain, it prints strip, the mode
+# that treats the most messages as empty. That is the case for an owner other
+# than git commit or git merge, for a hook with no git ancestor, for the ps
+# fallback (which loses argument boundaries), for an option that it does not
+# know or that is ambiguous, and for a cleanup mode it does not know.
+# GIT_MERGE_AUTOEDIT is not read.
 git_message_cleanup() {
-  gmc_argv=$(git_command_line) || { echo strip; return 0; }
-  gmc_sub=$(printf '%s\n' "$gmc_argv" | git_subcommand_args)
-  case $(printf '%s\n' "$gmc_sub" | sed -n 1p) in
-    commit | merge) ;;
-    *) echo strip; return 0 ;;
-  esac
+  gmc_template=$(git config --type=path commit.template 2>/dev/null || true)
+  gmc_cwd=.
   gmc_mode=
-  gmc_given=no
-  gmc_edit=
-  gmc_pending=
-  gmc_args=$(printf '%s\n' "$gmc_sub" | sed 1d)
-  while IFS= read -r gmc_line; do
-    case $gmc_pending in
-      cleanup) gmc_mode=$gmc_line; gmc_pending=; continue ;;
-      value) gmc_pending=; continue ;;
+  if ! gmc_pid=$(git_owner_pid) || ! pt_have_proc "$gmc_pid"; then
+    gmc_mode='strip'
+  else
+    gmc_cwd="/proc/$gmc_pid/cwd"
+    gmc_argv=$(pt_args "$gmc_pid")
+    gmc_sub=$(printf '%s\n' "$gmc_argv" | git_subcommand_args)
+    gmc_cmd=$(printf '%s\n' "$gmc_sub" | sed -n 1p)
+    case $gmc_cmd in
+      commit) gmc_longs=$gm_commit_longs ;;
+      merge) gmc_longs=$gm_merge_longs ;;
+      *) gmc_mode='strip' ;;
     esac
-    case $gmc_line in
-      --) break ;;
-      --cleanup=*) gmc_mode=${gmc_line#--cleanup=} ;;
-      --cleanup) gmc_pending=cleanup ;;
-      --message=* | --file=* | --reuse-message=*) gmc_given=yes ;;
-      --message | --file | --reuse-message) gmc_given=yes; gmc_pending=value ;;
-      --reedit-message=*) gmc_edit=yes ;;
-      --reedit-message) gmc_edit=yes; gmc_pending=value ;;
-      --edit) gmc_edit=yes ;;
-      --no-edit) gmc_edit=no ;;
-      --template | --author | --date | --fixup | --squash | --pathspec-from-file | \
-        --trailer | --strategy | --strategy-option | --into-name)
-        gmc_pending=value
-        ;;
-      --*) ;;
-      - | '') ;;
-      -*)
-        # A cluster of short options. A value option takes the rest of the
-        # cluster as its value, or the next argument when nothing follows.
-        gmc_rest=${gmc_line#-}
-        while [ -n "$gmc_rest" ]; do
-          gmc_char=${gmc_rest%"${gmc_rest#?}"}
-          gmc_rest=${gmc_rest#?}
-          case $gmc_char in
-            e) gmc_edit=yes ;;
-            m | F | C | c | t | s | X)
-              case $gmc_char in
-                m | F | C) gmc_given=yes ;;
-                c) gmc_edit=yes ;;
-              esac
-              if [ -z "$gmc_rest" ]; then gmc_pending=value; fi
-              break
-              ;;
-            u | S) break ;;
+  fi
+  if [ -z "$gmc_mode" ]; then
+    gmc_cleanup=
+    gmc_given=no
+    gmc_edit=
+    gmc_unsure=no
+    gmc_pending=
+    gmc_args=$(printf '%s\n' "$gmc_sub" | sed 1d)
+    while IFS= read -r gmc_line; do
+      case $gmc_pending in
+        cleanup) gmc_cleanup=$gmc_line ;;
+        template) gmc_template=$gmc_line ;;
+      esac
+      if [ -n "$gmc_pending" ]; then
+        gmc_pending=
+        continue
+      fi
+      case $gmc_line in
+        --) break ;;
+        --*)
+          gmc_name=${gmc_line#--}
+          gmc_name=${gmc_name%%=*}
+          gmc_opt=$(gm_long "$gmc_longs" "$gmc_name")
+          case $gmc_line in
+            *=*) gmc_value=${gmc_line#*=}; gmc_attached=yes ;;
+            *) gmc_value=; gmc_attached=no ;;
           esac
-        done
-        ;;
-    esac
-  done <<EOF_GMC
+          if [ -z "$gmc_opt" ]; then
+            gmc_unsure=yes
+            continue
+          fi
+          gmc_role=
+          case $gmc_opt in
+            message= | file= | reuse-message=) gmc_given=yes ;;
+            reedit-message=) gmc_edit=yes ;;
+            edit) gmc_edit=yes ;;
+            no-edit) gmc_edit=no ;;
+            cleanup=) gmc_role=cleanup ;;
+            template=) gmc_role=template ;;
+            no-message | no-file | no-reuse-message | no-reedit-message | \
+              no-cleanup | no-template)
+              gmc_unsure=yes
+              ;;
+          esac
+          case $gmc_opt in
+            *=)
+              if [ "$gmc_attached" = yes ]; then
+                case $gmc_role in
+                  cleanup) gmc_cleanup=$gmc_value ;;
+                  template) gmc_template=$gmc_value ;;
+                esac
+              else
+                gmc_pending=${gmc_role:-value}
+              fi
+              ;;
+          esac
+          ;;
+        - | '') ;;
+        -*)
+          # A cluster of short options. A value option takes the rest of the
+          # cluster as its value, or the next argument when nothing follows.
+          gmc_rest=${gmc_line#-}
+          while [ -n "$gmc_rest" ]; do
+            gmc_char=${gmc_rest%"${gmc_rest#?}"}
+            gmc_rest=${gmc_rest#?}
+            gmc_kind=unknown
+            case $gmc_cmd:$gmc_char in
+              commit:[qvaiopnzse] | merge:[nevq]) gmc_kind=flag ;;
+              commit:[mFCct] | merge:[mFsX]) gmc_kind=value ;;
+              commit:[uS] | merge:S) gmc_kind=attached ;;
+            esac
+            case $gmc_char in
+              e) gmc_edit=yes ;;
+              m | F | C) gmc_given=yes ;;
+              c) [ "$gmc_cmd" = commit ] && gmc_edit=yes ;;
+            esac
+            case $gmc_kind in
+              unknown) gmc_unsure=yes; break ;;
+              attached) break ;;
+              value)
+                if [ -z "$gmc_rest" ]; then
+                  if [ "$gmc_cmd:$gmc_char" = commit:t ]; then gmc_pending=template; else gmc_pending=value; fi
+                elif [ "$gmc_cmd:$gmc_char" = commit:t ]; then
+                  gmc_template=$gmc_rest
+                fi
+                break
+                ;;
+            esac
+          done
+          ;;
+      esac
+    done <<EOF_GMC
 $gmc_args
 EOF_GMC
-  if [ -z "$gmc_mode" ]; then
-    gmc_mode=$(git config commit.cleanup 2>/dev/null || true)
+    if [ -z "$gmc_cleanup" ]; then
+      gmc_cleanup=$(git config commit.cleanup 2>/dev/null || true)
+    fi
+    if [ -z "$gmc_edit" ]; then
+      if [ "$gmc_given" = yes ]; then gmc_edit=no; else gmc_edit=yes; fi
+    fi
+    case $gmc_unsure:$gmc_cleanup in
+      yes:*) gmc_mode='strip' ;;
+      *:strip | *:whitespace | *:verbatim | *:scissors) gmc_mode=$gmc_cleanup ;;
+      *:default | *:)
+        if [ "$gmc_edit" = yes ]; then gmc_mode='strip'; else gmc_mode=whitespace; fi
+        ;;
+      *) gmc_mode='strip' ;;
+    esac
+    [ "$gmc_cmd" = commit ] || gmc_template=
   fi
-  case $gmc_mode in
-    strip | whitespace | verbatim | scissors) echo "$gmc_mode" ;;
-    *)
-      if [ -z "$gmc_edit" ]; then
-        if [ "$gmc_given" = yes ]; then gmc_edit=no; else gmc_edit=yes; fi
-      fi
-      if [ "$gmc_edit" = yes ]; then echo strip; else echo whitespace; fi
-      ;;
+  # A relative template path is relative to the working directory of git.
+  case $gmc_template in
+    '' | /*) ;;
+    *) gmc_template="$gmc_cwd/$gmc_template" ;;
   esac
+  printf '%s\n%s\n' "$gmc_mode" "$gmc_template"
+}
+
+# gm_cut <file>: print the file up to the scissors line. git cuts there for
+# the scissors mode and for `git commit -v` in any mode. The verbose flag is
+# not tracked, so the cut is always made, which can only treat more messages
+# as empty.
+gm_cut() {
+  sed '/ ------------------------ >8 ------------------------$/,$d' "$1"
+}
+
+# gm_clean <mode> <file>: print the file as git cleans it in that mode, with
+# comment lines removed only for strip. With core.commentChar set to auto,
+# git picks the comment character for each commit, so a line that starts
+# with any character git may pick counts as a comment.
+gm_clean() {
+  case $1 in
+    strip)
+      if [ "$(git config core.commentChar 2>/dev/null || true)" = auto ]; then
+        gm_cut "$2" | sed '/^[#;@!$%^&|:]/d' | git stripspace
+      else
+        gm_cut "$2" | git stripspace --strip-comments
+      fi
+      ;;
+    *) gm_cut "$2" | git stripspace ;;
+  esac
+}
+
+# git_message_is_empty <file>: succeed when git would abort the commit
+# because the message is empty, so that a trailer step leaves it alone. As
+# in git, a message is empty after cleanup when it holds only blank lines and
+# Signed-off-by: lines, a message that starts with the cleaned commit
+# template is empty when the rest is, and a verbatim message is empty only
+# when nothing comes before the scissors line.
+git_message_is_empty() {
+  gmie_rules=$(git_message_cleanup)
+  gmie_mode=$(printf '%s\n' "$gmie_rules" | sed -n 1p)
+  gmie_template=$(printf '%s\n' "$gmie_rules" | sed -n 2p)
+  if [ "$gmie_mode" = verbatim ]; then
+    [ "$(gm_cut "$1" | wc -c | tr -d ' ')" -eq 0 ]
+    return
+  fi
+  gmie_text=$(gm_clean "$gmie_mode" "$1")
+  if [ -n "$gmie_template" ] && [ -s "$gmie_template" ]; then
+    gmie_tmpl=$(gm_clean "$gmie_mode" "$gmie_template")
+    case "$gmie_text
+" in
+      "$gmie_tmpl
+"*) gmie_text=${gmie_text#"$gmie_tmpl"} ;;
+    esac
+  fi
+  printf '%s\n' "$gmie_text" | awk '
+    index($0, "Signed-off-by: ") == 1 { next }
+    /[^ \t\r\v\f]/ { found = 1; exit }
+    END { exit found }'
 }

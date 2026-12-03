@@ -1,7 +1,8 @@
 # shellcheck shell=sh
-# shellcheck disable=SC2016,SC2034
+# shellcheck disable=SC2016,SC2034,SC2329
 # SC2016: ShellSpec hooks and the generated hook scripts need literal single-quoted code.
 # SC2034: the script paths are used by the spec blocks, which shellcheck cannot see.
+# SC2329: the helper functions are invoked by ShellSpec, not by name.
 
 # Specs for the commit-msg trailer scripts. Real git decides when the hook
 # fires, as recorded in docs/hk-behaviour.md: a new commit and an amend fire
@@ -762,5 +763,225 @@ Describe 'a real commit whose every line starts with the comment character'
     prepare "$1" "$2"
     When call with_editor "$3" --cleanup=strip -e -m 'replaced by the editor'
     The output should equal 'rc_zero=no commits=0'
+  End
+End
+
+# ---- the cleanup mode parser and git's own idea of an empty message -------
+
+# editor <name> <sh body>: write an editor script and print its path. The
+# body edits the file named by $1.
+editor() {
+  printf '#!/bin/sh\n%s\n' "$2" >"$P_ROOT/$1.sh"
+  chmod +x "$P_ROOT/$1.sh"
+  printf '%s\n' "$P_ROOT/$1.sh"
+}
+
+# The editor keeps only the lines that start with #, as a user who deletes
+# the message text and leaves git's comments.
+comments_only() { editor comments-only '{ grep "^#" "$1" || true; } >"$1.new" && mv "$1.new" "$1"'; }
+
+# The editor deletes the lines that start with #, so only text remains.
+no_comments() { editor no-comments '{ grep -v "^#" "$1" || true; } >"$1.new" && mv "$1.new" "$1"'; }
+
+# outcome <git commit args>: commit a staged change with the editor in
+# $ED (true when unset) and print aborted, or the number of each trailer.
+outcome() {
+  echo a >>"$P_REPO/a.txt"; g add a.txt hk.pkl
+  before=$(git -C "$P_REPO" rev-list --count HEAD 2>/dev/null || echo 0)
+  PATH="$P_PATH" GIT_EDITOR="${ED:-true}" git -C "$P_REPO" commit --quiet "$@" >"$P_ROOT/out" 2>&1; rc=$?
+  after=$(git -C "$P_REPO" rev-list --count HEAD 2>/dev/null || echo 0)
+  if [ "$rc" -ne 0 ] && [ "$after" -eq "$before" ]; then echo aborted; return 0; fi
+  m=$(git -C "$P_REPO" log -1 --format=%B)
+  echo "committed config=$(printf '%s\n' "$m" | git interpret-trailers --parse | grep -c '^Hooks-Config: ' || true) skipped=$(printf '%s\n' "$m" | git interpret-trailers --parse | grep -c '^Hooks-Skipped: ' || true)"
+}
+
+e_comments() { ED=$(comments_only) outcome "$@"; }
+e_none() { ED=true outcome "$@"; }
+e_no_comments() { ED=$(no_comments) outcome "$@"; }
+# The editor deletes every line above the scissors line that git -v writes.
+e_above_cut() { ED=$(editor above-cut 'sed -n "/ >8 /,\$p" "$1" >"$1.new" && mv "$1.new" "$1"') outcome "$@"; }
+
+template_case() {
+  printf 'Subject line\n\n# Write the body.\n' >"$P_ROOT/template.txt"
+  git -C "$P_REPO" config commit.template "$P_ROOT/template.txt"
+  ED=true outcome
+}
+
+# auto_case: a commit whose message starts with #, so that git picks another
+# comment character for the amend, then an amend whose editor deletes the
+# message lines and leaves only the comments, which start with the ; that
+# git picks.
+auto_case() {
+  git -C "$P_REPO" config core.commentChar auto
+  echo a >"$P_REPO/a.txt"; g add a.txt hk.pkl
+  PATH="$P_PATH" git -C "$P_REPO" commit --quiet -m '#1 first' >/dev/null 2>&1 || return 1
+  before=$(git -C "$P_REPO" rev-parse HEAD)
+  PATH="$P_PATH" GIT_EDITOR=$(editor semicolons-only '{ grep "^;" "$1" || true; } >"$1.new" && mv "$1.new" "$1"') git -C "$P_REPO" commit --quiet --amend >"$P_ROOT/out" 2>&1; rc=$?
+  if [ "$rc" -ne 0 ] && [ "$before" = "$(git -C "$P_REPO" rev-parse HEAD)" ]; then echo aborted; else echo "committed: $(git -C "$P_REPO" log -1 --format=%B | tr '\n' '|')"; fi
+}
+
+Describe 'the trailer steps never turn a message that git would abort into a commit'
+  AfterEach 'cleanup'
+
+  Parameters
+    "$CONFIG_SCRIPT" '[]'
+    "$SKIPPED_SCRIPT" '["a"]'
+  End
+
+  It "aborts -s -e -m WIP left with comments only, with $(basename "$1")"
+    prepare "$1" "$2"
+    When call e_comments -s -e -m WIP
+    The output should equal aborted
+  End
+  It "aborts -m WIP --ed left with comments only, with $(basename "$1")"
+    prepare "$1" "$2"
+    When call e_comments -m WIP --ed
+    The output should equal aborted
+  End
+  It "aborts -m WIP --edi left with comments only, with $(basename "$1")"
+    prepare "$1" "$2"
+    When call e_comments -m WIP --edi
+    The output should equal aborted
+  End
+  It "aborts --cl=strip -m '#123 fix the parser', with $(basename "$1")"
+    prepare "$1" "$2"
+    When call e_none --cl=strip -m '#123 fix the parser'
+    The output should equal aborted
+  End
+  It "aborts git commit -s with the editor quit unchanged, with $(basename "$1")"
+    prepare "$1" "$2"
+    When call e_none -s
+    The output should equal aborted
+  End
+  It "aborts git commit -s -m '', whose message is only the sign-off, with $(basename "$1")"
+    prepare "$1" "$2"
+    When call e_none -s -m ''
+    The output should equal aborted
+  End
+  It "aborts -s with commit.cleanup=whitespace when only the sign-off is left, with $(basename "$1")"
+    prepare "$1" "$2"
+    git -C "$P_REPO" config commit.cleanup whitespace
+    When call e_no_comments -s
+    The output should equal aborted
+  End
+  It "aborts --cleanup=whitespace -v left with only the scissors line and the diff, with $(basename "$1")"
+    prepare "$1" "$2"
+    When call e_above_cut --cleanup=whitespace -v
+    The output should equal aborted
+  End
+  It "aborts an unedited commit.template message, with $(basename "$1")"
+    prepare "$1" "$2"
+    When call template_case
+    The output should equal aborted
+  End
+  It "aborts an amend left with comments only when core.commentChar is auto, with $(basename "$1")"
+    prepare "$1" "$2"
+    When call auto_case
+    The output should equal aborted
+  End
+End
+
+Describe 'messages that git commits'
+  AfterEach 'cleanup'
+  BeforeEach 'prepare "$CONFIG_SCRIPT" "[]"'
+
+  It 'adds the trailer to a message made only of another trailer, which git does not count as empty'
+    When call e_none -m 'Co-authored-by: A <a@example.invalid>'
+    The output should equal 'committed config=1 skipped=0'
+  End
+  It 'adds the trailer to -s -m WIP'
+    When call e_none -s -m WIP
+    The output should equal 'committed config=1 skipped=0'
+  End
+  It 'adds the trailer to an edited commit.template message'
+    template_edit() {
+      printf 'Subject line\n' >"$P_ROOT/template.txt"
+      git -C "$P_REPO" config commit.template "$P_ROOT/template.txt"
+      ED=$(editor add-body 'printf "\\nbody\\n" >>"$1"') outcome
+    }
+    When call template_edit
+    The output should equal 'committed config=1 skipped=0'
+  End
+End
+
+# mode_of <argv...>: the cleanup mode that git_message_cleanup prints for an
+# owner with the given argument vector, with /proc in use.
+mode_of() {
+  (
+    cd "$P_REPO" || exit 1
+    . "$SHELLSPEC_PROJECT_ROOT/src/scripts/lib/process-tree.sh"
+    git_owner_pid() { echo $$; }
+    pt_have_proc() { return 0; }
+    # The argument vector is one string with blanks between the arguments.
+    mo_argv=$(printf 'git %s\n' "$1" | tr ' ' '\n')
+    pt_args() { printf '%s\n' "$mo_argv"; }
+    git_message_cleanup | sed -n 1p
+  ) 2>&1
+}
+
+Describe 'git_message_cleanup'
+  AfterEach 'cleanup'
+  BeforeEach 'prepare "$CONFIG_SCRIPT" "[]"'
+
+  Parameters
+    'commit -m x' whitespace
+    'commit -s -m x' whitespace
+    'commit -s -e -m x' strip
+    'commit -m x --ed' strip
+    'commit -m x --edi' strip
+    'commit -m x --no-e' whitespace
+    'commit -e -m x --no-ed' whitespace
+    'commit --cl=strip -m x' strip
+    'commit --cle verbatim' verbatim
+    'commit --mess x' whitespace
+    'commit --fil f' whitespace
+    'commit --reuse HEAD' whitespace
+    'commit --reed HEAD' strip
+    'commit -m x --frobnicate' strip
+    'commit -m x --no-ve' strip
+    'commit -m x -Z' strip
+    'commit -m x --cleanup=bogus' strip
+    'commit -t f -m x' whitespace
+    'commit -am x' whitespace
+    'commit' strip
+    'merge -m x topic' whitespace
+    'merge -s ours -m x topic' whitespace
+    'merge -X theirs topic' strip
+    'merge --no-ed topic' whitespace
+    'merge --ed -m x topic' strip
+    'rebase --continue' strip
+  End
+
+  It "reads $2 from git $1"
+    When call mode_of "$1"
+    The output should equal "$2"
+  End
+End
+
+# fallback_case <git commit args>: as e_comments or e_none, with the ps
+# fallback forced in the step command.
+fallback_script() {
+  sed '/^# git_message_cleanup:/i\
+pt_have_proc() { return 1; }
+' "$P_SCRIPT" >"$P_SCRIPT.fallback"
+  {
+    printf '%s\n' '#!/bin/sh'
+    printf '"%s" "%s" "$1"\n' "$SHELLSPEC_SHELL" "$P_SCRIPT.fallback"
+  } >"$P_REPO/.git/hooks/commit-msg"
+}
+
+Describe 'the ps fallback'
+  AfterEach 'cleanup'
+  BeforeEach 'prepare "$CONFIG_SCRIPT" "[]"'
+
+  It 'aborts -e -m "drop --no-edit" left with comments only'
+    run() { fallback_script; e_comments -e -m 'drop --no-edit'; }
+    When call run
+    The output should equal aborted
+  End
+  It 'treats the message as edited, so -m "#123 fix the parser" gets no trailer there'
+    run() { fallback_script; e_none -m '#123 fix the parser'; }
+    When call run
+    The output should equal 'committed config=0 skipped=0'
   End
 End

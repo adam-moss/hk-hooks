@@ -393,6 +393,17 @@ Describe 'community health scripts'
       When call commit_case -m plain
       The output should equal allowed
     End
+    It 'allows git ci -n through an alias, by the sequencer rule'
+      alias_case() {
+        git -C "$P_REPO" config alias.ci commit
+        install_hook prepare-commit-msg "$NV_SCRIPT"
+        stage one
+        g ci -n -m x >"$P_REPO/.git/out" 2>&1; rc=$?
+        echo "rc=$rc commits=$(commits)"
+      }
+      When call alias_case
+      The output should equal 'rc=0 commits=1'
+    End
     It 'blocks --no-verify'
       When call commit_case -m x --no-verify
       The output should equal blocked
@@ -648,6 +659,11 @@ Describe 'community health scripts'
       When call run
       The status should be failure
       The output should include 'Using the push option `ci.skip` from git config push.pushOption is not allowed in this project'
+    End
+    It 'blocks -o skip.ci through an alias, which runs a child git push'
+      run() { git -C "$P_REPO" config alias.pu push; push_git_case refs/heads/main pu --quiet -o skip.ci origin HEAD:refs/heads/main; }
+      When call run
+      The output should equal blocked
     End
     It 'prints the guidance text'
       When call push_message
