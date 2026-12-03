@@ -15,13 +15,13 @@ This document records what hk does, as shown by real command output. Tasks 4 to 
 | Question | Answer | Proven |
 |---|---|---|
 | Pinned hk version and URL | hk 2.15.0, `HK_PKL_URL` below | Yes, the URL downloads and `hk validate` accepts it |
-| Template variable for the commit message file | `{{commit_msg_file}}`, which renders as `.git/COMMIT_EDITMSG`, relative to the repository root | Yes |
+| Template variable for the commit message file | `{{commit_msg_file}}`, which renders as `.git/COMMIT_EDITMSG`, relative to the repository root, and in a linked worktree as an absolute path under `.git/worktrees/<name>/` | Yes |
 | `post-commit` under `hooks` | Supported. `hk install` writes `.git/hooks/post-commit` | Yes |
 | How a step learns which steps were skipped | Run `hk config get skip_steps` from inside the step. It prints a JSON list that merges the Pkl, git config, and environment sources. There is no template variable. `HK_SKIP_STEPS` reaches the step only when the user set it in the environment | Yes |
-| Push options in a pre-push step | Not visible. Only the process tree, where `git push -o ...` is the grandparent of the step shell | Yes |
+| Push options in a pre-push step | Not visible in the environment. The command line options are in the process tree, where `git push -o ...` is the grandparent of the step shell, and the configured ones are readable with `git config --get-all push.pushOption` | Yes |
 | Hook firing on amend and rebase | See the matrix under Hooks on amend and rebase | Yes |
 
-None of these answers contradicts the design at `docs/superpowers/specs/2026-12-02-hk-hooks-design.md`. Three points need a design adjustment or a note, and they are listed under Consequences for the design.
+None of these answers contradicts the design at `docs/superpowers/specs/2026-12-02-hk-hooks-design.md`. Four points need a design adjustment or a note, and they are listed under Consequences for the design.
 
 ## Environment
 
@@ -221,6 +221,19 @@ SKIPCFG=["pkl-step"] HOOKS=[]
 
 The `SKIPCFG=` line inside that excerpt comes from the `p-cfg` step, which ran concurrently with `p-cm` and wrote to the same log. It is covered under question 3.
 
+In a linked worktree, the value is an absolute path into the worktree's own git directory. This was captured on 2026-12-03 with a probe step that logs its arguments (`check = "/tmp/probe/probe-step.sh commit-msg {{commit_msg_file}}"`), in a linked worktree made with `git worktree add`:
+
+```text
+$ git commit -q --allow-empty -m 'in worktree'   (in the linked worktree /tmp/probe/wt)
+$ cat $PROBE_LOG   (owner and last-byte lines removed)
+--- step=prepare-commit-msg args=[/tmp/probe/r/.git/worktrees/wt/COMMIT_EDITMSG]
+--- step=commit-msg args=[/tmp/probe/r/.git/worktrees/wt/COMMIT_EDITMSG]
+$ git rev-parse --git-dir
+/tmp/probe/r/.git/worktrees/wt
+```
+
+`spec/e2e_spec.sh`, example "adds the digest of the worktree hk.pkl to a commit in a linked worktree", runs a real commit in a linked worktree through the packaged steps and checks that it gets one `Hooks-Config` trailer that git parses, holding the digest of the worktree's `hk.pkl`.
+
 ## Step 2, question 2: `post-commit`
 
 `post-commit` can be declared under `hooks`, `hk install` writes its launcher, and the step runs after each commit (see the matrix below). The launcher hands control to hk with `exec`, so the process that git started becomes `hk run post-commit --from-hook`.
@@ -320,6 +333,24 @@ all GIT_/HK_/PUSH variable names: GIT_ASKPASS GIT_CONFIG_COUNT GIT_CONFIG_GLOBAL
 
 $ grep -c PUSH_OPTION $PROBE_LOG
 0
+```
+
+Push options can also come from the git configuration, as `push.pushOption`, including a value given with `git -c`. The step reads them with `git config --get-all push.pushOption`, because `git -c` values reach child processes through the environment. git sends the configured values only when the command line gives no push option, an empty value clears the values before it, and `--no-push-option` clears the command line options before it. Captured on 2026-12-03 with git 2.43.0: a probe pre-push step that runs `git config --get-all push.pushOption`, and a `pre-receive` hook in the remote that logs what it received:
+
+```text
+$ git -c push.pushOption=ci.skip push -q origin HEAD:refs/heads/x   (probe log, trailing blanks removed)
+--- step=pre-push args=[]
+owner: git -c push.pushOption=ci.skip push -q origin HEAD:refs/heads/x
+push.pushOption: [ci.skip,]
+$ git -c push.pushOption=ci.skip push -q origin HEAD:refs/heads/a
+$ git -c push.pushOption=ci.skip push -q -o other origin HEAD:refs/heads/b
+$ git -c push.pushOption=ci.skip -c push.pushOption= push -q origin HEAD:refs/heads/c
+$ git -c push.pushOption=ci.skip push -q -o other --no-push-option origin HEAD:refs/heads/d
+$ cat /tmp/probe/recv   (one line for each push above, from pre-receive)
+received count=1 0=ci.skip 1=
+received count=1 0=other 1=
+received count=0 0= 1=
+received count=1 0=ci.skip 1=
 ```
 
 A push to a bare remote without `receive.advertisePushOptions` fails after the pre-push step has already run. The pre-push step is the `p-pp` line. The output below was produced by a re-run:
@@ -650,7 +681,7 @@ For `prepare-commit-msg`, hk passes the message file, then the source (`message`
 
 ### `--no-verify`
 
-`git commit --no-verify` (and `-n`) skips `commit-msg` but still runs `prepare-commit-msg` and `post-commit`. This is why a check for `--no-verify` belongs in `prepare-commit-msg`. The process that owns the hook has the flag in its command line:
+`git commit --no-verify` and `git commit -n` skip `commit-msg` but still run `prepare-commit-msg` and `post-commit`. This is why a check for `--no-verify` belongs in `prepare-commit-msg`. The process that owns the hook has the flag in its command line:
 
 ```text
 $ git commit --no-verify -m nv   (hooks that fired, with hk and owner process)
@@ -661,6 +692,58 @@ $ git commit --no-verify -m nv   (hooks that fired, with hk and owner process)
     hk:       8085  8020 hk run post-commit --from-hook
     owner:    8020  7675 git commit --no-verify -m nv
 ```
+
+The same holds for `-n`. A probe repository with one step for each of `prepare-commit-msg` and `commit-msg`, on 2026-12-03 (only `prepare-commit-msg` fired):
+
+```text
+$ git commit --allow-empty -n -m nflag   (probe log, trailing blanks removed)
+--- step=prepare-commit-msg args=[.git/COMMIT_EDITMSG]
+owner: git commit -q --allow-empty -n -m nflag
+owner parent: /bin/sh
+```
+
+### Merges and pulls
+
+A merge that makes a merge commit runs `prepare-commit-msg` and `commit-msg` with the message file `.git/MERGE_MSG`. With `--no-verify`, `commit-msg` is skipped and `prepare-commit-msg` still runs, owned by `git merge`. `git pull` runs a child `git merge`, passes `--no-verify` on to it, and that child owns the hook, with `git` as its parent. git writes `MERGE_MSG` without a final newline: the probe printed the last byte of the message file, and for the merge it is the closing quote of `Merge branch 'topic'`. Captured on 2026-12-03 with the same probe steps:
+
+```text
+$ git merge --no-ff --no-verify -m mergemsg topic   (probe log, trailing blanks removed)
+--- step=prepare-commit-msg args=[.git/MERGE_MSG]
+owner: git merge -q --no-ff --no-verify -m mergemsg topic
+owner parent: /bin/sh
+$ git merge --no-ff topic (default message)
+--- step=prepare-commit-msg args=[.git/MERGE_MSG]
+owner: git merge -q --no-ff topic
+owner parent: /bin/sh
+--- step=commit-msg args=[.git/MERGE_MSG]
+owner: git merge -q --no-ff topic
+owner parent: /bin/sh
+file=.git/MERGE_MSG lastbyte=[']
+$ git pull --no-ff --no-verify origin topic
+--- step=prepare-commit-msg args=[.git/MERGE_MSG]
+owner: /usr/lib/git-core/git merge -q --no-ff --no-verify FETCH_HEAD
+owner parent: git
+```
+
+Before the fix, a trailer step on a message with no final newline joined the trailer to the subject paragraph, and an abandoned message (comments only) became a commit whose whole message was the trailer. The failing `spec/e2e_spec.sh` run before the fix showed, for example:
+
+```text
+expected: "subject=mergemsg parsed=1 lines=1"
+     got: "subject=mergemsg Hooks-Config: d0a0eaed210758b774093daec0ef46cffabb8d613b0d6b416051ed7322c9466f parsed=0 lines=1"
+expected: "rc=nonzero commits=0"
+     got: "rc=0 commits=1"
+```
+
+### How hk labels step output
+
+hk prints the start of a step command next to each line of the step's output. A blocking step command used to start with the process-tree library, whose first line is a shellcheck directive, so that directive labelled the output. The command now starts with a title comment. Before and after, from `git commit --allow-empty -n -m x` in a repository that runs only `block-no-verify` (first label line of each run):
+
+```text
+  block-no-verify – 1 file –  – # shellcheck shell=sh
+  block-no-verify – 1 file –  – # block-no-verify: rejects a commit, merge, or pull made with --no-verify
+```
+
+hk prints more of the command after that first line, so the library text still follows the title in the hk output.
 
 ## Passing the message file path to a step safely
 
@@ -729,7 +812,7 @@ $ fnv1a64 https://github.com/jdx/hk/releases/download/v2.15.0/hk@2.15.0.zip   (t
 485cf212426096d5
 ```
 
-hk reads a ZIP placed there without any network request, and does not verify it against the metadata checksum (a ZIP built locally, with no published metadata, was accepted). `spec/e2e_spec.sh` computes the hash in POSIX shell arithmetic, checks it against the real file name (`hash_selfcheck`), and fails with the expected and found names if hk changes its naming.
+hk reads a ZIP placed there without any network request. Whether hk verifies a ZIP against the published metadata checksum is not proven: a ZIP built locally was accepted, but no published metadata existed for it, so there was nothing to check against. `spec/e2e_spec.sh` computes the hash in POSIX shell arithmetic, checks it against the real file name (`hash_selfcheck`), and fails with the expected and found names if hk changes its naming.
 
 ### The pkl CLI uses a different cache, set with `--cache-dir`
 
@@ -752,11 +835,11 @@ Passing `--cache-dir <dir>` made the same evaluation succeed from the cache. The
 
 ### The packaged relative read works
 
-With the built ZIP in both caches, `hk install` accepted `hk.pkl` importing `package://example.invalid/hk-hooks@0.1.0#/src/Hooks.pkl`, and real commits ran the packaged scripts (one `Hooks-Config` trailer per commit). So a relative `read()` inside a package ZIP resolves correctly in pkl and in hk's evaluator. Ruling 8 of Task 3 is now proven.
+With the built ZIP in both caches, `hk install` accepted `hk.pkl` importing `package://example.invalid/hk-hooks@0.1.0#/src/Hooks.pkl`, and real commits ran the packaged scripts (one `Hooks-Config` trailer per commit). So a relative `read()` inside a package ZIP resolves correctly in pkl and in hk's evaluator.
 
-### The ZIP holds the whole repository
+### The ZIP contents
 
-`PklProject` has no `exclude` list, so `pkl project package` packs every non-hidden file. Hidden files and directories (`.git`, `.superpowers`, `.shellspec`) are left out:
+The `exclude` list in `PklProject` leaves out `docs/**`, `spec/**`, `tests/**`, `mise.toml`, and hidden files and directories (`.*/**`). The ZIP holds `src/`, the licence files, and the README, 15 entries in all:
 
 ```text
 $ pkl project package . --skip-publish-check --output-path "$out"
@@ -764,14 +847,12 @@ $ unzip -Z1 "$out/hk-hooks@0.1.0.zip" | cut -d/ -f1 | sort | uniq -c
       1 LICENSE
       1 NOTICE
       1 README.md
-      3 docs
-      1 mise.toml
-      8 spec
      12 src
-      8 tests
+$ unzip -Z1 "$out/hk-hooks@0.1.0.zip" | wc -l
+15
 ```
 
-That is 35 files, about 56 KB, including docs, specs, and tests. Task 8 should add an `exclude` list so the published ZIP holds `src/`, the licence files, and the README only. The end-to-end spec needs only `src/`, so it works with or without the list.
+The scripts are read with relative `read()` calls, so all of `src/`, including `src/scripts/lib/`, stays in the ZIP. The end-to-end spec needs only `src/`.
 
 ## Consequences for the design
 
@@ -780,11 +861,12 @@ None of the answers contradicts the design. These points need attention in the l
 1. **Skipped steps.** `add-skipped-trailer` cannot read a template variable or rely on `HK_SKIP_STEPS`, which is empty when the skip comes from git config or Pkl. It should run `hk config get skip_steps` and parse the JSON list. The design assumption "hk exposes the set of skipped steps to a running step in some form" holds, but in this form. The script needs `hk` on `PATH`, and the parser must cope with the JSON list format shown above (`[]` when empty).
 2. **Rebase and amend.** `commit-msg` does not fire for a rebase pick, so the trailer steps leave replayed commits untouched. `commit-msg` and `post-commit` fire again on `git commit --amend`, so the trailer scripts must be idempotent. `post-commit` fires after every replayed pick, so `remove-ssh-signing-key` runs many times in a rebase, and `add-ssh-signing-key` (a `commit-msg` step) does not run for picks.
 3. **Process tree.** The hook owner is the git process that is the direct parent of `hk run`. Under `git commit` it carries `--no-verify`, `-n`, and `--amend`. Under `git push` it carries the `-o` push options. For a rebase reword, the owner is a child `git commit --amend --no-gpg-sign -e` of `git rebase`. A step shell adds two levels between the script and `hk run` (`sh -o errexit -c ...`, then the script), so a walk from a script starts two parents below `hk run`, and `hk run`'s parent is the git process.
-4. **Relative path.** `{{commit_msg_file}}` is relative to the repository root. The scripts should not change directory before reading it. In a linked worktree the value was not tested, so that case is not proven.
+4. **Relative path.** `{{commit_msg_file}}` is relative to the repository root in the main worktree, and absolute in a linked worktree. The scripts should not change directory before reading it.
 
 ## Not proven
 
 - That GitHub flags 2.15.0 as a stable release, because the release page is blocked.
 - Skip reporting for steps skipped by profile, condition, or file selection.
-- The value of `{{commit_msg_file}}` in a linked git worktree.
+- Whether hk verifies a downloaded package ZIP against the published metadata checksum.
+- The comment character that the trailer steps use when `core.commentChar` is `auto`.
 - Behaviour of `hk config get skip_steps` when `hk.local.pkl` or the user configuration also sets skips. The command help states that all sources are merged, and the union of Pkl, git config, and environment is proven above.

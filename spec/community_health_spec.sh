@@ -702,6 +702,23 @@ Describe 'community health scripts'
       When call run
       The output should equal 'whole=0 a=1 b=1'
     End
+    It 'allows in the ps fallback a commit that /proc blocks, when an empty argument vanishes'
+      empty_arg() {
+        # The generated block-no-verify command, with the ps fallback forced
+        # after the library functions are defined.
+        sed '/^# merge_bypasses_hooks:/i\
+pt_have_proc() { return 1; }
+' "$NV_SCRIPT" >"$CH_DIR/fallback.sh"
+        for mode in proc fallback; do
+          if [ "$mode" = proc ]; then install_hook prepare-commit-msg "$NV_SCRIPT"; else install_hook prepare-commit-msg "$CH_DIR/fallback.sh"; fi
+          g commit --quiet --allow-empty --allow-empty-message -m '' -n >/dev/null 2>&1; rc=$?
+          echo "$mode: rc_zero=$([ "$rc" -eq 0 ] && echo yes || echo no)"
+        done
+      }
+      When call empty_arg
+      The line 1 of output should equal 'proc: rc_zero=no'
+      The line 2 of output should equal 'fallback: rc_zero=yes'
+    End
     It 'prints the owning git command, one argument per line'
       run() { probe_argv proc; sed -n '1p;4p;6p' "$P_OUT" | tr '\n' ' '; }
       When call run

@@ -8,7 +8,7 @@ diataxis_type: reference
 
 # hk-hooks
 
-hk-hooks is a Pkl package that provides six git hooks as steps for [hk](https://hk.jdx.dev). Each step runs a POSIX shell script, and every script is stored inside the package, so a consuming repository needs no script files of its own.
+hk-hooks is a Pkl package that provides six git hooks as steps for [hk](https://hk.jdx.dev). Each step runs a shell script written for `sh`, and every script is stored inside the package, so a consuming repository needs no script files of its own.
 
 The package replaces three earlier pre-commit hook repositories: `pre-commit-trailer`, `pre-commit-ssh-git-signing-key`, and `pre-commit-community-health`. See [docs/migration.md](docs/migration.md) for the mapping from the old hook identifiers and trailer names.
 
@@ -32,8 +32,8 @@ hk does not resolve `@name` dependency imports, so the full URL is written in ea
 | `add-skipped-trailer` | commit-msg | Adds one `Hooks-Skipped:` trailer for each skipped hook. |
 | `add-ssh-signing-key` | commit-msg | Adds `user.signingKey` to `ssh-agent` when it is an SSH key and is not loaded. |
 | `remove-ssh-signing-key` | post-commit | Removes that key from `ssh-agent` after the commit. |
-| `block-no-verify` | prepare-commit-msg | Rejects a commit made with `--no-verify` or `-n`. |
-| `block-skip-ci-push` | pre-push | Rejects a push that carries a `skip.ci` or `ci.skip` push option. |
+| `block-no-verify` | prepare-commit-msg | Rejects a commit made with `--no-verify` or `-n`, and a merge made by `git merge --no-verify` or `git pull --no-verify`. |
+| `block-skip-ci-push` | pre-push | Rejects a push that carries a `skip.ci` or `ci.skip` push option, given on the command line or through `push.pushOption`. |
 
 The `Hooks` module groups the steps by git hook: `Hooks.commitMsg`, `Hooks.postCommit`, `Hooks.prepareCommitMsg`, and `Hooks.prePush`. Assign each mapping to the `steps` of the matching hook.
 
@@ -60,7 +60,7 @@ To use only some steps, select them by key instead of assigning the whole mappin
 
 ### Requirements on the machine
 
-The scripts run under `sh` and need only POSIX utilities, plus the following tools.
+The scripts run under `sh`. They use utilities that Linux and macOS provide, and not all of them are strictly POSIX: the signing key steps use `grep -r --include`, and the `ps` fallback of the blocking steps uses `ps -ww`. They also need the following tools.
 
 - `git`, for every step.
 - `hk` on `PATH`, for `add-skipped-trailer`, which runs `hk config get skip_steps`.
@@ -72,14 +72,20 @@ The scripts run under `sh` and need only POSIX utilities, plus the following too
 
 ### Hooks-Config and Hooks-Skipped
 
-`Hooks-Config` holds the hex SHA-256 digest of `hk.pkl` at the repository root. `hk.local.pkl` is not hashed. `Hooks-Skipped` appears once for each skipped step, taken from `hk config get skip_steps`, which merges the Pkl, git configuration, and environment sources. Both scripts are idempotent, because hk runs `commit-msg` again on `git commit --amend`. Each run replaces the existing trailers, so an amend never adds duplicates and a skip list that becomes empty removes the old `Hooks-Skipped` trailers.
+`Hooks-Config` holds the hex SHA-256 digest of `hk.pkl` at the repository root. `hk.local.pkl` is not hashed. hk can also find its configuration through `HK_FILE` or in a parent directory. Those cases are not supported: when the repository root holds no `hk.pkl`, `add-config-trailer` fails and says so, and the step can be skipped with `HK_SKIP_STEPS=add-config-trailer`. `Hooks-Skipped` appears once for each skipped step, taken from `hk config get skip_steps`, which merges the Pkl, git configuration, and environment sources. Both scripts are idempotent, because hk runs `commit-msg` again on `git commit --amend`. Each run replaces the existing trailers, so an amend never adds duplicates, and a skip list that becomes empty removes the old `Hooks-Skipped` trailers. `add-skipped-trailer` removes only its own trailers. Other trailers, including empty ones such as `Fixes:`, are kept.
+
+A merge commit made by `git merge` or `git pull` gets the trailers too. git writes the merge message without a final newline, so the scripts add one before they edit the message, and the trailers start their own block. `spec/e2e_spec.sh` checks a merge with `-m`, a merge with the default message, a merge made by `git pull`, and a merge commit that is then amended, which keeps one `Hooks-Config` trailer.
+
+When the message holds no text before the scissors line once comments are removed, both scripts leave it unchanged, so git still aborts the commit. This covers quitting the editor without writing a message, and emptying the message in an amend or a rebase reword. Comments are found with `git stripspace --strip-comments`, which follows `core.commentChar`. With `core.commentChar` set to `auto`, git picks the comment character for each commit, and that case was not tested. A commit made with `--allow-empty-message` and an empty message gets no trailer.
 
 A rebase pick does not run `commit-msg`, so replayed commits keep their trailers unchanged. A rebase reword does run it.
 
 ### SSH signing key steps
 
-- The key search is narrowed to public key files. The scripts search `$HOME/.ssh` for files named `*.pub` that contain the text of `user.signingKey`, and treat the file name without `.pub` as the private key. The upstream hook searched every file under the directory. The narrowing is a behaviour change from the original hooks. A private key file does not hold the public key text, so the wider search could match only public key files or unrelated files such as `known_hosts` (see docs/migration.md).
-- `add-ssh-signing-key` does nothing, and says why on standard error, when `user.signingKey` is unset, is not an SSH public key (for example a GPG key identifier), matches no `*.pub` file, matches more than one `*.pub` file, or names a public key whose private key file is missing.
+- `user.signingKey` may hold the public key text, the public key text after the prefix `key::`, or the path to a public key file whose name ends in `.pub`. A leading `~/` in the path stands for `$HOME`. For a path, the steps read the key from the file and use the path without `.pub` as the private key. A path to a private key file is not supported.
+- For key text, the steps search `$HOME/.ssh` for files named `*.pub` that contain the key, and treat the file name without `.pub` as the private key. This narrowing to `*.pub` files is an intended change from the old hook, which searched every file under `~/.ssh` except `allowed_signers_file` and `authorized_signatures` (see docs/migration.md).
+- A key is matched by its type and key data only. A comment in `user.signingKey` or in the `.pub` file that differs from the comment of the loaded key does not matter.
+- `add-ssh-signing-key` does nothing, and says why on standard error, when `user.signingKey` is unset, is not an SSH public key (for example a GPG key identifier), names a `.pub` file that does not exist, matches no `*.pub` file, matches more than one `*.pub` file, or names a public key whose private key file is missing.
 - `ssh-add` may prompt for a passphrase, and the scripts do not suppress the prompt. Whether the prompt is visible when hk runs the step was not tested. A step that waits for a passphrase in a non-interactive session can block the commit.
 - `remove-ssh-signing-key` removes the configured key after every commit, including a key that was already loaded before the commit started. `add-ssh-signing-key` returns early when the key is already loaded, so the removal step cannot tell a key it added from a key the user loaded. This matches the upstream behaviour. `ssh_spec.sh` tests the removal of a loaded key.
 - hk runs `post-commit` after every replayed commit in a rebase, so the removal step runs many times in a rebase and does nothing when the key is not loaded.
@@ -88,10 +94,13 @@ A rebase pick does not run `commit-msg`, so replayed commits keep their trailers
 
 Both blocking steps read the command line of the owning `git` process from the process tree, because git does not pass the options to a hook. Matching is on whole arguments, so a commit message that contains the text `--no-verify` is allowed, and a remote named `skip.ci-mirror` is allowed.
 
+- `block-no-verify` checks `git commit` for `--no-verify`, `-n`, and clusters such as `-an`, and checks `git merge` for `--no-verify`. On a merge only the long form counts, because `git merge -n` means `--no-stat`. `git pull --no-verify` passes the option to a child `git merge`, which owns the hook, so it is blocked too. A fast-forward makes no commit and runs no hook, so there is nothing to block.
+- `block-skip-ci-push` also reads `push.pushOption` from the git configuration, which includes values given with `git -c`. It follows git's rules: the configured values count only when the command line gives no push option, an empty configured value clears the values before it, and `--no-push-option` clears the push options before it on the command line. The block message names the option that was found, and says when it came from the configuration.
+
 - Aliases are not expanded. `git ci -n`, where `ci` is an alias for `commit`, is not detected, so the hook allows it.
 - Abbreviated long options are not detected. `git commit --no-ver` is allowed, although git accepts the abbreviation.
-- A commit started directly by another git process is allowed (the sequencer rule). Git's sequencer runs a child `git commit -n` for `rebase --continue` after a conflict and for an edited squash or fixup. When the owning git process has a git process as its direct parent, `block-no-verify` treats the commit as the sequencer's own and allows it. A commit typed by a user, run by an alias, or run by `rebase --exec` has a shell as its parent and is still blocked. A wrapper that is itself named `git` and runs `git commit -n` as its direct child is allowed in error.
-- Where `/proc` is not available (for example macOS), the scripts fall back to `ps`, which prints the arguments as one string. The fallback splits on blanks and so loses argument boundaries. It can block a commit whose message holds a blocked word, and `spec/community_health_spec.sh` tests that splitting. Whether it can also allow a commit that the `/proc` path blocks is not proven, because an empty argument vanishes in the fallback.
+- A commit started directly by another git process is allowed (the sequencer rule). The rule applies to `git commit` only, not to the `git merge` that `git pull` starts. Git's sequencer runs a child `git commit -n` for `rebase --continue` after a conflict and for an edited squash or fixup. When the owning git process has a git process as its direct parent, `block-no-verify` treats the commit as the sequencer's own and allows it. A commit typed by a user, run by an alias, or run by `rebase --exec` has a shell as its parent and is still blocked. A wrapper that is itself named `git` and runs `git commit -n` as its direct child is allowed in error.
+- Where `/proc` is not available (for example macOS), the scripts fall back to `ps`, which prints the arguments as one string. The fallback splits on blanks and so loses argument boundaries. It can block a commit whose message holds a blocked word, and `spec/community_health_spec.sh` tests that splitting. It can also allow a commit that the `/proc` path blocks, because an empty argument vanishes: in `git commit --allow-empty-message -m "" -n`, the fallback reads `-n` as the value of `-m`. `spec/community_health_spec.sh` tests that case too.
 - When a hook has no git ancestor, the scripts allow and exit 0.
 - On a block, the script prints a `Received:` line with the full command line of the git process. A push URL with embedded credentials would appear in that output.
 - Set `HOOKS_DEBUG` to a non-empty value to trace either script.
@@ -99,7 +108,7 @@ Both blocking steps read the command line of the owning `git` process from the p
 ## Assumptions
 
 - The owner is the only contributor to the three upstream repositories, so the owner may relicense that code under Apache-2.0. This was checked with `git shortlog` on 2026-12-02 and shows one author in all three.
-- hk passes the commit message file to commit-msg steps as the `commit_msg_file` template variable. This is proven for hk 2.15.0 outside linked worktrees (docs/hk-behaviour.md). The value in a linked worktree is not proven.
+- hk passes the commit message file to commit-msg steps as the `commit_msg_file` template variable. This is proven for hk 2.15.0 (docs/hk-behaviour.md). In the main worktree it renders as `.git/COMMIT_EDITMSG`, relative to the repository root. In a linked worktree it renders as an absolute path under `.git/worktrees/<name>/`, and `spec/e2e_spec.sh` proves that a commit in a linked worktree gets one `Hooks-Config` trailer holding the digest of the worktree's `hk.pkl`.
 - hk supports `post-commit`. This is proven for hk 2.15.0.
 - A running step learns the skipped steps by running `hk config get skip_steps`. This is proven for the Pkl, git configuration, and environment sources. Steps skipped by profile, condition, or file selection are not proven to be reported.
 - hk 2.15.0 is the latest stable hk release. This was derived from several sources on 2026-12-03, and the stable flag on the GitHub release page could not be checked. Check the release page before publishing.
@@ -126,7 +135,7 @@ Both blocking steps read the command line of the owning `git` process from the p
 - hk does not resolve `@name` dependency imports, so the package imports hk `Config.pkl` through the full pinned `package://` URL.
 - Package contents are immutable once published, so every change needs a new version.
 - hk applies its own templating to step commands, so no script may contain `{{` or `{%`.
-- Scripts must run under `sh` with only POSIX utilities, plus `git`, `hk`, `ssh-add`, and a SHA-256 tool.
+- Scripts must run under `sh` with utilities that Linux and macOS provide, plus `git`, `hk`, `ssh-add`, and a SHA-256 tool. They are not strictly POSIX (see Requirements on the machine).
 - Windows is not supported.
 - Tools and tasks are declared in `mise.toml`.
 
