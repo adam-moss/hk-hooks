@@ -1,0 +1,18 @@
+amends "pkl:test"
+
+import "../../src/Hooks.pkl"
+
+facts {
+  ["commitMsg holds the three commit-msg steps"] {
+    Hooks.commitMsg.keys == Set("add-config-trailer", "add-skipped-trailer", "add-ssh-signing-key")
+  }
+  ["postCommit holds the signing key removal step"] {
+    Hooks.postCommit.keys == Set("remove-ssh-signing-key")
+  }
+  ["prepareCommitMsg holds the no-verify block"] {
+    Hooks.prepareCommitMsg.keys == Set("block-no-verify")
+  }
+  ["prePush holds the skip-ci block"] {
+    Hooks.prePush.keys == Set("block-skip-ci-push")
+  }
+}

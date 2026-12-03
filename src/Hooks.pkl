@@ -1,0 +1,32 @@
+/// The steps of every family, grouped by the git hook that runs them.
+///
+/// A consumer assigns each mapping to the `steps` of the matching hook in
+/// `hk.pkl`, for example `hooks { ["commit-msg"] { steps = Hooks.commitMsg } }`.
+module Hooks
+
+import "package://github.com/jdx/hk/releases/download/v2.15.0/hk@2.15.0#/Config.pkl" as hk
+import "Trailers.pkl"
+import "SshSigningKey.pkl"
+import "CommunityHealth.pkl"
+
+/// Steps for the `commit-msg` hook: the two trailers and the signing key.
+commitMsg: Mapping<String, hk.Step> = new {
+  ["add-config-trailer"] = Trailers.steps["add-config-trailer"]
+  ["add-skipped-trailer"] = Trailers.steps["add-skipped-trailer"]
+  ["add-ssh-signing-key"] = SshSigningKey.steps["add-ssh-signing-key"]
+}
+
+/// Steps for the `post-commit` hook: the signing key removal.
+postCommit: Mapping<String, hk.Step> = new {
+  ["remove-ssh-signing-key"] = SshSigningKey.steps["remove-ssh-signing-key"]
+}
+
+/// Steps for the `prepare-commit-msg` hook: the `--no-verify` block.
+prepareCommitMsg: Mapping<String, hk.Step> = new {
+  ["block-no-verify"] = CommunityHealth.steps["block-no-verify"]
+}
+
+/// Steps for the `pre-push` hook: the `skip.ci` push option block.
+prePush: Mapping<String, hk.Step> = new {
+  ["block-skip-ci-push"] = CommunityHealth.steps["block-skip-ci-push"]
+}
