@@ -1,0 +1,6 @@
+hk-hooks
+Copyright (c) 2022, Adam Moss
+
+This product includes code derived from the following three ISC-licensed
+upstream repositories: pre-commit-trailer, pre-commit-ssh-git-signing-key,
+and pre-commit-community-health.

@@ -1,0 +1,9 @@
+amends "pkl:Project"
+
+package {
+  name = "hk-hooks"
+  baseUri = "package://example.invalid/hk-hooks"
+  version = "0.1.0"
+  packageZipUrl = "https://example.invalid/hk-hooks/\(version)/hk-hooks-\(version).zip"
+  license = "Apache-2.0"
+}

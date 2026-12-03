@@ -1,0 +1,47 @@
+# ShellSpec 0.28.1 is not installable through mise in this environment (the
+# GitHub API tarball fetch is refused). It is supplied from a checkout of tag
+# 0.28.1 (commit 90e48c950239f3b8a9fdfa3e869592872c77b981). Override the
+# location with HK_HOOKS_SHELLSPEC, the path to the `shellspec` executable.
+
+[tools]
+pkl = "0.33.1"
+hk = "2.15.0"
+shellcheck = "0.11.0"
+
+[tasks."test:shell"]
+description = "Run the ShellSpec suite under sh, bash, and zsh"
+run = '''
+spec="${HK_HOOKS_SHELLSPEC:-/home/claude/shellspec/shellspec/shellspec}"
+status=0
+for shell in sh bash zsh; do
+  echo "== shellspec --shell $shell"
+  "$spec" --shell "$shell" || status=1
+done
+exit "$status"
+'''
+
+[tasks.check]
+description = "Evaluate every Pkl module and run shellcheck"
+run = '''
+set -e
+for f in PklProject $(find . -name '*.pkl' -not -path './.git/*' -not -path './.pkl-*' | sort); do
+  pkl eval "$f" >/dev/null
+done
+files=$(find . -name '*.sh' -not -path './.git/*' | sort)
+# shellcheck disable=SC2086
+shellcheck $files
+'''
+
+[tasks."test:pkl"]
+description = "Run the Pkl tests"
+run = '''
+if find . -name '*.pkl' -path '*test*' -not -path './.git/*' | grep -q .; then
+  pkl test $(find . -name '*.pkl' -path '*test*' -not -path './.git/*' | sort)
+else
+  echo "no Pkl tests yet"
+fi
+'''
+
+[tasks.package]
+description = "Build the Pkl package"
+run = "pkl project package . --output-path .pkl-package"
