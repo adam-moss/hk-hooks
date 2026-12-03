@@ -6,6 +6,16 @@
 # a commit message that merely contains the text --no-verify is allowed. A
 # hook with no git ancestor allows and exits 0.
 #
+# Sequencer commits. git's sequencer runs a child `git commit -n ...` for a
+# `rebase --continue` after a conflict and for an edited squash or fixup. The
+# rule: when the owning git process was started directly by another git
+# process, the commit is the sequencer's own and is allowed. A commit typed
+# by a user (parent is a shell), run by an alias or `rebase --exec` (parent is
+# a shell), or made at an edit stop is still blocked. Remaining false allows:
+# a git process that runs `git commit -n` as its direct child without being
+# the sequencer, for example a git subcommand or wrapper that is itself named
+# git and spawns `git commit -n`.
+#
 # Set HOOKS_DEBUG to a non-empty value to trace the script.
 set -eu
 
@@ -56,6 +66,8 @@ if ! cb_argv=$(git_command_line); then
   echo 'block-no-verify: no git process owns this hook, so nothing to check' >&2
   exit 0
 fi
+
+if git_owner_is_sequencer_child; then exit 0; fi
 
 # Only `git commit` takes -n as --no-verify. Any other owner, such as
 # `git rebase` replaying commits, is allowed.

@@ -198,6 +198,159 @@ probe_argv() {
 }
 argv_has_line() { grep -c -x -F "$1" "$P_OUT" || true; }
 
+# ---- sequencer-driven commits -------------------------------------------
+
+# Git's sequencer runs a child `git commit -n ...` for a conflict continue
+# and for an edited squash or fixup. The hook must not block those.
+# seq_base: main and topic both change f.txt, so topic conflicts on replay.
+seq_base() {
+  echo base >"$P_REPO/f.txt"; g add f.txt; g commit --quiet -m base
+  g checkout --quiet -b topic
+  echo topic >"$P_REPO/f.txt"; g add f.txt; g commit --quiet -m 'topic change'
+  echo more >"$P_REPO/g.txt"; g add g.txt; g commit --quiet -m 'second topic'
+  g checkout --quiet -B main "$(git -C "$P_REPO" rev-list --max-parents=0 topic)"
+  echo main >"$P_REPO/f.txt"; g add f.txt; g commit --quiet -m 'main change'
+  g checkout --quiet topic
+}
+
+resolve() { echo resolved >"$P_REPO/f.txt"; g add f.txt; }
+
+seq_result() {
+  # seq_result <label> <rc>: one line, finished means no sequencer state left.
+  if [ -e "$P_REPO/.git/rebase-merge" ] || [ -e "$P_REPO/.git/CHERRY_PICK_HEAD" ] || [ -e "$P_REPO/.git/REVERT_HEAD" ] || [ -e "$P_REPO/.git/sequencer" ]; then state=stopped; else state=finished; fi
+  echo "$1: rc=$2 $state"
+}
+
+scenario_conflict_continue() {
+  seq_base
+  install_hook prepare-commit-msg "$NV_SCRIPT"
+  g rebase --quiet main >/dev/null 2>&1
+  resolve
+  g rebase --continue >"$P_REPO/.git/out" 2>&1; seq_result 'rebase continue' $?
+}
+
+scenario_squash() {
+  echo base >"$P_REPO/f.txt"; g add f.txt; g commit --quiet -m base
+  g checkout --quiet -b topic
+  echo 1 >"$P_REPO/t1.txt"; g add t1.txt; g commit --quiet -m t1
+  echo 2 >"$P_REPO/t2.txt"; g add t2.txt; g commit --quiet -m t2
+  install_hook prepare-commit-msg "$NV_SCRIPT"
+  printf '#!/bin/sh\nsed "2s/^pick/%s/" "$1" >"$1.new" && mv "$1.new" "$1"\n' "$1" >"$P_REPO/.git/seq.sh"
+  chmod +x "$P_REPO/.git/seq.sh"
+  GIT_EDITOR=true GIT_SEQUENCE_EDITOR="$P_REPO/.git/seq.sh" git -C "$P_REPO" rebase --quiet -i HEAD~2 >"$P_REPO/.git/out" 2>&1
+  seq_result "$1" $?
+  echo "commits=$(commits)"
+}
+
+scenario_fixup_c() {
+  echo base >"$P_REPO/f.txt"; g add f.txt; g commit --quiet -m base
+  echo 1 >"$P_REPO/t1.txt"; g add t1.txt; g commit --quiet -m t1
+  echo 2 >"$P_REPO/t2.txt"; g add t2.txt; g commit --quiet -m t2
+  install_hook prepare-commit-msg "$NV_SCRIPT"
+  printf '#!/bin/sh\nsed "2s/^pick/fixup -c/" "$1" >"$1.new" && mv "$1.new" "$1"\n' >"$P_REPO/.git/seq.sh"
+  chmod +x "$P_REPO/.git/seq.sh"
+  GIT_EDITOR=true GIT_SEQUENCE_EDITOR="$P_REPO/.git/seq.sh" git -C "$P_REPO" rebase --quiet -i HEAD~2 >"$P_REPO/.git/out" 2>&1
+  seq_result 'fixup -c' $?
+}
+
+# scenario_exec <command>: a rebase that runs the command after each pick.
+scenario_exec() {
+  echo base >"$P_REPO/f.txt"; g add f.txt; g commit --quiet -m base
+  g checkout --quiet -b topic
+  echo 1 >"$P_REPO/t1.txt"; g add t1.txt; g commit --quiet -m t1
+  g checkout --quiet -B main "$(git -C "$P_REPO" rev-list --max-parents=0 topic)"
+  echo ahead >"$P_REPO/ahead.txt"; g add ahead.txt; g commit --quiet -m ahead
+  g checkout --quiet topic
+  install_hook prepare-commit-msg "$NV_SCRIPT"
+  GIT_EDITOR=true GIT_SEQUENCE_EDITOR=true git -C "$P_REPO" rebase --quiet -i --exec "$1" main >"$P_REPO/.git/out" 2>&1
+  seq_result 'exec' $?
+}
+
+scenario_root() {
+  echo base >"$P_REPO/f.txt"; g add f.txt; g commit --quiet -m base
+  echo 1 >"$P_REPO/t1.txt"; g add t1.txt; g commit --quiet -m t1
+  install_hook prepare-commit-msg "$NV_SCRIPT"
+  printf '#!/bin/sh\nsed "1s/^pick/reword/" "$1" >"$1.new" && mv "$1.new" "$1"\n' >"$P_REPO/.git/seq.sh"
+  chmod +x "$P_REPO/.git/seq.sh"
+  GIT_EDITOR=true GIT_SEQUENCE_EDITOR="$P_REPO/.git/seq.sh" git -C "$P_REPO" rebase --quiet -i --root >"$P_REPO/.git/out" 2>&1
+  seq_result 'root' $?
+}
+
+scenario_cherry_pick() {
+  seq_base
+  install_hook prepare-commit-msg "$NV_SCRIPT"
+  g checkout --quiet main
+  g cherry-pick topic~1 >/dev/null 2>&1
+  resolve
+  g cherry-pick --continue >"$P_REPO/.git/out" 2>&1; seq_result 'cherry-pick continue' $?
+}
+
+scenario_revert() {
+  echo base >"$P_REPO/f.txt"; g add f.txt; g commit --quiet -m base
+  echo one >"$P_REPO/f.txt"; g add f.txt; g commit --quiet -m one
+  echo two >"$P_REPO/f.txt"; g add f.txt; g commit --quiet -m two
+  install_hook prepare-commit-msg "$NV_SCRIPT"
+  g revert --no-edit HEAD~1 >/dev/null 2>&1
+  resolve
+  g revert --continue >"$P_REPO/.git/out" 2>&1; seq_result 'revert continue' $?
+}
+
+# A user commit with the flag while a conflict is unresolved is still blocked.
+scenario_user_in_conflict() {
+  seq_base
+  install_hook prepare-commit-msg "$NV_SCRIPT"
+  g rebase --quiet main >/dev/null 2>&1
+  resolve
+  g commit -n -m user >"$P_REPO/.git/out" 2>&1; rc=$?
+  [ -e "$P_REPO/.git/rebase-merge" ] && st=stopped || st=finished
+  echo "user commit -n: rc_zero=$([ "$rc" -eq 0 ] && echo yes || echo no) $st"
+}
+
+Describe 'block-no-verify on sequencer-driven commits'
+  BeforeAll 'build_scripts'
+  AfterAll 'drop_scripts'
+  BeforeEach 'prepare'
+  AfterEach 'cleanup'
+
+  It 'allows a rebase --continue after a conflict'
+    When call scenario_conflict_continue
+    The output should equal 'rebase continue: rc=0 finished'
+  End
+  It 'allows an edited squash'
+    When call scenario_squash squash
+    The line 1 of output should equal 'squash: rc=0 finished'
+    The line 2 of output should equal 'commits=2'
+  End
+  It 'allows an edited fixup -c'
+    When call scenario_fixup_c
+    The output should equal 'fixup -c: rc=0 finished'
+  End
+  It 'allows a rebase --exec that makes no bypassing commit'
+    When call scenario_exec true
+    The output should equal 'exec: rc=0 finished'
+  End
+  It 'blocks a git commit -n run by rebase --exec, whose parent is a shell'
+    When call scenario_exec 'git commit --allow-empty -n -m x'
+    The output should equal 'exec: rc=1 stopped'
+  End
+  It 'allows a rebase --root with a reword'
+    When call scenario_root
+    The output should equal 'root: rc=0 finished'
+  End
+  It 'allows a cherry-pick --continue after a conflict'
+    When call scenario_cherry_pick
+    The output should equal 'cherry-pick continue: rc=0 finished'
+  End
+  It 'allows a revert --continue after a conflict'
+    When call scenario_revert
+    The output should equal 'revert continue: rc=0 finished'
+  End
+  It 'still blocks a user commit -n while a rebase conflict is unresolved'
+    When call scenario_user_in_conflict
+    The output should equal 'user commit -n: rc_zero=no stopped'
+  End
+End
+
 Describe 'community health scripts'
   BeforeAll 'build_scripts'
   AfterAll 'drop_scripts'

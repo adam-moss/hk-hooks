@@ -61,24 +61,46 @@ pt_is_git() {
   [ "${pt_exe##*/}" = git ]
 }
 
+# git_owner_pid: print the pid of the git process that owns this hook. Fails
+# with no output when there is no git ancestor.
+git_owner_pid() {
+  gop_pid=$$
+  gop_depth=0
+  while [ "$gop_depth" -lt 64 ]; do
+    gop_pid=$(pt_parent "$gop_pid")
+    case $gop_pid in
+      '' | *[!0-9]* | 0 | 1) return 1 ;;
+    esac
+    if pt_is_git "$gop_pid"; then
+      printf '%s\n' "$gop_pid"
+      return 0
+    fi
+    gop_depth=$((gop_depth + 1))
+  done
+  return 1
+}
+
 # git_command_line: print the argument vector of the git process that owns
 # this hook, one argument per line, the first being git itself. Fails with no
 # output when there is no git ancestor, so that callers can allow.
 git_command_line() {
-  gcl_pid=$$
-  gcl_depth=0
-  while [ "$gcl_depth" -lt 64 ]; do
-    gcl_pid=$(pt_parent "$gcl_pid")
-    case $gcl_pid in
-      '' | *[!0-9]* | 0 | 1) return 1 ;;
-    esac
-    if pt_is_git "$gcl_pid"; then
-      pt_args "$gcl_pid"
-      return 0
-    fi
-    gcl_depth=$((gcl_depth + 1))
-  done
-  return 1
+  gcl_pid=$(git_owner_pid) || return 1
+  pt_args "$gcl_pid"
+}
+
+# git_owner_is_sequencer_child: succeed when the git process that owns this
+# hook was itself started directly by another git process. That is how git's
+# sequencer (rebase, cherry-pick, revert) runs `git commit -n ...` for a
+# conflict continue or an edited squash or fixup. A commit typed by a user,
+# or run by a shell, an alias, or `rebase --exec`, has a non-git parent, so
+# it is not matched.
+git_owner_is_sequencer_child() {
+  gos_pid=$(git_owner_pid) || return 1
+  gos_parent=$(pt_parent "$gos_pid")
+  case $gos_parent in
+    '' | *[!0-9]* | 0 | 1) return 1 ;;
+  esac
+  pt_is_git "$gos_parent"
 }
 
 # git_subcommand_args: read an argument vector on standard input, one argument
