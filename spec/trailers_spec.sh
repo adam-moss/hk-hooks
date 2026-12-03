@@ -788,7 +788,7 @@ no_comments() { editor no-comments '{ grep -v "^#" "$1" || true; } >"$1.new" && 
 outcome() {
   echo a >>"$P_REPO/a.txt"; g add a.txt hk.pkl
   before=$(git -C "$P_REPO" rev-list --count HEAD 2>/dev/null || echo 0)
-  PATH="$P_PATH" GIT_EDITOR="${ED:-true}" git -C "$P_REPO" commit --quiet "$@" >"$P_ROOT/out" 2>&1; rc=$?
+  PATH="$P_PATH" GIT_EDITOR="${ED:-true}" git -C "${WHERE:-$P_REPO}" commit --quiet "$@" >"$P_ROOT/out" 2>&1; rc=$?
   after=$(git -C "$P_REPO" rev-list --count HEAD 2>/dev/null || echo 0)
   if [ "$rc" -ne 0 ] && [ "$after" -eq "$before" ]; then echo aborted; return 0; fi
   m=$(git -C "$P_REPO" log -1 --format=%B)
@@ -983,5 +983,121 @@ Describe 'the ps fallback'
     run() { fallback_script; e_none -m '#123 fix the parser'; }
     When call run
     The output should equal 'committed config=0 skipped=0'
+  End
+End
+
+# ---- commit templates given from a subdirectory ---------------------------
+
+# in_sub <runner> <git commit args>: a template sub/tmpl.txt and a root
+# template root-tmpl.txt, then the runner with git started in sub/.
+in_sub() {
+  mkdir -p "$P_REPO/sub"
+  printf 'Subject line\n' >"$P_REPO/sub/tmpl.txt"
+  printf 'Root subject\n' >"$P_REPO/root-tmpl.txt"
+  r=$1; shift
+  WHERE="$P_REPO/sub" "$r" "$@"
+}
+
+e_body() { ED=$(editor add-body 'printf "\\nbody\\n" >>"$1"') outcome "$@"; }
+
+Describe 'a relative template given from a subdirectory'
+  AfterEach 'cleanup'
+
+  Parameters
+    "$CONFIG_SCRIPT" '[]'
+    "$SKIPPED_SCRIPT" '["a"]'
+  End
+
+  It "aborts -t tmpl.txt left unedited, with $(basename "$1")"
+    prepare "$1" "$2"
+    When call in_sub e_none -t tmpl.txt
+    The output should equal aborted
+  End
+  It "aborts --template=tmpl.txt left unedited, with $(basename "$1")"
+    prepare "$1" "$2"
+    When call in_sub e_none --template=tmpl.txt
+    The output should equal aborted
+  End
+  It "aborts -ttmpl.txt left unedited, with $(basename "$1")"
+    prepare "$1" "$2"
+    When call in_sub e_none -ttmpl.txt
+    The output should equal aborted
+  End
+  It "aborts a relative commit.template, which git reads from the root, left unedited, with $(basename "$1")"
+    prepare "$1" "$2"
+    git -C "$P_REPO" config commit.template root-tmpl.txt
+    When call in_sub e_none
+    The output should equal aborted
+  End
+  It "aborts -t tmpl.txt left unedited under the ps fallback, with $(basename "$1")"
+    prepare "$1" "$2"
+    fallback_script
+    When call in_sub e_none -t tmpl.txt
+    The output should equal aborted
+  End
+  It "aborts a relative commit.template left unedited under the ps fallback, with $(basename "$1")"
+    prepare "$1" "$2"
+    fallback_script
+    git -C "$P_REPO" config commit.template root-tmpl.txt
+    When call in_sub e_none
+    The output should equal aborted
+  End
+End
+
+Describe 'an edited template given from a subdirectory'
+  AfterEach 'cleanup'
+  BeforeEach 'prepare "$CONFIG_SCRIPT" "[]"'
+
+  It 'gets the trailer with -t tmpl.txt'
+    When call in_sub e_body -t tmpl.txt
+    The output should equal 'committed config=1 skipped=0'
+  End
+End
+
+# template_known <GIT_PREFIX or unset> <argv>: the third line that
+# git_message_cleanup prints, yes when it knows the template file.
+template_known() {
+  (
+    cd "$P_REPO" || exit 1
+    . "$SHELLSPEC_PROJECT_ROOT/src/scripts/lib/process-tree.sh"
+    if [ "$1" = unset ]; then unset GIT_PREFIX; else GIT_PREFIX=$1; export GIT_PREFIX; fi
+    mo_argv=$(printf 'git %s\n' "$2" | tr ' ' '\n')
+    git_owner_pid() { echo $$; }
+    pt_have_proc() { return 0; }
+    pt_args() { printf '%s\n' "$mo_argv"; }
+    git_message_cleanup | sed -n '2s|.*/||p;3p' | tr '\n' ' '
+  ) 2>&1
+}
+
+Describe 'the template that git_message_cleanup reports'
+  AfterEach 'cleanup'
+  BeforeEach 'prepare "$CONFIG_SCRIPT" "[]"'
+
+  It 'joins GIT_PREFIX to a relative -t path'
+    When call template_known sub/ 'commit -t tmpl.txt'
+    The output should equal 'tmpl.txt yes '
+  End
+  It 'reports an unknown template for a relative -t path when GIT_PREFIX is unset'
+    When call template_known unset 'commit -t tmpl.txt'
+    The output should equal 'tmpl.txt no '
+  End
+  It 'keeps an absolute -t path when GIT_PREFIX is unset'
+    When call template_known unset 'commit -t /x/tmpl.txt'
+    The output should equal 'tmpl.txt yes '
+  End
+End
+
+Describe 'a hook with no git ancestor'
+  AfterEach 'cleanup'
+
+  Parameters
+    "$CONFIG_SCRIPT" '[]'
+    "$SKIPPED_SCRIPT" '["a"]'
+  End
+
+  It "assumes strip, so $(basename "$1") leaves a comment-only message such as #123 alone"
+    prepare "$1" "$2"
+    When call unchanged_on '#123 fix the parser\n'
+    The output should equal unchanged
   End
 End

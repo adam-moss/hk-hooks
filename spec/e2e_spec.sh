@@ -467,4 +467,18 @@ Describe 'end to end through real hk'
     The line 5 of output should eq 'signoff: rc=nonzero no commit'
     The line 6 of output should eq 'template: rc=nonzero no commit'
   End
+  It 'aborts an unedited relative -t template given from a subdirectory, and adds the trailer once it is edited'
+    sub_template() {
+      mkdir -p "$E2E_REPO/sub"; printf 'Subject line\n' >"$E2E_REPO/sub/tmpl.txt"
+      printf '#!/bin/sh\nprintf "\\nbody\\n" >>"$1"\n' >"$E2E_ROOT/add-body.sh"; chmod +x "$E2E_ROOT/add-body.sh"
+      echo 1 >"$E2E_REPO/s1.txt"; g add s1.txt
+      (cd "$E2E_REPO/sub" && GIT_EDITOR=true git commit --quiet -t tmpl.txt) >"$E2E_ROOT/t1.log" 2>&1; rc=$?
+      echo "unedited: rc=$(rc_word "$rc") commits=$(git -C "$E2E_REPO" rev-list --count HEAD 2>/dev/null || echo 0)"
+      (cd "$E2E_REPO/sub" && GIT_EDITOR="$E2E_ROOT/add-body.sh" git commit --quiet -t tmpl.txt) >"$E2E_ROOT/t2.log" 2>&1; rc=$?
+      echo "edited: rc=$(rc_word "$rc") subject=$(git -C "$E2E_REPO" log -1 --format=%s) parsed=$(parsed HEAD)"
+    }
+    When call sub_template
+    The line 1 of output should eq 'unedited: rc=nonzero commits=0'
+    The line 2 of output should eq 'edited: rc=0 subject=Subject line parsed=1'
+  End
 End

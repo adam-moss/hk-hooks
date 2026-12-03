@@ -404,6 +404,22 @@ Describe 'community health scripts'
       When call alias_case
       The output should equal 'rc=0 commits=1'
     End
+    It 'allows --no-veri, an abbreviation of --no-verify that git accepts'
+      When call commit_case -m x --no-veri
+      The output should equal allowed
+    End
+    It 'leaves --no-ver to git, which rejects it as ambiguous with status 129'
+      ambiguous() {
+        install_hook prepare-commit-msg "$NV_SCRIPT"
+        stage one
+        g commit -m x --no-ver >"$P_REPO/.git/out" 2>&1; rc=$?
+        echo "rc=$rc commits=$(commits)"
+        sed -n 1p "$P_REPO/.git/out"
+      }
+      When call ambiguous
+      The line 1 of output should equal 'rc=129 commits=0'
+      The line 2 of output should equal 'error: ambiguous option: no-ver (could be --no-verbose or --no-verify)'
+    End
     It 'blocks --no-verify'
       When call commit_case -m x --no-verify
       The output should equal blocked

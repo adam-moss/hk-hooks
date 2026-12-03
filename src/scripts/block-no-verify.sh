@@ -16,11 +16,12 @@
 # `rebase --continue` after a conflict and for an edited squash or fixup. The
 # rule: when the owning git process was started directly by another git
 # process, the commit is the sequencer's own and is allowed. A commit typed
-# by a user (parent is a shell), run by an alias or `rebase --exec` (parent is
-# a shell), or made at an edit stop is still blocked. Remaining false allows:
-# a git process that runs `git commit -n` as its direct child without being
-# the sequencer, for example a git subcommand or wrapper that is itself named
-# git and spawns `git commit -n`.
+# by a user (parent is a shell), run by `rebase --exec` (parent is a shell),
+# or made at an edit stop is still blocked. Remaining false allows: a git
+# process that runs `git commit -n` as its direct child without being the
+# sequencer, for example an alias of commit (git runs it as a child
+# `git commit`), or a git subcommand or wrapper that is itself named git and
+# spawns `git commit -n`.
 #
 # Set HOOKS_DEBUG to a non-empty value to trace the script.
 set -eu

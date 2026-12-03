@@ -96,8 +96,9 @@ git_command_line() {
 # hook was itself started directly by another git process. That is how git's
 # sequencer (rebase, cherry-pick, revert) runs `git commit -n ...` for a
 # conflict continue or an edited squash or fixup. A commit typed by a user,
-# or run by a shell, an alias, or `rebase --exec`, has a non-git parent, so
-# it is not matched.
+# or run by a shell or `rebase --exec`, has a non-git parent, so it is not
+# matched. A commit run by an alias is a child of the git process that
+# expanded the alias, so it is matched.
 git_owner_is_sequencer_child() {
   gos_pid=$(git_owner_pid) || return 1
   gos_parent=$(pt_parent "$gos_pid")
@@ -184,10 +185,16 @@ gm_long() {
   if [ "$gl_count" -eq 1 ]; then printf '%s\n' "$gl_found"; fi
 }
 
-# git_message_cleanup: print two lines about the owning git commit or git
+# git_message_cleanup: print three lines about the owning git commit or git
 # merge: the cleanup mode that git applies to the message after commit-msg
-# (strip, whitespace, verbatim, or scissors), then the commit template file
-# that git compares the message with, or an empty line. Only strip removes
+# (strip, whitespace, verbatim, or scissors), the commit template file that
+# git compares the message with (or an empty line), and yes or no for whether
+# that template is known. A template given with -t or --template is relative
+# to the directory where the user ran git, which git passes to hooks as
+# GIT_PREFIX; commit.template is relative to the repository root, where git
+# runs the hook. The template is unknown when -t gives a relative path and
+# GIT_PREFIX is unset, and when the ps fallback finds a -t option, whose
+# value it cannot read reliably. Only strip removes
 # comment lines. The mode comes from --cleanup on the command line, then
 # commit.cleanup in the git configuration, then git's default: strip when the
 # message is edited, and whitespace when it is not. The message is edited
@@ -202,12 +209,17 @@ gm_long() {
 # GIT_MERGE_AUTOEDIT is not read.
 git_message_cleanup() {
   gmc_template=$(git config --type=path commit.template 2>/dev/null || true)
-  gmc_cwd=.
+  gmc_known=yes
+  gmc_targ=
   gmc_mode=
-  if ! gmc_pid=$(git_owner_pid) || ! pt_have_proc "$gmc_pid"; then
+  if ! gmc_pid=$(git_owner_pid); then
     gmc_mode='strip'
+  elif ! pt_have_proc "$gmc_pid"; then
+    gmc_mode='strip'
+    if pt_args "$gmc_pid" | sed 1d | gm_fallback_has_template; then
+      gmc_known=no
+    fi
   else
-    gmc_cwd="/proc/$gmc_pid/cwd"
     gmc_argv=$(pt_args "$gmc_pid")
     gmc_sub=$(printf '%s\n' "$gmc_argv" | git_subcommand_args)
     gmc_cmd=$(printf '%s\n' "$gmc_sub" | sed -n 1p)
@@ -227,7 +239,7 @@ git_message_cleanup() {
     while IFS= read -r gmc_line; do
       case $gmc_pending in
         cleanup) gmc_cleanup=$gmc_line ;;
-        template) gmc_template=$gmc_line ;;
+        template) gmc_targ=$gmc_line ;;
       esac
       if [ -n "$gmc_pending" ]; then
         gmc_pending=
@@ -265,7 +277,7 @@ git_message_cleanup() {
               if [ "$gmc_attached" = yes ]; then
                 case $gmc_role in
                   cleanup) gmc_cleanup=$gmc_value ;;
-                  template) gmc_template=$gmc_value ;;
+                  template) gmc_targ=$gmc_value ;;
                 esac
               else
                 gmc_pending=${gmc_role:-value}
@@ -299,7 +311,7 @@ git_message_cleanup() {
                 if [ -z "$gmc_rest" ]; then
                   if [ "$gmc_cmd:$gmc_char" = commit:t ]; then gmc_pending=template; else gmc_pending=value; fi
                 elif [ "$gmc_cmd:$gmc_char" = commit:t ]; then
-                  gmc_template=$gmc_rest
+                  gmc_targ=$gmc_rest
                 fi
                 break
                 ;;
@@ -324,14 +336,58 @@ EOF_GMC
         ;;
       *) gmc_mode='strip' ;;
     esac
+    if [ -n "$gmc_targ" ]; then
+      case $gmc_targ in
+        /*) gmc_template=$gmc_targ ;;
+        *)
+          if [ -n "${GIT_PREFIX+set}" ]; then
+            gmc_template="$GIT_PREFIX$gmc_targ"
+          else
+            gmc_template=$gmc_targ
+            gmc_known=no
+          fi
+          ;;
+      esac
+    fi
     [ "$gmc_cmd" = commit ] || gmc_template=
   fi
-  # A relative template path is relative to the working directory of git.
+  # A relative path is now relative to the repository root.
   case $gmc_template in
     '' | /*) ;;
-    *) gmc_template="$gmc_cwd/$gmc_template" ;;
+    *) gmc_template="$(git rev-parse --show-toplevel)/$gmc_template" ;;
   esac
-  printf '%s\n%s\n' "$gmc_mode" "$gmc_template"
+  printf '%s\n%s\n%s\n' "$gmc_mode" "$gmc_template" "$gmc_known"
+}
+
+# gm_fallback_has_template: read the arguments of the owning git process as
+# the ps fallback splits them, one per line, and succeed when git commit may
+# have been given -t or --template. The fallback loses argument boundaries, so
+# every word is read, the subcommand is not trusted, and a word of a message
+# or a path that looks like the option also succeeds, which can only make the
+# template unknown.
+gm_fallback_has_template() {
+  while IFS= read -r gfh_line; do
+    case $gfh_line in
+      --*)
+        gfh_name=${gfh_line#--}
+        case $(gm_long "$gm_commit_longs" "${gfh_name%%=*}") in
+          template=) return 0 ;;
+        esac
+        ;;
+      -*)
+        gfh_rest=${gfh_line#-}
+        while [ -n "$gfh_rest" ]; do
+          gfh_char=${gfh_rest%"${gfh_rest#?}"}
+          gfh_rest=${gfh_rest#?}
+          case $gfh_char in
+            t) return 0 ;;
+            m | F | C | c | u | S) break ;;
+          esac
+        done
+        ;;
+    esac
+  done
+  return 1
 }
 
 # gm_cut <file>: print the file up to the scissors line. git cuts there for
@@ -369,6 +425,9 @@ git_message_is_empty() {
   gmie_rules=$(git_message_cleanup)
   gmie_mode=$(printf '%s\n' "$gmie_rules" | sed -n 1p)
   gmie_template=$(printf '%s\n' "$gmie_rules" | sed -n 2p)
+  # An unknown template might be one that git compares with, so the message
+  # is treated as empty and gets no trailer.
+  [ "$(printf '%s\n' "$gmie_rules" | sed -n 3p)" = yes ] || return 0
   if [ "$gmie_mode" = verbatim ]; then
     [ "$(gm_cut "$1" | wc -c | tr -d ' ')" -eq 0 ]
     return
