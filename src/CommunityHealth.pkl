@@ -1,0 +1,24 @@
+/// The steps that block a commit made with --no-verify and a push that
+/// carries a CI skip push option.
+module CommunityHealth
+
+import "package://github.com/jdx/hk/releases/download/v2.15.0/hk@2.15.0#/Config.pkl" as hk
+import "Script.pkl"
+
+/// The shared process-tree functions. Each step command is one inlined
+/// script, so they are put in front of each blocking script.
+local processTree: String = Script.load("scripts/lib/process-tree.sh")
+
+/// The steps, keyed by step id. `block-no-verify` belongs to
+/// prepare-commit-msg, which git still runs under `--no-verify`.
+/// `block-skip-ci-push` belongs to pre-push. Neither needs the message file
+/// or any argument, so the command is the process-tree functions followed by
+/// the script text.
+steps: Mapping<String, hk.Step> = new {
+  ["block-no-verify"] {
+    check = processTree + Script.load("scripts/block-no-verify.sh")
+  }
+  ["block-skip-ci-push"] {
+    check = processTree + Script.load("scripts/block-skip-ci-push.sh")
+  }
+}

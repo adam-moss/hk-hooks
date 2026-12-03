@@ -1,0 +1,28 @@
+amends "pkl:test"
+
+import "../../src/CommunityHealth.pkl"
+
+local function scriptText(path: String): String = read("../../src/scripts/\(path)").text
+
+facts {
+  ["both steps exist"] {
+    CommunityHealth.steps.keys == Set("block-no-verify", "block-skip-ci-push")
+  }
+  ["block-no-verify runs the process-tree functions, then its script"] {
+    CommunityHealth.steps["block-no-verify"].check == scriptText("lib/process-tree.sh") + scriptText("block-no-verify.sh")
+  }
+  ["block-skip-ci-push runs the process-tree functions, then its script"] {
+    CommunityHealth.steps["block-skip-ci-push"].check == scriptText("lib/process-tree.sh") + scriptText("block-skip-ci-push.sh")
+  }
+  ["both commands define git_command_line before using it"] {
+    CommunityHealth.steps.toMap().values.every((s) ->
+      (s.check as String).indexOf("git_command_line()") < (s.check as String).indexOf("git_command_line)"))
+  }
+  ["no command holds a template marker"] {
+    CommunityHealth.steps.toMap().values.every((s) -> !(s.check as String).contains("{{"))
+    CommunityHealth.steps.toMap().values.every((s) -> !(s.check as String).contains("{%"))
+  }
+  ["neither step takes the message file or any other environment"] {
+    CommunityHealth.steps.toMap().values.every((s) -> s.env.isEmpty)
+  }
+}
