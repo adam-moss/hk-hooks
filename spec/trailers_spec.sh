@@ -483,3 +483,186 @@ EOF
     The line 3 of output should equal 'no-injection'
   End
 End
+
+# ---- empty messages, merge messages, and user trailers ------------------
+
+# run_on <text>: write the text (printf format, no added newline) to a
+# message file, run the script under test on it, and print the result.
+run_on() {
+  # shellcheck disable=SC2059
+  printf "$1" >"$P_ROOT/msg file.txt"
+  (cd "$P_REPO" && PATH="$P_PATH" run_hook "$P_SCRIPT" "$P_ROOT/msg file.txt") || return 1
+  cat "$P_ROOT/msg file.txt"
+}
+
+# unchanged_on <text>: succeed and print unchanged when the script leaves the
+# message file byte for byte as it was.
+unchanged_on() {
+  # shellcheck disable=SC2059
+  printf "$1" >"$P_ROOT/msg file.txt"
+  cp "$P_ROOT/msg file.txt" "$P_ROOT/before.txt"
+  (cd "$P_REPO" && PATH="$P_PATH" run_hook "$P_SCRIPT" "$P_ROOT/msg file.txt") || return 1
+  if cmp -s "$P_ROOT/before.txt" "$P_ROOT/msg file.txt"; then echo unchanged; else cat "$P_ROOT/msg file.txt"; fi
+}
+
+SCISSORS='# ------------------------ >8 ------------------------'
+
+# parsed <file>: the trailers that git itself finds in a message file.
+parsed() { git interpret-trailers --parse "$1"; }
+
+# abandon: a commit whose editor leaves only the template comments. Prints
+# the status and the number of commits.
+abandon() {
+  echo a >"$P_REPO/a.txt"; g add a.txt hk.pkl
+  g commit --quiet >/dev/null 2>&1; rc=$?
+  echo "rc_zero=$([ "$rc" -eq 0 ] && echo yes || echo no) commits=$(git -C "$P_REPO" rev-list --count HEAD 2>/dev/null || echo 0)"
+}
+
+# abandon_amend: an amend whose editor empties the message.
+abandon_amend() {
+  echo a >"$P_REPO/a.txt"; g add a.txt hk.pkl
+  g commit --quiet -m first || return 1
+  before=$(git -C "$P_REPO" rev-parse HEAD)
+  printf '#!/bin/sh\n: >"$1"\n' >"$P_ROOT/empty-editor.sh"; chmod +x "$P_ROOT/empty-editor.sh"
+  PATH="$P_PATH" GIT_EDITOR="$P_ROOT/empty-editor.sh" git -C "$P_REPO" commit --quiet --amend >/dev/null 2>&1; rc=$?
+  echo "rc_zero=$([ "$rc" -eq 0 ] && echo yes || echo no) head=$([ "$before" = "$(git -C "$P_REPO" rev-parse HEAD)" ] && echo kept || echo changed)"
+}
+
+Describe 'an abandoned commit message'
+  AfterEach 'cleanup'
+
+  Parameters
+    "$CONFIG_SCRIPT" '[]'
+    "$SKIPPED_SCRIPT" '["a"]'
+  End
+
+  It "is left alone by $(basename "$1") when only comments remain"
+    prepare "$1" "$2"
+    When call unchanged_on '\n# Please enter the commit message.\n#\n# On branch main\n'
+    The status should be success
+    The output should equal unchanged
+  End
+
+  It "is left alone by $(basename "$1") when the file is empty"
+    prepare "$1" "$2"
+    When call unchanged_on ''
+    The output should equal unchanged
+  End
+
+  It "is left alone by $(basename "$1") when only comments precede the scissors line"
+    prepare "$1" "$2"
+    When call unchanged_on "# comment\n$SCISSORS\n# Do not modify or remove the line above.\ndiff --git a/a.txt b/a.txt\n+text\n"
+    The output should equal unchanged
+  End
+
+  It "is left alone by $(basename "$1") when core.commentChar is changed and only comments remain"
+    prepare "$1" "$2"
+    git -C "$P_REPO" config core.commentChar ';'
+    When call unchanged_on '; Please enter the commit message.\n;\n'
+    The output should equal unchanged
+  End
+
+  It "aborts a commit when the editor leaves only comments, with $(basename "$1")"
+    prepare "$1" "$2"
+    When call abandon
+    The output should equal 'rc_zero=no commits=0'
+  End
+
+  It "aborts an amend when the editor empties the message, with $(basename "$1")"
+    prepare "$1" "$2"
+    When call abandon_amend
+    The output should equal 'rc_zero=no head=kept'
+  End
+End
+
+Describe 'a message with text and a scissors line'
+  AfterEach 'cleanup'
+  BeforeEach 'prepare "$CONFIG_SCRIPT" "[]"'
+
+  above_scissors() {
+    run_on "subject\n$SCISSORS\ndiff text\n" >/dev/null || return 1
+    sed -n '1,/>8/p' "$P_ROOT/msg file.txt" | grep -c '^Hooks-Config: '
+  }
+  It 'gets the trailer above the scissors line'
+    When call above_scissors
+    The output should equal 1
+  End
+End
+
+Describe 'a message file with no final newline, as git writes MERGE_MSG'
+  AfterEach 'cleanup'
+
+  Parameters
+    "$CONFIG_SCRIPT" '[]' 'Hooks-Config'
+    "$SKIPPED_SCRIPT" '["a"]' 'Hooks-Skipped'
+  End
+
+  merge_msg() {
+    run_on "Merge branch 'topic'" >/dev/null || return 1
+    printf 'subject=%s\n' "$(sed -n 1p "$P_ROOT/msg file.txt")"
+    printf 'blank=%s\n' "$(sed -n 2p "$P_ROOT/msg file.txt")"
+    printf 'parsed=%s\n' "$(parsed "$P_ROOT/msg file.txt" | grep -c "^$1: " || true)"
+  }
+  It "gets $3 in its own trailer block, separate from the subject"
+    prepare "$1" "$2"
+    When call merge_msg "$3"
+    The line 1 of output should equal "subject=Merge branch 'topic'"
+    The line 2 of output should equal 'blank='
+    The line 3 of output should equal 'parsed=1'
+  End
+End
+
+Describe 'user trailers next to Hooks-Skipped'
+  AfterEach 'cleanup'
+  BeforeEach 'prepare "$SKIPPED_SCRIPT" "[\"b\"]"'
+
+  keep_user() {
+    run_on 'subject\n\nFixes:\nSigned-off-by: A <a@example.invalid>\nHooks-Skipped: a\n' >/dev/null || return 1
+    parsed "$P_ROOT/msg file.txt"
+  }
+  It 'keeps an empty user trailer and replaces only Hooks-Skipped'
+    When call keep_user
+    The line 1 of output should equal 'Fixes: '
+    The line 2 of output should equal 'Signed-off-by: A <a@example.invalid>'
+    The line 3 of output should equal 'Hooks-Skipped: b'
+    The lines of output should equal 3
+  End
+
+  body_line() {
+    run_on 'subject\n\nHooks-Skipped: in the body, not a trailer\nmore body\n\nHooks-Skipped: a\n' >/dev/null || return 1
+    grep -c '^Hooks-Skipped: in the body' "$P_ROOT/msg file.txt"
+  }
+  It 'leaves a body line that starts like the trailer alone'
+    When call body_line
+    The output should equal 1
+  End
+End
+
+Describe 'add-config-trailer.sh and the hk.pkl file'
+  AfterEach 'cleanup'
+  BeforeEach 'prepare "$CONFIG_SCRIPT" "[]"'
+
+  missing_config() {
+    rm "$P_REPO/hk.pkl"
+    run_on 'subject\n'
+  }
+  It 'fails with a clear message when hk.pkl is missing at the repository root'
+    When call missing_config
+    The status should be failure
+    The stderr should include 'add-config-trailer: no hk.pkl at the repository root'
+  End
+
+  backslash_root() {
+    B_REPO="$P_ROOT/back\\slash"
+    mkdir -p "$B_REPO"
+    git init --quiet "$B_REPO"
+    cp "$P_REPO/hk.pkl" "$B_REPO/hk.pkl"
+    printf 'subject\n' >"$P_ROOT/msg file.txt"
+    (cd "$B_REPO" && PATH="$P_PATH" run_hook "$P_SCRIPT" "$P_ROOT/msg file.txt") || return 1
+    grep '^Hooks-Config: ' "$P_ROOT/msg file.txt"
+  }
+  It 'writes a plain hex digest when the repository path holds a backslash'
+    When call backslash_root
+    The output should equal "Hooks-Config: $(sha256_of "$P_REPO/hk.pkl")"
+  End
+End

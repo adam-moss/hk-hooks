@@ -157,6 +157,32 @@ trailers() {
   git -C "$E2E_REPO" log -1 --format=%B "$1" | grep -c '^Hooks-Config:' || true
 }
 
+# parsed <rev>: the number of Hooks-Config trailers that git itself finds in
+# the trailer block of the commit message.
+parsed() {
+  git -C "$E2E_REPO" log -1 --format=%B "$1" | git interpret-trailers --parse | grep -c '^Hooks-Config:' || true
+}
+
+# rc_word <status>: 0 or nonzero, so that an example states the outcome only.
+rc_word() { if [ "$1" -eq 0 ]; then echo 0; else echo nonzero; fi; }
+
+# diverged: main and topic each hold one commit past a shared base that
+# holds hk.pkl, so a merge makes a real merge commit.
+diverged() {
+  g add hk.pkl && g commit --quiet -m base >/dev/null 2>&1 || return 1
+  g checkout --quiet -b topic
+  echo t >"$E2E_REPO/t.txt"; g add t.txt; g commit --quiet -m t >/dev/null 2>&1 || return 1
+  g checkout --quiet main
+  echo m >"$E2E_REPO/m.txt"; g add m.txt; g commit --quiet -m m >/dev/null 2>&1 || return 1
+}
+
+# empty_editor: an editor that empties the message file.
+empty_editor() {
+  printf '#!/bin/sh\n: >"$1"\n' >"$E2E_ROOT/empty-editor.sh"
+  chmod +x "$E2E_ROOT/empty-editor.sh"
+  printf '%s\n' "$E2E_ROOT/empty-editor.sh"
+}
+
 setup_all() {
   hash_selfcheck || return 1
   build_package || return 1
@@ -223,7 +249,7 @@ Describe 'end to end through real hk'
       echo ahead >"$E2E_REPO/ahead.txt"; g add ahead.txt; g commit --quiet -m ahead >/dev/null 2>&1 || return 1
       g checkout --quiet topic
       before_t2=$(git -C "$E2E_REPO" log -1 --format=%B HEAD)
-      printf '#!/bin/sh\nsed -i "1s/^pick/reword/" "$1"\n' >"$E2E_ROOT/seq.sh"; chmod +x "$E2E_ROOT/seq.sh"
+      printf '#!/bin/sh\nsed "1s/^pick/reword/" "$1" >"$1.new" && mv "$1.new" "$1"\n' >"$E2E_ROOT/seq.sh"; chmod +x "$E2E_ROOT/seq.sh"
       GIT_SEQUENCE_EDITOR="$E2E_ROOT/seq.sh" GIT_EDITOR=true g rebase --quiet -i main >"$E2E_ROOT/rebase.log" 2>&1 || { cat "$E2E_ROOT/rebase.log"; return 1; }
       # HEAD is t2, HEAD~1 is the reworded t1, and the second pick is unchanged.
       after_t2=$(git -C "$E2E_REPO" log -1 --format=%B HEAD)
@@ -253,5 +279,133 @@ Describe 'end to end through real hk'
     }
     When call push
     The output should eq 'skip=rejected plain=accepted'
+  End
+  It 'aborts a commit when the editor leaves only the template comments'
+    abandon() {
+      echo one >"$E2E_REPO/a.txt"; g add a.txt
+      GIT_EDITOR=true g commit --quiet >"$E2E_ROOT/abandon.log" 2>&1; rc=$?
+      echo "rc=$(rc_word "$rc") commits=$(git -C "$E2E_REPO" rev-list --count HEAD 2>/dev/null || echo 0)"
+    }
+    When call abandon
+    The output should eq 'rc=nonzero commits=0'
+  End
+
+  It 'aborts an amend when the editor empties the message'
+    abandon_amend() {
+      echo one >"$E2E_REPO/a.txt"; g add a.txt; g commit --quiet -m first >/dev/null 2>&1 || return 1
+      before=$(git -C "$E2E_REPO" rev-parse HEAD)
+      GIT_EDITOR=$(empty_editor) g commit --quiet --amend >"$E2E_ROOT/abandon.log" 2>&1; rc=$?
+      echo "rc=$(rc_word "$rc") head=$([ "$before" = "$(git -C "$E2E_REPO" rev-parse HEAD)" ] && echo kept || echo changed)"
+    }
+    When call abandon_amend
+    The output should eq 'rc=nonzero head=kept'
+  End
+
+  It 'stops a rebase reword when the editor empties the message'
+    abandon_reword() {
+      echo base >"$E2E_REPO/base.txt"; g add base.txt; g commit --quiet -m base >/dev/null 2>&1 || return 1
+      echo 1 >"$E2E_REPO/t1.txt"; g add t1.txt; g commit --quiet -m t1 >/dev/null 2>&1 || return 1
+      printf '#!/bin/sh\nsed "1s/^pick/reword/" "$1" >"$1.new" && mv "$1.new" "$1"\n' >"$E2E_ROOT/seq.sh"; chmod +x "$E2E_ROOT/seq.sh"
+      GIT_SEQUENCE_EDITOR="$E2E_ROOT/seq.sh" GIT_EDITOR=$(empty_editor) g rebase --quiet -i HEAD~1 >"$E2E_ROOT/rebase.log" 2>&1; rc=$?
+      echo "rc=$(rc_word "$rc") subject=$(git -C "$E2E_REPO" log -1 --format=%s HEAD)"
+    }
+    When call abandon_reword
+    The output should eq 'rc=nonzero subject=t1'
+  End
+
+  It 'puts the trailer in its own block on git merge --no-ff -m'
+    merge_m() {
+      diverged || return 1
+      g merge --quiet --no-ff -m mergemsg topic >"$E2E_ROOT/merge.log" 2>&1 || return 1
+      echo "subject=$(git -C "$E2E_REPO" log -1 --format=%s) parsed=$(parsed HEAD) lines=$(trailers HEAD)"
+    }
+    When call merge_m
+    The output should eq 'subject=mergemsg parsed=1 lines=1'
+  End
+
+  It 'puts the trailer in its own block on a merge with the default message'
+    merge_default() {
+      diverged || return 1
+      GIT_EDITOR=true g merge --quiet --no-ff topic >"$E2E_ROOT/merge.log" 2>&1 || return 1
+      echo "subject=$(git -C "$E2E_REPO" log -1 --format=%s) parsed=$(parsed HEAD) lines=$(trailers HEAD)"
+    }
+    When call merge_default
+    The output should eq "subject=Merge branch 'topic' parsed=1 lines=1"
+  End
+
+  It 'puts the trailer in its own block on a merge made by git pull'
+    pull_merge() {
+      diverged || return 1
+      g push --quiet origin topic >/dev/null 2>&1 || return 1
+      GIT_EDITOR=true g -c pull.rebase=false pull --quiet --no-ff origin topic >"$E2E_ROOT/pull.log" 2>&1 || { cat "$E2E_ROOT/pull.log"; return 1; }
+      echo "merge=$(git -C "$E2E_REPO" rev-list --count --merges -1 HEAD) parsed=$(parsed HEAD) lines=$(trailers HEAD)"
+    }
+    When call pull_merge
+    The output should eq 'merge=1 parsed=1 lines=1'
+  End
+
+  It 'keeps exactly one trailer when a merge commit is amended'
+    merge_amend() {
+      diverged || return 1
+      g merge --quiet --no-ff -m mergemsg topic >"$E2E_ROOT/merge.log" 2>&1 || return 1
+      GIT_EDITOR=true g commit --quiet --amend >"$E2E_ROOT/amend.log" 2>&1 || return 1
+      echo "subject=$(git -C "$E2E_REPO" log -1 --format=%s) parsed=$(parsed HEAD) lines=$(trailers HEAD)"
+    }
+    When call merge_amend
+    The output should eq 'subject=mergemsg parsed=1 lines=1'
+  End
+
+  It 'adds the digest of the worktree hk.pkl to a commit in a linked worktree'
+    worktree() {
+      g add hk.pkl && g commit --quiet -m base >/dev/null 2>&1 || return 1
+      g worktree add --quiet -b wt "$E2E_ROOT/linked wt" >/dev/null 2>&1 || return 1
+      echo w >"$E2E_ROOT/linked wt/w.txt"
+      git -C "$E2E_ROOT/linked wt" add w.txt
+      git -C "$E2E_ROOT/linked wt" commit --quiet -m 'in worktree' >"$E2E_ROOT/wt.log" 2>&1 || { cat "$E2E_ROOT/wt.log"; return 1; }
+      want=$(git -C "$E2E_ROOT/linked wt" hash-object hk.pkl >/dev/null && sha256sum <"$E2E_ROOT/linked wt/hk.pkl" | cut -d ' ' -f 1)
+      got=$(git -C "$E2E_ROOT/linked wt" log -1 --format=%B | git interpret-trailers --parse | sed -n 's/^Hooks-Config: //p')
+      echo "parsed=$(git -C "$E2E_ROOT/linked wt" log -1 --format=%B | git interpret-trailers --parse | grep -c '^Hooks-Config:') digest=$([ "$want" = "$got" ] && echo match || echo "differs: $got")"
+      git -C "$E2E_REPO" worktree remove --force "$E2E_ROOT/linked wt"
+    }
+    When call worktree
+    The output should eq 'parsed=1 digest=match'
+  End
+
+  It 'rejects git merge --no-verify and git pull --no-verify, and allows git merge -n'
+    merges() {
+      diverged || return 1
+      g push --quiet origin topic >/dev/null 2>&1 || return 1
+      g merge --quiet --no-ff --no-verify -m m1 topic >"$E2E_ROOT/m1.log" 2>&1; r1=$?
+      merges1=$(git -C "$E2E_REPO" rev-list --count --merges HEAD)
+      g merge --abort >/dev/null 2>&1
+      g -c pull.rebase=false pull --quiet --no-ff --no-verify origin topic >"$E2E_ROOT/m2.log" 2>&1; r2=$?
+      merges2=$(git -C "$E2E_REPO" rev-list --count --merges HEAD)
+      g merge --abort >/dev/null 2>&1
+      g merge --quiet --no-ff -n -m m3 topic >"$E2E_ROOT/m3.log" 2>&1; r3=$?
+      echo "merge --no-verify rc=$(rc_word "$r1") merges=$merges1"
+      echo "pull --no-verify rc=$(rc_word "$r2") merges=$merges2"
+      echo "merge -n rc=$(rc_word "$r3") merges=$(git -C "$E2E_REPO" rev-list --count --merges HEAD)"
+    }
+    When call merges
+    The line 1 of output should eq 'merge --no-verify rc=nonzero merges=0'
+    The line 2 of output should eq 'pull --no-verify rc=nonzero merges=0'
+    The line 3 of output should eq 'merge -n rc=0 merges=1'
+  End
+
+  It 'rejects a push whose skip option comes from git config or git -c'
+    config_push() {
+      echo one >"$E2E_REPO/a.txt"; g add a.txt; g commit --quiet -m first >/dev/null 2>&1 || return 1
+      g -c push.pushOption=ci.skip push --quiet origin main >"$E2E_ROOT/p1.log" 2>&1; r1=$?
+      g config push.pushOption skip.ci
+      g push --quiet origin main >"$E2E_ROOT/p2.log" 2>&1; r2=$?
+      g push --quiet -o other origin main >"$E2E_ROOT/p3.log" 2>&1; r3=$?
+      echo "git -c rc=$(rc_word "$r1") config rc=$(rc_word "$r2") overridden rc=$(rc_word "$r3")"
+      grep -m 1 'is not allowed' "$E2E_ROOT/p1.log"
+      grep -m 1 'is not allowed' "$E2E_ROOT/p2.log"
+    }
+    When call config_push
+    The line 1 of output should eq 'git -c rc=nonzero config rc=nonzero overridden rc=0'
+    The line 2 of output should include 'ci.skip'
+    The line 3 of output should include 'skip.ci'
   End
 End

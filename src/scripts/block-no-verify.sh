@@ -1,10 +1,16 @@
 #!/bin/sh
-# Blocks a commit made with --no-verify or -n. Meant for prepare-commit-msg,
-# which git still runs under --no-verify. The owning `git commit` command line
-# is read from the process tree (see lib/process-tree.sh, which the step
-# command puts in front of this script) and matched by whole arguments:
-# a commit message that merely contains the text --no-verify is allowed. A
-# hook with no git ancestor allows and exits 0.
+# Blocks a commit made with --no-verify or -n, and a merge made with
+# --no-verify by `git merge` or `git pull`. Meant for prepare-commit-msg,
+# which git still runs under --no-verify. The owning `git commit` or
+# `git merge` command line is read from the process tree (see
+# lib/process-tree.sh, which the step command puts in front of this script)
+# and matched by whole arguments: a commit message that merely contains the
+# text --no-verify is allowed. A hook with no git ancestor allows and exits 0.
+#
+# Merges. Only the long form --no-verify is matched, because `git merge -n`
+# means --no-stat. `git pull` runs a child `git merge` and passes
+# --no-verify on to it, so that child owns the hook. A fast-forward makes no
+# commit and runs no hook, so there is nothing to block.
 #
 # Sequencer commits. git's sequencer runs a child `git commit -n ...` for a
 # `rebase --continue` after a conflict and for an edited squash or fixup. The
@@ -62,22 +68,72 @@ commit_bypasses_hooks() {
   return 1
 }
 
+# merge_bypasses_hooks: read the arguments after `merge` on standard input,
+# one per line, and succeed when --no-verify is an option. -n is not matched,
+# because it means --no-stat for a merge.
+merge_bypasses_hooks() {
+  mb_pending=no
+  while IFS= read -r mb_line; do
+    if [ "$mb_pending" = yes ]; then
+      mb_pending=no
+      continue
+    fi
+    case $mb_line in
+      --) return 1 ;;
+      --no-verify) return 0 ;;
+      --message | --file | --strategy | --strategy-option | --into-name | \
+        --cleanup)
+        mb_pending=yes
+        ;;
+      --*) ;;
+      - | '') ;;
+      -*)
+        # A cluster of short options. A value option takes the rest of the
+        # cluster as its value, or the next argument when nothing follows.
+        mb_rest=${mb_line#-}
+        while [ -n "$mb_rest" ]; do
+          mb_char=${mb_rest%"${mb_rest#?}"}
+          mb_rest=${mb_rest#?}
+          case $mb_char in
+            m | F | s | X)
+              if [ -z "$mb_rest" ]; then mb_pending=yes; fi
+              break
+              ;;
+            S) break ;;
+          esac
+        done
+        ;;
+    esac
+  done
+  return 1
+}
+
 if ! cb_argv=$(git_command_line); then
   echo 'block-no-verify: no git process owns this hook, so nothing to check' >&2
   exit 0
 fi
 
-if git_owner_is_sequencer_child; then exit 0; fi
-
-# Only `git commit` takes -n as --no-verify. Any other owner, such as
-# `git rebase` replaying commits, is allowed.
+# Only `git commit` and `git merge` are checked. Any other owner, such as
+# `git rebase` replaying commits, is allowed. The sequencer rule applies to
+# commits only: the `git merge` that `git pull` starts is a child of a git
+# process too, and it carries the user's --no-verify.
 cb_sub=$(printf '%s\n' "$cb_argv" | git_subcommand_args)
 case $(printf '%s\n' "$cb_sub" | sed -n 1p) in
-  commit) ;;
+  commit)
+    if git_owner_is_sequencer_child; then exit 0; fi
+    cb_kind=commit
+    ;;
+  merge) cb_kind=merge ;;
   *) exit 0 ;;
 esac
 
-if printf '%s\n' "$cb_sub" | sed 1d | commit_bypasses_hooks; then
+# cb_bypasses: read the arguments after the subcommand and succeed when they
+# skip the hooks, by the rules of that subcommand.
+cb_bypasses() {
+  if [ "$cb_kind" = commit ]; then commit_bypasses_hooks; else merge_bypasses_hooks; fi
+}
+
+if printf '%s\n' "$cb_sub" | sed 1d | cb_bypasses; then
   echo "Received: $(printf '%s\n' "$cb_argv" | tr '\n' ' ')"
   echo
   # shellcheck disable=SC2016

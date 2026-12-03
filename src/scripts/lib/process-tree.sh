@@ -20,8 +20,11 @@
 # arguments as one string. The fallback splits that string on blanks, so it
 # LOSES ARGUMENT BOUNDARIES: `git commit -m "a b"` becomes the arguments
 # `-m`, `a`, and `b`. A message that contains a blocked word is then read as
-# an option, so the fallback can block a commit that Linux would allow. It
-# never allows one that Linux would block.
+# an option, so the fallback can block a commit that Linux would allow. It can
+# also allow a commit that Linux would block, because an empty argument
+# vanishes: in `git commit --allow-empty-message -m "" -n`, /proc shows that
+# -m takes the empty argument and -n blocks, while the fallback reads -n as
+# the value of -m and allows.
 
 # pt_have_proc <pid>: succeed when /proc describes the process.
 pt_have_proc() {

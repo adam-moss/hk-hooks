@@ -3,14 +3,23 @@
 # pre-push. Push options are not visible to a hook in the environment, only
 # on the command line of the owning `git push` process, which is read from the
 # process tree (see lib/process-tree.sh, which the step command puts in front
-# of this script). The match is on whole option values: a remote or branch
-# named skip.ci-mirror or ci.skip-notes is allowed. A hook with no git
-# ancestor allows and exits 0.
+# of this script), and in the git configuration that the push reads. The match
+# is on whole option values: a remote or branch named skip.ci-mirror or
+# ci.skip-notes is allowed. A hook with no git ancestor allows and exits 0.
+#
+# Configured push options. git sends the values of push.pushOption, which
+# includes values given with `git -c`, only when the command line gives no
+# push option. An empty value clears the values before it, and
+# --no-push-option clears the push options given before it on the command
+# line. The script follows the same rules.
 #
 # Set HOOKS_DEBUG to a non-empty value to trace the script.
 set -eu
 
 if [ -n "${HOOKS_DEBUG:-}" ]; then set -x; fi
+
+ps_nl='
+'
 
 # is_skip_option <value>: succeed when the value is a CI skip push option.
 is_skip_option() {
@@ -20,15 +29,18 @@ is_skip_option() {
   return 1
 }
 
-# push_skips_ci: read the arguments after `push` on standard input, one per
-# line, and succeed when a push option value is skip.ci or ci.skip.
-push_skips_ci() {
+# push_command_line_options: read the arguments after `push` on standard
+# input, one per line, and print the push option values that the command line
+# gives, one per line, each after the prefix "o ", so that an empty value
+# still prints a line.
+push_command_line_options() {
   ps_pending=none
+  ps_list=
   while IFS= read -r ps_line; do
     case $ps_pending in
       option)
         ps_pending=none
-        if is_skip_option "$ps_line"; then return 0; fi
+        ps_list="${ps_list}o $ps_line$ps_nl"
         continue
         ;;
       value)
@@ -37,11 +49,10 @@ push_skips_ci() {
         ;;
     esac
     case $ps_line in
-      --) return 1 ;;
-      --push-option=*)
-        if is_skip_option "${ps_line#--push-option=}"; then return 0; fi
-        ;;
+      --) break ;;
+      --push-option=*) ps_list="${ps_list}o ${ps_line#--push-option=}$ps_nl" ;;
       --push-option) ps_pending=option ;;
+      --no-push-option) ps_list= ;;
       --repo | --receive-pack | --exec) ps_pending=value ;;
       --*) ;;
       - | '') ;;
@@ -55,14 +66,50 @@ push_skips_ci() {
           if [ "$ps_char" = o ]; then
             if [ -z "$ps_rest" ]; then
               ps_pending=option
-            elif is_skip_option "$ps_rest"; then
-              return 0
+            else
+              ps_list="${ps_list}o $ps_rest$ps_nl"
             fi
             break
           fi
         done
         ;;
     esac
+  done
+  printf '%s' "$ps_list"
+}
+
+# configured_push_options: print the values of push.pushOption that git
+# would send, one per line, each after the prefix "o ". An empty value clears
+# the values before it.
+configured_push_options() {
+  cpo_list=
+  # The trailing x keeps an empty last value, which command substitution
+  # would otherwise drop with the final newlines.
+  cpo_values=$({ git config --get-all push.pushOption 2>/dev/null || true; } && echo x)
+  cpo_values=${cpo_values%x}
+  cpo_values=${cpo_values%"$ps_nl"}
+  [ -n "$cpo_values" ] || return 0
+  while IFS= read -r cpo_value; do
+    if [ -z "$cpo_value" ]; then
+      cpo_list=
+    else
+      cpo_list="${cpo_list}o $cpo_value$ps_nl"
+    fi
+  done <<EOF
+$cpo_values
+EOF
+  printf '%s' "$cpo_list"
+}
+
+# first_skip_option: read lines with the prefix "o " on standard input and
+# print the first value that is a CI skip push option. Fails when none is.
+first_skip_option() {
+  while IFS= read -r fso_line; do
+    fso_value=${fso_line#o }
+    if is_skip_option "$fso_value"; then
+      printf '%s\n' "$fso_value"
+      return 0
+    fi
   done
   return 1
 }
@@ -78,11 +125,23 @@ case $(printf '%s\n' "$ps_sub" | sed -n 1p) in
   *) exit 0 ;;
 esac
 
-if printf '%s\n' "$ps_sub" | sed 1d | push_skips_ci; then
+ps_options=$(printf '%s\n' "$ps_sub" | sed 1d | push_command_line_options)
+if [ -n "$ps_options" ]; then
+  ps_source=cmdline
+else
+  ps_source=config
+  ps_options=$(configured_push_options)
+fi
+
+if ps_found=$(printf '%s\n' "$ps_options" | first_skip_option); then
   echo "Received: $(printf '%s\n' "$ps_argv" | tr '\n' ' ')"
   echo
   # shellcheck disable=SC2016
-  echo 'Using `--push-option=skip.ci` is not allowed in this project'
+  if [ "$ps_source" = cmdline ]; then
+    printf 'Using `--push-option=%s` is not allowed in this project\n' "$ps_found"
+  else
+    printf 'Using the push option `%s` from git config push.pushOption is not allowed in this project\n' "$ps_found"
+  fi
   echo
   echo 'If you need to bypass certain hooks please use the HK_SKIP_STEPS environment variable'
   exit 1

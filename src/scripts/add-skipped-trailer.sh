@@ -5,11 +5,26 @@
 # ["a","b"] and merges the Pkl, git config, and environment sources.
 # Safe to run more than once: existing Hooks-Skipped trailers are removed
 # first, so the result always matches the current list, including an empty
-# one.
+# one. Other trailers, including empty ones such as `Fixes:`, are kept.
+#
+# An abandoned message is left alone. When the message holds no text before
+# the scissors line once comments are removed, git aborts the commit after
+# commit-msg, so adding a trailer would turn the abandoned message into a
+# commit. The comment character is the one in core.commentChar, as
+# `git stripspace --strip-comments` reads it.
+#
+# A message file with no final newline, which is how git writes MERGE_MSG,
+# gets one first, so that the trailer starts its own block.
 set -eu
 
 msg_file=${1:?usage: add-skipped-trailer.sh MESSAGE_FILE}
 [ -f "$msg_file" ] || { echo "add-skipped-trailer: no such message file" >&2; exit 1; }
+
+scissors=' ------------------------ >8 ------------------------$'
+
+# The text before the scissors line, without comments and blank lines.
+content=$(sed "/$scissors/,\$d" "$msg_file" | git stripspace --strip-comments)
+[ -n "$content" ] || exit 0
 
 list=$(hk config get skip_steps)
 
@@ -17,15 +32,29 @@ list=$(hk config get skip_steps)
 # plain identifiers, so removing brackets, quotes, and blanks is enough.
 steps=$(printf '%s\n' "$list" | tr -d '[]" \t' | tr ',' '\n' | sed '/^$/d' | sort -u)
 
-# `replace` with an empty value removes one existing trailer of the token, and
-# --trim-empty drops the empty trailer it leaves, so repeat once per existing
-# trailer.
+if [ -n "$(tail -c 1 "$msg_file")" ]; then printf '\n' >>"$msg_file"; fi
+
+# Remove the existing Hooks-Skipped trailers and nothing else. git finds the
+# trailers in the last paragraph before the comments and the scissors line,
+# so the last lines that start with Hooks-Skipped: before the scissors line,
+# as many as git found, are the trailers. A body line that starts the same
+# way lies above them and is kept.
 existing=$(git interpret-trailers --parse "$msg_file" | grep -c '^Hooks-Skipped:' || true)
-while [ "$existing" -gt 0 ]; do
-  git interpret-trailers --in-place --trim-empty --if-exists replace \
-    --trailer 'Hooks-Skipped:' "$msg_file"
-  existing=$((existing - 1))
-done
+if [ "$existing" -gt 0 ]; then
+  tmp=$(mktemp)
+  # The pattern travels in the environment, so awk does not read escapes in it.
+  SCISSORS=$scissors awk -v n="$existing" '
+    { line[NR] = $0 }
+    END {
+      last = NR
+      for (i = 1; i <= NR; i++) if (line[i] ~ ENVIRON["SCISSORS"]) { last = i - 1; break }
+      for (i = last; i >= 1 && n > 0; i--) if (line[i] ~ /^Hooks-Skipped:/) { drop[i] = 1; n-- }
+      for (i = 1; i <= NR; i++) if (!(i in drop)) print line[i]
+    }' "$msg_file" >"$tmp" || { rm -f "$tmp"; exit 1; }
+  # Copy back over the file, so that it keeps its own permissions.
+  cat "$tmp" >"$msg_file"
+  rm -f "$tmp"
+fi
 
 [ -n "$steps" ] || exit 0
 

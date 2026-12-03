@@ -347,6 +347,118 @@ Describe 'add-ssh-signing-key.sh'
   End
 End
 
+# A second key pair outside ~/.ssh, in a directory whose name holds a space.
+other_pair() {
+  mkdir -p "$P_ROOT/other keys"
+  printf 'fake private key\n' >"$P_ROOT/other keys/work"
+  printf '%s work@example.invalid\n' "$OTHER_BLOB" >"$P_ROOT/other keys/work.pub"
+}
+OTHER_BLOB='ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOtherKeyForHkHooksTestsOnly00000000000'
+
+Describe 'user.signingKey forms other than the key text'
+  BeforeEach 'prepare'
+  AfterEach 'cleanup'
+
+  It 'adds the key named by a path to a .pub file under ~/.ssh'
+    run() { set_key "$P_HOME/.ssh/id_ed25519.pub"; run_add; report; }
+    When call run
+    The status should be success
+    The line 1 of output should equal "$ADD_CALL"
+    The line 2 of output should equal 'empty=0'
+  End
+
+  It 'adds the key named by a path to a .pub file outside ~/.ssh, the path holding a space'
+    run() { other_pair; set_key "$P_ROOT/other keys/work.pub"; run_add; cat "$P_ROOT/calls"; }
+    When call run
+    The status should be success
+    The output should equal "ssh-add [-q] [$P_ROOT/other keys/work]"
+  End
+
+  It 'expands a leading ~/ in a .pub path to $HOME'
+    # shellcheck disable=SC2088 # the tilde is the literal value under test
+    run() { set_key '~/.ssh/id_ed25519.pub'; run_add; report; }
+    When call run
+    The line 1 of output should equal "$ADD_CALL"
+  End
+
+  It 'adds the key given as key::<key>'
+    run() { set_key "key::$KEY_BLOB test@example.invalid"; run_add; report; }
+    When call run
+    The status should be success
+    The line 1 of output should equal "$ADD_CALL"
+    The line 2 of output should equal 'empty=0'
+  End
+
+  It 'reports a key:: value that is not an SSH public key and makes no call'
+    run() { set_key 'key::not-a-key'; run_then_count run_add; }
+    When call run
+    The status should be success
+    The output should equal 'calls=0'
+    The stderr should include 'not an SSH public key'
+  End
+
+  It 'reports a .pub path that does not exist and makes no call'
+    run() { set_key "$P_ROOT/missing.pub"; run_then_count run_add; }
+    When call run
+    The status should be success
+    The output should equal 'calls=0'
+    The stderr should include 'does not exist'
+  End
+
+  It 'reports a .pub path whose private key file is missing and makes no call'
+    run() { other_pair; rm "$P_ROOT/other keys/work"; set_key "$P_ROOT/other keys/work.pub"; run_then_count run_add; }
+    When call run
+    The status should be success
+    The output should equal 'calls=0'
+    The stderr should include 'private key file'
+  End
+
+  It 'does nothing when the key of a .pub path is already loaded'
+    run() { set_key "$P_HOME/.ssh/id_ed25519.pub"; load_key; run_then_count run_add; }
+    When call run
+    The status should be success
+    The output should equal 'calls=0'
+    The stderr should be blank
+  End
+
+  It 'removes the loaded key named by a .pub path'
+    run() { set_key "$P_HOME/.ssh/id_ed25519.pub"; load_key; run_remove; report; }
+    When call run
+    The status should be success
+    The line 1 of output should equal "$DEL_CALL"
+  End
+
+  It 'removes the loaded key given as key::<key>'
+    run() { set_key "key::$KEY_BLOB"; load_key; run_remove; report; }
+    When call run
+    The status should be success
+    The line 1 of output should equal "$DEL_CALL"
+  End
+
+  It 'treats the key as loaded when only its comment differs from the loaded one'
+    run() { set_key "$KEY_BLOB a-different-comment"; load_key; run_then_count run_add; }
+    When call run
+    The status should be success
+    The output should equal 'calls=0'
+    The stderr should be blank
+  End
+
+  It 'removes the loaded key when only its comment differs from user.signingKey'
+    run() { set_key "$KEY_BLOB a-different-comment"; load_key; run_remove; report; }
+    When call run
+    The status should be success
+    The line 1 of output should equal "$DEL_CALL"
+  End
+
+  It 'refuses a key type with no key data, so that it cannot match every key of that type'
+    run() { set_key 'ssh-ed25519'; run_then_count run_add; }
+    When call run
+    The status should be success
+    The output should equal 'calls=0'
+    The stderr should include 'not an SSH public key'
+  End
+End
+
 Describe 'remove-ssh-signing-key.sh'
   BeforeEach 'prepare'
   AfterEach 'cleanup'

@@ -12,13 +12,17 @@ local processTree: String = Script.load("scripts/lib/process-tree.sh")
 /// The steps, keyed by step id. `block-no-verify` belongs to
 /// prepare-commit-msg, which git still runs under `--no-verify`.
 /// `block-skip-ci-push` belongs to pre-push. Neither needs the message file
-/// or any argument, so the command is the process-tree functions followed by
-/// the script text.
+/// or any argument, so the command is a title comment, the process-tree
+/// functions, and the script text. hk shows the start of the command next to
+/// the step output, so the title comment comes first, in place of the
+/// shellcheck directive that starts the process-tree file.
 steps: Mapping<String, hk.Step> = new {
   ["block-no-verify"] {
-    check = processTree + Script.load("scripts/block-no-verify.sh")
+    check = "# block-no-verify: rejects a commit, merge, or pull made with --no-verify\n"
+      + processTree + Script.load("scripts/block-no-verify.sh")
   }
   ["block-skip-ci-push"] {
-    check = processTree + Script.load("scripts/block-skip-ci-push.sh")
+    check = "# block-skip-ci-push: rejects a push that carries a skip.ci or ci.skip push option\n"
+      + processTree + Script.load("scripts/block-skip-ci-push.sh")
   }
 }

@@ -17,6 +17,18 @@ Describe 'support helpers'
     End
   End
 
+  Describe 'git configuration isolation'
+    isolation() {
+      printf 'global=%s nosystem=%s\n' "${GIT_CONFIG_GLOBAL:-unset}" "${GIT_CONFIG_NOSYSTEM:-unset}"
+      git config --global --list 2>/dev/null | wc -l | tr -d ' '
+    }
+    It 'reads no global or system git configuration'
+      When call isolation
+      The line 1 of output should equal 'global=/dev/null nosystem=1'
+      The line 2 of output should equal 0
+    End
+  End
+
   Describe 'run_hook'
     script_file() {
       tmp=$(mktemp)

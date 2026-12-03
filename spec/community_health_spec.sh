@@ -137,6 +137,30 @@ scenario_edit() {
   echo "continue: rc_zero=$([ "$rc_cont" -eq 0 ] && echo yes || echo no)"
 }
 
+# ---- merge and pull -----------------------------------------------------
+
+# merge_setup: main and topic each hold one commit past a shared base, so a
+# merge makes a real merge commit and runs prepare-commit-msg.
+merge_setup() {
+  echo base >"$P_REPO/base.txt"; g add base.txt; g commit --quiet -m base
+  g checkout --quiet -b topic
+  echo t >"$P_REPO/t.txt"; g add t.txt; g commit --quiet -m t
+  g checkout --quiet -B main "$(git -C "$P_REPO" rev-list --max-parents=0 topic)"
+  echo m >"$P_REPO/m.txt"; g add m.txt; g commit --quiet -m m
+  install_hook prepare-commit-msg "$NV_SCRIPT"
+}
+
+# merge_case <git command and args>: run the command after merge_setup and
+# print blocked or allowed, from the exit status and the merge commit count.
+merge_case() {
+  merge_setup
+  g "$@" >"$P_REPO/.git/out" 2>&1; rc=$?
+  n=$(git -C "$P_REPO" rev-list --count --merges HEAD)
+  if [ "$rc" -ne 0 ] && [ "$n" -eq 0 ]; then echo blocked
+  elif [ "$rc" -eq 0 ] && [ "$n" -eq 1 ]; then echo allowed
+  else echo "unexpected rc=$rc merges=$n $(cat "$P_REPO/.git/out")"; fi
+}
+
 # ---- push ---------------------------------------------------------------
 
 push_setup() {
@@ -151,9 +175,16 @@ push_setup() {
 # push_case <remote ref> <git push args>: prints blocked or allowed, from the
 # exit status and whether the ref reached the bare remote.
 push_case() {
+  ref=$1; shift
+  push_git_case "$ref" push --quiet "$@"
+}
+
+# push_git_case <remote ref> <git args>: as push_case, with the whole git
+# command line given, so that global options such as -c can come first.
+push_git_case() {
   push_setup
   ref=$1; shift
-  g push --quiet "$@" >"$P_REPO/.git/out" 2>&1; rc=$?
+  g "$@" >"$P_REPO/.git/out" 2>&1; rc=$?
   if git -C "$P_BARE" rev-parse --verify -q "$ref" >/dev/null; then there=yes; else there=no; fi
   if [ "$rc" -ne 0 ] && [ "$there" = no ]; then echo blocked
   elif [ "$rc" -eq 0 ] && [ "$there" = yes ]; then echo allowed
@@ -484,6 +515,37 @@ Describe 'community health scripts'
     End
   End
 
+  Describe 'block-no-verify on a merge'
+    It 'allows a plain merge'
+      When call merge_case merge --quiet --no-ff -m merged topic
+      The output should equal allowed
+    End
+    It 'blocks git merge --no-verify'
+      When call merge_case merge --quiet --no-ff --no-verify -m merged topic
+      The output should equal blocked
+    End
+    It 'allows git merge -n, which means --no-stat'
+      When call merge_case merge --quiet --no-ff -n -m merged topic
+      The output should equal allowed
+    End
+    It 'allows --no-verify as the value of -m'
+      When call merge_case merge --quiet --no-ff -m --no-verify topic
+      The output should equal allowed
+    End
+    It 'allows --no-verify as the value of --message'
+      When call merge_case merge --quiet --no-ff --message --no-verify topic
+      The output should equal allowed
+    End
+    It 'blocks git pull --no-verify, whose merge is a child of git pull'
+      When call merge_case -c pull.rebase=false pull --quiet --no-ff --no-verify . topic
+      The output should equal blocked
+    End
+    It 'allows a plain git pull that merges'
+      When call merge_case -c pull.rebase=false pull --quiet --no-ff . topic
+      The output should equal allowed
+    End
+  End
+
   Describe 'block-skip-ci-push'
     It 'allows a plain push'
       When call push_case refs/heads/main origin HEAD:refs/heads/main
@@ -544,6 +606,48 @@ Describe 'community health scripts'
     It 'allows a branch named exactly skip.ci, since it is not a push option'
       When call push_case refs/heads/skip.ci origin HEAD:refs/heads/skip.ci
       The output should equal allowed
+    End
+    It 'blocks push.pushOption=ci.skip given with git -c'
+      When call push_git_case refs/heads/main -c push.pushOption=ci.skip push --quiet origin HEAD:refs/heads/main
+      The output should equal blocked
+    End
+    It 'blocks push.pushOption=skip.ci set in the repository configuration'
+      run() { git -C "$P_REPO" config push.pushOption skip.ci; push_case refs/heads/main origin HEAD:refs/heads/main; }
+      When call run
+      The output should equal blocked
+    End
+    It 'blocks a configured skip option that follows another configured value'
+      run() { git -C "$P_REPO" config --add push.pushOption other; git -C "$P_REPO" config --add push.pushOption ci.skip; push_case refs/heads/main origin HEAD:refs/heads/main; }
+      When call run
+      The output should equal blocked
+    End
+    It 'allows a configured skip option that a later empty value clears'
+      When call push_git_case refs/heads/main -c push.pushOption=ci.skip -c push.pushOption= push --quiet origin HEAD:refs/heads/main
+      The output should equal allowed
+    End
+    It 'allows a configured skip option when -o on the command line replaces the configured list'
+      When call push_git_case refs/heads/main -c push.pushOption=ci.skip push --quiet -o other origin HEAD:refs/heads/main
+      The output should equal allowed
+    End
+    It 'blocks a configured skip option when --no-push-option clears the command line list'
+      When call push_git_case refs/heads/main -c push.pushOption=ci.skip push --quiet -o other --no-push-option origin HEAD:refs/heads/main
+      The output should equal blocked
+    End
+    It 'allows a configured unrelated push option'
+      When call push_git_case refs/heads/main -c push.pushOption=other push --quiet origin HEAD:refs/heads/main
+      The output should equal allowed
+    End
+    It 'names ci.skip in the guidance text when ci.skip was used'
+      run() { push_setup; g push -o ci.skip origin HEAD:refs/heads/main 2>&1; }
+      When call run
+      The status should be failure
+      The output should include 'Using `--push-option=ci.skip` is not allowed in this project'
+    End
+    It 'names the git configuration in the guidance text when the option came from it'
+      run() { push_setup; g -c push.pushOption=ci.skip push origin HEAD:refs/heads/main 2>&1; }
+      When call run
+      The status should be failure
+      The output should include 'Using the push option `ci.skip` from git config push.pushOption is not allowed in this project'
     End
     It 'prints the guidance text'
       When call push_message

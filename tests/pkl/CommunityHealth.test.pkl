@@ -4,15 +4,21 @@ import "../../src/CommunityHealth.pkl"
 
 local function scriptText(path: String): String = read("../../src/scripts/\(path)").text
 
+local noVerifyTitle = "# block-no-verify: rejects a commit, merge, or pull made with --no-verify\n"
+local skipCiTitle = "# block-skip-ci-push: rejects a push that carries a skip.ci or ci.skip push option\n"
+
 facts {
   ["both steps exist"] {
     CommunityHealth.steps.keys == Set("block-no-verify", "block-skip-ci-push")
   }
-  ["block-no-verify runs the process-tree functions, then its script"] {
-    CommunityHealth.steps["block-no-verify"].check == scriptText("lib/process-tree.sh") + scriptText("block-no-verify.sh")
+  ["block-no-verify runs a title line, the process-tree functions, then its script"] {
+    CommunityHealth.steps["block-no-verify"].check == noVerifyTitle + scriptText("lib/process-tree.sh") + scriptText("block-no-verify.sh")
   }
-  ["block-skip-ci-push runs the process-tree functions, then its script"] {
-    CommunityHealth.steps["block-skip-ci-push"].check == scriptText("lib/process-tree.sh") + scriptText("block-skip-ci-push.sh")
+  ["block-skip-ci-push runs a title line, the process-tree functions, then its script"] {
+    CommunityHealth.steps["block-skip-ci-push"].check == skipCiTitle + scriptText("lib/process-tree.sh") + scriptText("block-skip-ci-push.sh")
+  }
+  ["no command begins with the shellcheck directive, which hk would show as the step label"] {
+    CommunityHealth.steps.toMap().values.every((s) -> !(s.check as String).startsWith("# shellcheck"))
   }
   ["both commands define git_command_line before using it"] {
     CommunityHealth.steps.toMap().values.every((s) ->
