@@ -46,6 +46,20 @@ betterleaks = "2.0.3"
 cspell = "10.7.0"
 # The runtime that cspell needs. Below 22.18 cspell refuses to start.
 node = "26.15.1"
+# The REUSE tool that lint:reuse and the reuse steps of the package run. It
+# checks that every file states its copyright and licence, and it writes the
+# SPDX header for a file that lacks one. It needs a module that detects file
+# encodings: python-magic, its default, needs the system's libmagic, which some
+# images lack, so the pure Python charset-normalizer extra is installed with it.
+# renovate: datasource=pypi depName=reuse
+"pipx:reuse" = { version = "6.3.0", extras = "charset-normalizer" }
+# The interpreter and installer that the pipx backend above needs. uv has a
+# first-class backend, so it installs before anything that needs it; a pipx
+# package needs pipx or uv to exist first.
+# renovate: datasource=github-releases depName=astral-sh/uv
+uv = "0.14.0"
+# renovate: datasource=python-version depName=python
+python = "3.15.3"
 # The workflows in .github are what run every other check, so they are linted
 # like anything else, by lint:workflows. zizmor reads them for security
 # defects, such as an unpinned action or a credential left in the checkout.

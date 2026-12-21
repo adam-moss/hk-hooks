@@ -76,6 +76,38 @@ class AgentTrailerOptions {
   key: TrailerKey = "Assisted-by"
 }
 
+/// The copyright holder written into an SPDX header: a name, with optional
+/// digits, spaces, and `.,'@<>()-`. It starts with a letter or a digit, so
+/// it can never be read as an option. The match covers the whole string.
+typealias Holder = String(matches(Regex("[\\p{L}\\p{N}][\\p{L}\\p{N} .,'@<>()-]*")))
+
+/// One SPDX licence identifier, such as `Apache-2.0` or `GPL-3.0-or-later`.
+/// An expression with `AND`, `OR`, or `WITH` is not an identifier.
+typealias SpdxId = String(matches(Regex("[A-Za-z0-9][A-Za-z0-9.+-]*")))
+
+/// A file name suffix, such as `.pkl`, matched at the end of a path.
+typealias Suffix = String(matches(Regex("[A-Za-z0-9._-]+")))
+
+/// The name of a comment style of the reuse tool, such as `cppsingle`.
+typealias CommentStyle = String(matches(Regex("[a-z0-9]+")))
+
+/// Settings of the REUSE annotate step. The holder and the licence belong to
+/// the project, so they have no default.
+class ReuseOptions {
+  /// The copyright holder, written as `SPDX-FileCopyrightText: <year> <holder>`.
+  copyright: Holder
+
+  /// The licence identifier, written as `SPDX-License-Identifier`.
+  license: SpdxId
+
+  /// The comment style for files whose format the reuse tool does not know
+  /// by name, keyed by file name suffix. Pkl files take `//` comments, which
+  /// the tool does not know, so `.pkl` is named by default. Setting this
+  /// replaces the whole mapping, so repeat `.pkl` when you set any other
+  /// suffix.
+  styles: Mapping<Suffix, CommentStyle> = new { [".pkl"] = "cppsingle" }
+}
+
 /// Returns `values` as one string, separated by single spaces.
 ///
 /// Fails evaluation when a value contains whitespace, because the scripts
@@ -86,3 +118,8 @@ function joinList(values: List<String>): String =
       values.join(" ")
     else
       throw("Value '\(bad.first)' contains whitespace, which would split it into several values.")
+
+/// Returns the styles as the string the annotate script reads: one
+/// `suffix=style` pair for each entry, separated by single spaces.
+function joinStyles(styles: Mapping<Suffix, CommentStyle>): String =
+  styles.toMap().entries.map((e) -> "\(e.first)=\(e.second)").join(" ")

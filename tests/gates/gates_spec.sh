@@ -125,6 +125,27 @@ Describe 'the gates'
     End
   End
 
+  Describe 'lint:reuse'
+    It 'passes over the unmodified tree'
+      When call gate reuse
+      The status should be success
+      The output should include 'OK:'
+    End
+    It 'rejects a file that names a licence with no text under LICENSES'
+      printf '# SPDX-%s: MIT\n' License-Identifier >"$SCRATCH/planted.sh"
+      When call gate reuse
+      The status should be failure
+      The output should include 'MIT'
+      The output should include 'FAIL: reuse reports this tree not compliant'
+    End
+    It 'rejects a licence that has no text under LICENSES'
+      rm "$SCRATCH/LICENSES/Apache-2.0.txt"
+      When call gate reuse
+      The status should be failure
+      The output should include 'FAIL: reuse reports this tree not compliant'
+    End
+  End
+
   Describe 'lint:secrets'
     It 'passes over the unmodified tree'
       When call gate secrets

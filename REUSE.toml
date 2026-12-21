@@ -1,0 +1,13 @@
+# The copyright and licence of every file in this repository, read by the REUSE
+# tool (https://reuse.software). `mise run lint:reuse` fails when a file is not
+# covered or a licence named here has no text under LICENSES/.
+#
+# Everything here is this repository's own work under Apache-2.0, so one
+# annotation covers the tree.
+version = 1
+
+[[annotations]]
+path = "**"
+precedence = "closest"
+SPDX-FileCopyrightText = "2026 Adam Moss"
+SPDX-License-Identifier = "Apache-2.0"

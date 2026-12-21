@@ -1647,3 +1647,95 @@ release could be confirmed from a reliable source.
 - That GitHub flags 2.18.0 as a stable release, because the release page was not
   read.
 - Behaviour on Windows and macOS.
+
+## REUSE steps
+
+This part records what was run on 2026-12-21 for the `reuse-annotate` and
+`reuse-lint` steps, with hk 2.18.0, Pkl 0.33.2, and `reuse` 6.3.0. The
+`mise latest` command printed 6.3.0 for `pipx:reuse` on the same day.
+
+### Hk ships no builtin for reuse
+
+The cached package `4ab5a1098e532211.zip` was unzipped. It holds `Builtins.pkl`,
+`Config.pkl`, `builtins_meta.json`, and 205 entries under `builtins/`. The
+command `grep -rli reuse .` over the unzipped tree printed no file name, and
+`find . -iname '*reuse*'` printed none. So the steps run the tool themselves.
+
+### What reuse 6.3.0 does
+
+These outputs were printed in a scratch repository.
+
+```text
+$ reuse lint-file a.sh b.txt c.bin d.pkl
+a.sh: no license identifier
+a.sh: no copyright notice
+...
+lint-file-rc=1
+```
+
+```text
+$ reuse annotate --copyright "Adam Moss" --license Apache-2.0 --year 2026 \
+    --copyright-prefix spdx --skip-unrecognised a.sh b.txt c.bin
+Successfully changed header of a.sh
+Skipped unrecognised file 'b.txt'
+Successfully changed header of c.bin.license
+```
+
+- `lint-file` needs the paths to exist relative to the directory it runs in, and
+  it exits 1 and prints one line for each missing part.
+- A `.txt` file is not recognised by this release, so it is skipped when
+  `--skip-unrecognised` is given.
+- A binary file gets a separate `c.bin.license` file, even with
+  `--skip-unrecognised`. The step names that file and fails, so it is not left
+  out of a commit unnoticed.
+- `--style` and `--skip-unrecognised` exclude each other. `reuse annotate`
+  printed `Error: '--style' is mutually exclusive with: '--skip-unrecognised'`
+  and exited 2, so the script passes one or the other.
+- `--` ends the options, and the script puts it before the file name.
+- `reuse download Apache-2.0` wrote `LICENSES/Apache-2.0.txt` in the current
+  directory.
+- A file whose own text holds a line such as the licence tag followed by other
+  text is read as a tag, and `reuse lint` reported an invalid expression for it.
+  The specs that hold such text as test data are wrapped in
+  `REUSE-IgnoreStart` and `REUSE-IgnoreEnd` comments, or build the tag from
+  parts.
+
+### What hk did with the steps
+
+`spec/e2e_spec.sh`, "REUSE steps end to end through real hk", wires
+`Hooks.reusePreCommit` into a `pre-commit` hook with `fix = true` and runs real
+git and real hk. All six examples passed, as part of the 644 examples that
+`mise run test:shell` ran under each of `sh`, `bash`, and `zsh`.
+
+- A commit that adds `a.sh` and `b.pkl` with no header was made with the header
+  in both committed files, and `git status --porcelain` printed nothing after
+  the commit. So hk staged the files that the fix changed.
+- A commit of a file added in 2019, changed, and committed again carried the
+  header year 2019.
+- A file that already stated its copyright and licence was committed
+  unchanged.
+- A file with an unknown comment style, a file with unstaged changes, and a
+  commit with no licence text under `LICENSES/` each blocked the commit, and the
+  hook log held the message of the step. For the unknown style, hk printed the
+  step command and then:
+
+```text
+reuse-annotate stderr:
+reuse-annotate: notes.unknownext has a comment style that reuse does not know; name its suffix in the styles setting or cover it in REUSE.toml
+```
+
+- hk did not hide unstaged changes from the step in that run: the step saw the
+  unstaged change and refused. Whether hk stashes them under other settings was
+  not examined.
+
+### Not proven for the REUSE steps
+
+- That `reuse-lint` always runs after `reuse-annotate`. The `exclusive` setting
+  is documented to wait for the steps before it, and the examples passed, but
+  output cannot prove that a race is absent.
+- Partly staged files, other than the unstaged change that was probed.
+- A repository with a `.gitattributes` filter, a submodule, or a sparse
+  checkout.
+- A pre-commit run from a linked worktree.
+- A commit made across midnight on 31 December.
+- Windows and macOS.
