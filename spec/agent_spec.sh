@@ -921,7 +921,7 @@ Describe 'the agent steps through real hk'
   real_hk() {
     command -v hk >/dev/null 2>&1 || { echo no-hk; return 0; }
     cat >"$AG_REPO/hk.pkl" <<EOF
-amends "package://github.com/jdx/hk/releases/download/v2.15.0/hk@2.15.0#/Config.pkl"
+amends "package://github.com/jdx/hk/releases/download/v2.18.0/hk@2.18.0#/Config.pkl"
 import "$SHELLSPEC_PROJECT_ROOT/src/Trailers.pkl"
 import "$SHELLSPEC_PROJECT_ROOT/src/Options.pkl"
 hooks { ["commit-msg"] { steps { ["add-agent-trailer"] = Trailers.addAgentTrailer(new Options.AgentTrailerOptions {}) } } }
@@ -932,7 +932,7 @@ EOF
     with_agent CLAUDECODE=1 git -C "$AG_REPO" commit --quiet --amend --no-edit >/dev/null 2>&1 || return 1
     echo "trailers=$(key_count HEAD 'Assisted-by: Claude Code')"
     cat >"$AG_REPO/hk.pkl" <<EOF
-amends "package://github.com/jdx/hk/releases/download/v2.15.0/hk@2.15.0#/Config.pkl"
+amends "package://github.com/jdx/hk/releases/download/v2.18.0/hk@2.18.0#/Config.pkl"
 import "$SHELLSPEC_PROJECT_ROOT/src/Trailers.pkl"
 hooks { ["commit-msg"] { steps { ["block-agent-commits"] = Trailers.blockAgentCommits } } }
 EOF

@@ -13,7 +13,7 @@
 /// Picking optional steps by key, next to the first release steps:
 ///
 /// ```pkl
-/// amends "package://github.com/jdx/hk/releases/download/v2.15.0/hk@2.15.0#/Config.pkl"
+/// amends "package://github.com/jdx/hk/releases/download/v2.18.0/hk@2.18.0#/Config.pkl"
 ///
 /// import "package://<host>/hk-hooks@<version>#/src/Hooks.pkl"
 ///
@@ -72,7 +72,7 @@
 /// Parallel steps. hk runs the steps of one hook in parallel, except that an
 /// `exclusive` step waits for the steps before it to finish and blocks the
 /// steps after it from starting until it finishes (the `Config.pkl` doc
-/// comment of hk 2.15.0). Every commit-msg step that rewrites the message
+/// comment of hk 2.18.0). Every commit-msg step that rewrites the message
 /// file (`add-config-trailer`, `add-skipped-trailer`, and
 /// `add-agent-trailer`) is exclusive, so no two of them, and no rewriting
 /// step and a reading step (`check-signoff`, `block-agent-commits`), run at
@@ -83,7 +83,7 @@
 /// fail in one push, hk may show only one of the two messages.
 module Hooks
 
-import "package://github.com/jdx/hk/releases/download/v2.15.0/hk@2.15.0#/Config.pkl" as hk
+import "package://github.com/jdx/hk/releases/download/v2.18.0/hk@2.18.0#/Config.pkl" as hk
 import "Trailers.pkl"
 import "SshSigningKey.pkl"
 import "CommunityHealth.pkl"

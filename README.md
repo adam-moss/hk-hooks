@@ -20,13 +20,13 @@ The package replaces three earlier pre-commit hook repositories: `pre-commit-tra
 
 ## Pinned hk version
 
-The package is built and tested against hk 2.15.0. Its `Config.pkl` is imported through this pinned URL:
+The package is built and tested against hk 2.18.0. Its `Config.pkl` is imported through this pinned URL:
 
 ```text
-package://github.com/jdx/hk/releases/download/v2.15.0/hk@2.15.0#/Config.pkl
+package://github.com/jdx/hk/releases/download/v2.18.0/hk@2.18.0#/Config.pkl
 ```
 
-hk does not resolve `@name` dependency imports, so the full URL is written in each module. Every change of the pinned hk version needs a new package release. The behaviour of hk 2.15.0 that the hooks depend on is recorded, with the command output that proves it, in [docs/hk-behaviour.md](docs/hk-behaviour.md).
+hk does not resolve `@name` dependency imports, so the full URL is written in each module. Every change of the pinned hk version needs a new package release. The behaviour of hk that the hooks depend on is recorded for 2.15.0, and the re-run on 2.18.0 is recorded, with the command output that proves it, in [docs/hk-behaviour.md](docs/hk-behaviour.md).
 
 ## Hooks of the first release
 
@@ -69,7 +69,7 @@ Do not select both `add-agent-trailer` and `block-agent-commits`. With an agent 
 Create or edit `hk.pkl` in the consuming repository. The `import` line below uses the placeholder package URI from `PklProject`. Replace it with the released URI once the owner has published the package (see Release checklist).
 
 ```pkl
-amends "package://github.com/jdx/hk/releases/download/v2.15.0/hk@2.15.0#/Config.pkl"
+amends "package://github.com/jdx/hk/releases/download/v2.18.0/hk@2.18.0#/Config.pkl"
 
 import "package://example.invalid/hk-hooks@0.1.0#/src/Hooks.pkl"
 
@@ -81,7 +81,7 @@ hooks {
 }
 ```
 
-Then run `hk install` to write the git hooks. This shape is the one that `spec/e2e_spec.sh` builds and runs against real git and real hk 2.15.0, using the package built from this repository.
+Then run `hk install` to write the git hooks. This shape is the one that `spec/e2e_spec.sh` builds and runs against real git and real hk 2.18.0, using the package built from this repository.
 
 To use only some steps, select them by key instead of assigning the whole mapping, for example `steps { ["block-no-verify"] = Hooks.prepareCommitMsg["block-no-verify"] }`. That selection form is not exercised by the end-to-end spec.
 
@@ -90,7 +90,7 @@ To use only some steps, select them by key instead of assigning the whole mappin
 Pick optional steps by key, next to the steps of the first release. This example keeps the first release steps of `commit-msg` and `pre-push`, adds two optional `commit-msg` steps, and adds every optional `pre-push` step with its default options.
 
 ```pkl
-amends "package://github.com/jdx/hk/releases/download/v2.15.0/hk@2.15.0#/Config.pkl"
+amends "package://github.com/jdx/hk/releases/download/v2.18.0/hk@2.18.0#/Config.pkl"
 
 import "package://example.invalid/hk-hooks@0.1.0#/src/Hooks.pkl"
 
@@ -114,7 +114,7 @@ hooks {
 To change an option, build the step with the function of its family module and a typed options object from `Options.pkl`. Pkl checks every value when `hk.pkl` is evaluated, before hk sees the step. The options reach the scripts as data in `HK_HOOKS_*` environment variables, never as code.
 
 ```pkl
-amends "package://github.com/jdx/hk/releases/download/v2.15.0/hk@2.15.0#/Config.pkl"
+amends "package://github.com/jdx/hk/releases/download/v2.18.0/hk@2.18.0#/Config.pkl"
 
 import "package://example.invalid/hk-hooks@0.1.0#/src/CommunityHealth.pkl"
 import "package://example.invalid/hk-hooks@0.1.0#/src/Trailers.pkl"
@@ -149,7 +149,7 @@ hooks {
 The step `block-agent-commits` takes no options, so it is a value and not a function. Use it instead of `add-agent-trailer`, never next to it.
 
 ```pkl
-amends "package://github.com/jdx/hk/releases/download/v2.15.0/hk@2.15.0#/Config.pkl"
+amends "package://github.com/jdx/hk/releases/download/v2.18.0/hk@2.18.0#/Config.pkl"
 
 import "package://example.invalid/hk-hooks@0.1.0#/src/Trailers.pkl"
 
@@ -166,7 +166,7 @@ Keep the step ids shown here. `HK_SKIP_STEPS` and the `Hooks-Skipped` trailer na
 
 The examples in this section and in the Usage section were evaluated once with `pkl eval` on 2026-12-21. The package URI is a placeholder, so the evaluation replaced it with the path of `src/` in this repository. The shape that runs against real git and real hk is the one in `spec/e2e_spec.sh`, which uses the built package.
 
-Two limits of the optional steps with hk 2.15.0 are recorded in the module comment of `src/Hooks.pkl`. hk runs the steps of one hook in parallel unless a step is `exclusive`, and the three `commit-msg` steps that rewrite the message file (`add-config-trailer`, `add-skipped-trailer`, and `add-agent-trailer`) are exclusive, so they never run at the same time as another step of that hook. That rests on the documented meaning of `exclusive`: a real hk run gave one trailer of each kind, but output cannot prove that a race is absent. And when one `pre-push` step fails, hk was seen to abort the other running steps when one failed, in the end-to-end test "blocks a push to main and allows a normal push of a feature branch" in `spec/e2e_spec.sh`, where `block-protected-branch-push` failed. Two simultaneous failures were not observed, so a second failure may go unreported. The module comment of `src/Hooks.pkl` says that hk may show only one of the two messages.
+Two limits of the optional steps with hk 2.18.0 are recorded in the module comment of `src/Hooks.pkl`. hk runs the steps of one hook in parallel unless a step is `exclusive`, and the three `commit-msg` steps that rewrite the message file (`add-config-trailer`, `add-skipped-trailer`, and `add-agent-trailer`) are exclusive, so they never run at the same time as another step of that hook. That rests on the documented meaning of `exclusive`: a real hk run gave one trailer of each kind, but output cannot prove that a race is absent. And when one `pre-push` step fails, hk was seen to abort the other running steps when one failed, in the end-to-end test "blocks a push to main and allows a normal push of a feature branch" in `spec/e2e_spec.sh`, where `block-protected-branch-push` failed. Two simultaneous failures were not observed, so a second failure may go unreported. The module comment of `src/Hooks.pkl` says that hk may show only one of the two messages.
 
 ### Requirements on the machine
 
@@ -346,10 +346,10 @@ Agent table, copied from `docs/hk-behaviour.md`. A variable is labelled vendor d
 ## Assumptions
 
 - The owner is the only contributor to the three upstream repositories, so the owner may relicense that code under Apache-2.0. This was checked with `git shortlog` on 2026-12-02 and shows one author in all three.
-- hk passes the commit message file to commit-msg steps as the `commit_msg_file` template variable. This is proven for hk 2.15.0 (docs/hk-behaviour.md). In the main worktree it renders as `.git/COMMIT_EDITMSG`, relative to the repository root. In a linked worktree it renders as an absolute path under `.git/worktrees/<name>/`, and `spec/e2e_spec.sh` proves that a commit in a linked worktree gets one `Hooks-Config` trailer holding the digest of the worktree's `hk.pkl`.
-- hk supports `post-commit`. This is proven for hk 2.15.0.
+- hk passes the commit message file to commit-msg steps as the `commit_msg_file` template variable. This is proven for hk 2.15.0 by the probes and for hk 2.18.0 by the end-to-end spec (docs/hk-behaviour.md). In the main worktree it renders as `.git/COMMIT_EDITMSG`, relative to the repository root. In a linked worktree it renders as an absolute path under `.git/worktrees/<name>/`, and `spec/e2e_spec.sh` proves that a commit in a linked worktree gets one `Hooks-Config` trailer holding the digest of the worktree's `hk.pkl`.
+- hk supports `post-commit`. This is proven for hk 2.15.0 by the probes and for hk 2.18.0 by the end-to-end spec.
 - A running step learns the skipped steps by running `hk config get skip_steps`. This is proven for the Pkl, git configuration, and environment sources. Steps skipped by profile, condition, or file selection are not proven to be reported.
-- hk 2.15.0 is the latest stable hk release. This was derived from several sources on 2026-12-03, and the stable flag on the GitHub release page could not be checked. Check the release page before publishing.
+- hk 2.18.0 is the latest stable hk release. This was derived on 2026-12-21 from the crates.io listing, which gave 2.18.0 as the highest stable version updated on 2026-12-18, and from the release asset for v2.18.0 answering with HTTP 200. The stable flag on the GitHub release page was not checked. Check the release page before publishing.
 - The package is evaluated by the hk version that matches the pinned `package://` URL.
 - The forge locations and the agent variables are as recorded in docs/hk-behaviour.md on 2026-12-21. Forge conventions and agent variables change, and each entry can become stale. GitLab and Forgejo document no location for `CONTRIBUTING`, `CODE_OF_CONDUCT`, or `SECURITY`, so the step applies a stated assumption for them.
 - Anthropic documents `CLAUDECODE=1` as of 2026-12-21. It may change between releases.
@@ -408,7 +408,7 @@ The version number of the release that carries the optional steps is awaiting th
 
 1. Choose the publish location and replace `baseUri` and `packageZipUrl` in `PklProject`. hk ignores `packageZipUrl` and fetches `https://<host>/<path>@<version>.zip`, derived from `baseUri`. The real `baseUri` must therefore serve the ZIP at exactly that URL, and the metadata file at `https://<host>/<path>@<version>`.
 2. Once the location exists, run `pkl project package . --output-path <directory>` without `--skip-publish-check`, and confirm the build succeeds. The `mise run package` task skips the publish check, because the placeholder `baseUri` fails it.
-3. Check that the hk 2.15.0 release is flagged as stable on the GitHub release page.
+3. Check that the hk 2.18.0 release is flagged as stable on the GitHub release page.
 4. Update the `import` line in the usage example above to the released URI.
 5. Upload the ZIP, its metadata file, and the checksums, and then evaluate a consuming `hk.pkl` with hk to confirm the package resolves.
 

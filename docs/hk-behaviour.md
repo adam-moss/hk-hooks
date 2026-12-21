@@ -1,6 +1,6 @@
 ---
 title: hk behaviour record
-subtitle: Verified behaviour of hk 2.15.0 and the pinned package URL
+subtitle: Verified behaviour of hk 2.15.0 and 2.18.0 and the pinned package URL
 description: Reference record of the hk behaviour that the hk-hooks package depends on, with the command output that proves each answer.
 owner: Adam Moss
 diataxis_type: reference
@@ -1268,3 +1268,31 @@ No vendor documentation for `AGENT` or `AI_AGENT` was found. The sources disagre
 - The pre-push arguments for a remote reached over SSH or HTTPS, and tera handling of characters that were not tested.
 - Whether the fetch tool's "stored copy" dates mean a page changed after those dates. The text of each page was read on 2026-12-21 through that tool and may lag the live page.
 - Executable names for every agent except `claude` and `opencode`.
+
+## Re-run on hk 2.18.0, Pkl 0.33.2, and ShellCheck 0.12.0
+
+This part records the dependency raise of 2026-12-21. It does not replace the evidence above, which was gathered on hk 2.15.0 and Pkl 0.33.1.
+
+### Versions and sources
+
+| Tool | Before | After | Source and date checked |
+| --- | --- | --- | --- |
+| hk | 2.15.0 | 2.18.0 | The crates.io listing gave 2.18.0 as the highest stable version, updated 2026-12-18. The release asset `hk@2.18.0` and its checksum file each answered HTTP 200 on 2026-12-21. |
+| Pkl | 0.33.1 | 0.33.2 | The official changelog, dated 2026-12-17. |
+| ShellCheck | 0.11.0 | 0.12.0 | The release page, dated 2026-12-02. |
+
+ShellSpec stays at 0.28.1, supplied from a local checkout, because no newer release could be confirmed from a reliable source.
+
+### What was run
+
+- `mise install` installed the three tools. `hk --version` printed `hk 2.18.0`, `pkl --version` printed `Pkl 0.33.2`, and `shellcheck --version` printed `version: 0.12.0`.
+- `hk validate` accepted a scratch `hk.pkl` that amends the 2.18.0 package URL. hk then wrote `4ab5a1098e532211.url` and `4ab5a1098e532211.zip` to its package cache, and the URL file held `https://github.com/jdx/hk/releases/download/v2.18.0/hk@2.18.0.zip`. The hash function in `spec/e2e_spec.sh` computes the same name, and the self-check there now expects it.
+- `mise run check` exited 0.
+- `mise run test:pkl` printed `100.0% tests pass [146 passed], 100.0% asserts pass [205 passed]`.
+- `mise run test:shell` printed `616 examples, 0 failures` under each of `sh`, `bash`, and `zsh`. The 28 end-to-end examples in that suite run real git and real hk 2.18.0 against the packaged module.
+
+### Not proven in this part
+
+- The individual probes recorded above were not repeated one by one. The end-to-end spec covers the behaviour they established, and any behaviour that the spec does not exercise is still evidenced for 2.15.0 only. That includes the shell quoting of template values for characters other than the ones the spec uses, and whether hk verifies a downloaded ZIP against its checksum.
+- That GitHub flags 2.18.0 as a stable release, because the release page was not read.
+- Behaviour on Windows and macOS.

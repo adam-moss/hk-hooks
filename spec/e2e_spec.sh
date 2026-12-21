@@ -4,7 +4,7 @@
 # SC2034: variables are used by the spec blocks, which shellcheck cannot see.
 # SC2329: the helper functions are invoked by ShellSpec, not by name.
 
-# End-to-end spec: real git, real hk 2.15.0, and the packaged Hooks module.
+# End-to-end spec: real git, real hk 2.18.0, and the packaged Hooks module.
 #
 # The package is built with `pkl project package --skip-publish-check` into a
 # temporary directory. The placeholder host in PklProject is unreachable, so
@@ -12,7 +12,7 @@
 # built metadata names, and no network request is made for the package under
 # test. Two caches are needed, because two evaluators are involved:
 #
-# - hk 2.15.0 evaluates hk.pkl with its own embedded evaluator (pklr). It
+# - hk 2.18.0 evaluates hk.pkl with its own embedded evaluator (pklr). It
 #   ignores PKL_CACHE_DIR (pkl does too), fetches https://<host>/<path>.zip for a package://
 #   import, and caches the ZIP at $XDG_CACHE_HOME/pklr/packages/<h>.zip with
 #   the URL in <h>.url, where <h> is the 64-bit FNV-1a hash of the URL in
@@ -56,8 +56,8 @@ show_log() {
 # for the pinned hk package. If hk changes its cache naming, fail with the
 # expected and found names instead of a generic hook failure later.
 hash_selfcheck() {
-  hs_url=https://github.com/jdx/hk/releases/download/v2.15.0/hk@2.15.0.zip
-  hs_expected=485cf212426096d5
+  hs_url=https://github.com/jdx/hk/releases/download/v2.18.0/hk@2.18.0.zip
+  hs_expected=4ab5a1098e532211
   hs_found=$(fnv1a64 "$hs_url")
   if [ "$hs_found" != "$hs_expected" ]; then
     printf '%s\n' "hk cache file name mismatch: expected $hs_expected.zip, computed $hs_found.zip" >&2
@@ -99,8 +99,8 @@ build_package() {
   cp "$meta.zip" "$dest/$(basename "$meta").zip" || return 1
   cache_zip "$E2E_ZIP_URL" "$meta.zip" || return 1
   # The pinned hk package, from the default caches when they hold it.
-  hkdir=github.com/jdx/hk/releases/download/v2.15.0/hk@2.15.0
-  hkurl=https://github.com/jdx/hk/releases/download/v2.15.0/hk@2.15.0.zip
+  hkdir=github.com/jdx/hk/releases/download/v2.18.0/hk@2.18.0
+  hkurl=https://github.com/jdx/hk/releases/download/v2.18.0/hk@2.18.0.zip
   home_cache=${XDG_CACHE_HOME:-${HOME:-/nonexistent}/.cache}
   for base in "$home_cache/pkl" "${HOME:-/nonexistent}/.pkl/cache"; do
     if [ -d "$base/package-2/$hkdir" ]; then
@@ -132,7 +132,7 @@ make_repo() {
   git -C "$E2E_REPO" config user.email 'hk-hooks-test@example.invalid'
   git -C "$E2E_REPO" config commit.gpgsign false
   cat >"$E2E_REPO/hk.pkl" <<PKL
-amends "package://github.com/jdx/hk/releases/download/v2.15.0/hk@2.15.0#/Config.pkl"
+amends "package://github.com/jdx/hk/releases/download/v2.18.0/hk@2.18.0#/Config.pkl"
 
 import "$E2E_URI#/src/Hooks.pkl"
 
@@ -488,7 +488,7 @@ End
 # These examples wire the optional steps of Hooks.pkl (optionalCommitMsg and
 # optionalPrePush), and one step built with other options through its step
 # function, into hk.pkl in the way the Hooks.pkl module comment shows, and
-# run real git and real hk 2.15.0 against a bare remote.
+# run real git and real hk 2.18.0 against a bare remote.
 #
 # The spec may itself run inside an agent: Claude Code sets CLAUDECODE=1 and
 # is an ancestor process of the spec. A command that must see no agent runs
@@ -516,7 +516,7 @@ E2E_RELEASE_PRE_PUSH='      for (id, step in Hooks.prePush) { [id] = step }'
 # keep the first release steps of the two other hooks, and install again.
 optional_hk() {
   cat >"$E2E_REPO/hk.pkl" <<PKL
-amends "package://github.com/jdx/hk/releases/download/v2.15.0/hk@2.15.0#/Config.pkl"
+amends "package://github.com/jdx/hk/releases/download/v2.18.0/hk@2.18.0#/Config.pkl"
 
 import "$E2E_URI#/src/Hooks.pkl"
 import "$E2E_URI#/src/CommunityHealth.pkl"
