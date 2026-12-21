@@ -115,7 +115,7 @@ URI once the owner has published the package (see Release checklist).
 ```pkl
 amends "package://github.com/jdx/hk/releases/download/v2.18.0/hk@2.18.0#/Config.pkl"
 
-import "package://example.invalid/hk-hooks@0.1.0#/src/Hooks.pkl"
+import "package://example.invalid/hk-hooks@0.2.0#/src/Hooks.pkl"
 
 hooks {
   ["commit-msg"] { steps = Hooks.commitMsg }
@@ -144,7 +144,7 @@ options.
 ```pkl
 amends "package://github.com/jdx/hk/releases/download/v2.18.0/hk@2.18.0#/Config.pkl"
 
-import "package://example.invalid/hk-hooks@0.1.0#/src/Hooks.pkl"
+import "package://example.invalid/hk-hooks@0.2.0#/src/Hooks.pkl"
 
 hooks {
   ["commit-msg"] {
@@ -171,9 +171,9 @@ evaluated, before hk sees the step. The options reach the scripts as data in
 ```pkl
 amends "package://github.com/jdx/hk/releases/download/v2.18.0/hk@2.18.0#/Config.pkl"
 
-import "package://example.invalid/hk-hooks@0.1.0#/src/CommunityHealth.pkl"
-import "package://example.invalid/hk-hooks@0.1.0#/src/Trailers.pkl"
-import "package://example.invalid/hk-hooks@0.1.0#/src/Options.pkl"
+import "package://example.invalid/hk-hooks@0.2.0#/src/CommunityHealth.pkl"
+import "package://example.invalid/hk-hooks@0.2.0#/src/Trailers.pkl"
+import "package://example.invalid/hk-hooks@0.2.0#/src/Options.pkl"
 
 hooks {
   ["pre-push"] {
@@ -207,7 +207,7 @@ function. Use it instead of `add-agent-trailer`, never next to it.
 ```pkl
 amends "package://github.com/jdx/hk/releases/download/v2.18.0/hk@2.18.0#/Config.pkl"
 
-import "package://example.invalid/hk-hooks@0.1.0#/src/Trailers.pkl"
+import "package://example.invalid/hk-hooks@0.2.0#/src/Trailers.pkl"
 
 hooks {
   ["commit-msg"] {
@@ -253,8 +253,8 @@ so it waits for the steps before it.
 ```pkl
 amends "package://github.com/jdx/hk/releases/download/v2.18.0/hk@2.18.0#/Config.pkl"
 
-import "package://example.invalid/hk-hooks@0.1.0#/src/Hooks.pkl"
-import "package://example.invalid/hk-hooks@0.1.0#/src/Options.pkl"
+import "package://example.invalid/hk-hooks@0.2.0#/src/Hooks.pkl"
+import "package://example.invalid/hk-hooks@0.2.0#/src/Options.pkl"
 
 hooks {
   ["pre-commit"] {
@@ -813,11 +813,12 @@ repositories placed under the project root, so a `TMPDIR` inside the project
 breaks it, and it does not parse global git options that take a separate
 argument, such as `--git-dir X`.
 
-The package ZIP holds `src/`, `LICENSE`, `NOTICE`, and this README. It does not
-hold `PklProject`, because `pkl project package` writes the project metadata to
-a separate file (`hk-hooks@0.1.0`) next to the ZIP. The `exclude` list in
-`PklProject` leaves out tests, specs, documentation, and `mise.toml`. The
-scripts are read with relative `read()` calls, so all of `src/`, including
+The package ZIP holds `src/`, `LICENSE`, `LICENSES/`, `NOTICE`, `REUSE.toml`,
+and this README. It does not hold `PklProject`, because `pkl project package`
+writes the project metadata to a separate file (`hk-hooks@0.2.0`) next to the
+ZIP. The `exclude` list in `PklProject` leaves out tests, specs, documentation,
+the helper scripts, `renovate.json`, `mise.toml`, and `mise.lock`. The scripts
+are read with relative `read()` calls, so all of `src/`, including
 `src/scripts/lib/`, stays in the ZIP.
 
 ## Release checklist
@@ -827,10 +828,10 @@ the reserved `example.invalid` host. They are not release values. The owner must
 complete these steps before any release. Nothing in this repository publishes
 the package.
 
-The version number of the release that carries the optional steps is awaiting
-the owner. `PklProject` and the examples in this document still read `0.1.0`,
-and the version is not to be changed until the owner confirms it. A change to
-the version needs every `import` line in this document to change with it.
+The owner chose version 0.2.0 for the release that carries the optional steps,
+the REUSE steps, and the updated dependencies. `PklProject` and the examples in
+this document read `0.2.0`. A change to the version needs every `import` line
+in this document to change with it.
 
 1. Choose the publish location and replace `baseUri` and `packageZipUrl` in
    `PklProject`. hk ignores `packageZipUrl` and fetches
