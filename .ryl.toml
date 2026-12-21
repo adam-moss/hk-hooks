@@ -1,0 +1,44 @@
+# The YAML rules `mise run lint:yaml` applies, read by ryl.
+#
+# Every rule is an error, and `strict` fails a run that finds only warnings,
+# so the exit status is the whole verdict.
+
+# Written by a tool, never by hand: the lockfile that cspell's dependencies
+# are installed from. The scratch directories are ignored by git and hold
+# build output only.
+exclude = [".mise/locks/", ".superpowers/", ".pkl-package/"]
+
+[files]
+yaml = ["*.yaml", "*.yml"]
+
+[lint]
+strict = true
+
+[lint.rules]
+anchors = "enable"
+braces = "enable"
+brackets = "enable"
+colons = "enable"
+commas = "enable"
+comments-indentation = "enable"
+document-end = "disable"
+document-start = "enable"
+empty-lines = "enable"
+hyphens = "enable"
+indentation = "enable"
+key-duplicates = "enable"
+new-line-at-end-of-file = "enable"
+new-lines = "enable"
+trailing-spaces = "enable"
+# Off: the long lines here are shell in a `run:` step, a URL, or prose in a
+# description, where a fold changes what the value is rather than how it reads.
+line-length = "disable"
+
+# One space before a trailing comment, because that is how Renovate writes the
+# version beside a pinned digest (`uses: owner/action@<sha> # v1.2.3`).
+[lint.rules.comments]
+min-spaces-from-content = 1
+
+# `on:` is the key every GitHub workflow starts with, not a boolean.
+[lint.rules.truthy]
+check-keys = false

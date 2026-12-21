@@ -1,0 +1,84 @@
+{
+  "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+  "extends": [
+    "config:recommended",
+    ":semanticCommits"
+  ],
+  "description": [
+    "Renovate watches every pin in this repository.",
+    "Its built-in managers read the actions in .github/workflows and the image",
+    "references in .devcontainer/Dockerfile. The mise manager reads the tools",
+    "in mise.toml that it knows, and the custom managers below read the ones",
+    "that carry a 'renovate:' annotation and the build arguments that are not",
+    "images. The hk release also appears in the package URL of every module,",
+    "spec, and example; Renovate does not rewrite those, and mise run lint:pins",
+    "fails until each one names the release that mise.toml pins.",
+    "",
+    "Two pins have a second record that Renovate does not write: mise.lock",
+    "records checksums for each locked tool, and the end-to-end spec records the",
+    "cache file name that hk derives from the hk package URL. A pull request",
+    "that raises either pin fails until a person completes both."
+  ],
+  "labels": [
+    "dependencies"
+  ],
+  "prConcurrentLimit": 5,
+  "semanticCommitType": "build",
+  "commitMessageLowerCase": "never",
+  "git-submodules": {
+    "enabled": false
+  },
+  "github-actions": {
+    "description": "Actions are pinned to a commit and must stay that way; pinDigests keeps the tag comment beside it accurate.",
+    "pinDigests": true
+  },
+  "dockerfile": {
+    "description": "Image references, including an ARG used in FROM, are pinned by digest.",
+    "pinDigests": true
+  },
+  "customManagers": [
+    {
+      "customType": "regex",
+      "description": "The development container's pinned build arguments that are not images, each annotated in place with where its releases come from.",
+      "managerFilePatterns": [
+        "/^\\.devcontainer/Dockerfile$/"
+      ],
+      "matchStrings": [
+        "# renovate: datasource=(?<datasource>\\S+) depName=(?<depName>\\S+)\\s+ARG \\S+=(?<currentValue>\\S+)"
+      ]
+    },
+    {
+      "customType": "regex",
+      "description": "Tools in mise.toml that the built-in mise manager cannot map to a release source. The annotation above such a pin is what this reads.",
+      "managerFilePatterns": [
+        "/^mise\\.toml$/"
+      ],
+      "matchStrings": [
+        "# renovate: datasource=(?<datasource>\\S+) depName=(?<depName>\\S+)\\s+\\S+\\s*=\\s*\"(?<currentValue>[^\"]+)\""
+      ]
+    },
+    {
+      "customType": "regex",
+      "description": "The GitHub-hosted runner image that the workflows fall back to when no runner variable is set. Named by release rather than ubuntu-latest, so a change of image is a pull request and not a silent change.",
+      "managerFilePatterns": [
+        "/^\\.github/workflows/.+\\.ya?ml$/"
+      ],
+      "matchStrings": [
+        "\\|\\|\\s+'(?<depName>ubuntu)-(?<currentValue>\\d+\\.\\d+)'"
+      ],
+      "datasourceTemplate": "github-runners"
+    },
+    {
+      "customType": "regex",
+      "description": "The mise release that the workflows install, which lint:pins holds equal to min_version in mise.toml and MISE_TAG in the Dockerfile.",
+      "managerFilePatterns": [
+        "/^\\.github/workflows/.+\\.ya?ml$/"
+      ],
+      "matchStrings": [
+        "uses: jdx/mise-action@[0-9a-f]{40}.*\\n\\s+with:\\n\\s+version: (?<currentValue>\\d+\\.\\d+\\.\\d+)"
+      ],
+      "depNameTemplate": "jdx/mise",
+      "datasourceTemplate": "github-releases"
+    }
+  ]
+}

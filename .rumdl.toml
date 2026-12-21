@@ -1,0 +1,72 @@
+[global]
+exclude = [
+  ".git",
+  "node_modules",
+  "vendor",
+  "dist",
+  "build",
+
+  ".superpowers",
+  ".pkl-package",
+]
+
+respect-gitignore = true
+
+extend-enable = ["MD060", "MD063", "MD070", "MD073", "MD080", "MD082", "MD087", "MD088"]
+
+[MD003]
+style = "atx"  # Heading style
+
+[MD004]
+style = "dash"  # Unordered list style (asterisk, plus, dash, consistent)
+
+[MD007]
+style = "text-aligned"
+
+[MD013]
+line-length = 80
+reflow = true
+code-blocks = false
+tables = false
+
+[MD025]
+front-matter-title = ""
+
+[MD033]
+allowed-elements = ["div"]
+disallowed-elements = ["iframe", "noframes", "noembed", "plaintext", "script", "style", "textarea", "title", "xmp"]
+
+[MD036]
+fix = false
+
+[MD040]
+style = "consistent"
+unknown-language-action = "error"
+
+[MD046]
+style = "fenced"
+
+[MD048]
+style = "backtick"
+
+[MD055]
+style = "leading-and-trailing"
+
+[MD060]
+style = "aligned"
+max-width = 0
+
+[MD063]
+style = "sentence-case"
+# Proper nouns that keep their capital inside a heading. Sentence case is a
+# rule about the writing, not about names, and MD063 cannot know a name.
+ignore-words = ["Docker", "Forgejo", "GitHub", "GitLab", "Pkl", "Renovate", "ShellSpec"]
+preserve-cased-words = true
+
+[MD082]
+allow-parent-headings = true
+
+[MD088]
+normalize-quotes = true
+normalize-dashes = true
+

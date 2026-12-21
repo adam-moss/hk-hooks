@@ -1,0 +1,44 @@
+---
+name: devcontainer
+
+# The files under .devcontainer/ are read by Docker and by the Dev Containers
+# runtime. `mise run lint:pins` checks what can be checked without a daemon.
+# This workflow builds the image, which proves the Dockerfile builds and that
+# the pinned mise release verifies against its signature.
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - .devcontainer/**
+      - .github/workflows/devcontainer.yml
+  pull_request:
+    paths:
+      - .devcontainer/**
+      - .github/workflows/devcontainer.yml
+  schedule:
+    - cron: "41 5 * * 1"
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: devcontainer-${{ github.workflow_ref }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: the image builds
+    runs-on: ${{ vars.RUNNER_LABEL || 'ubuntu-24.04' }}
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 1
+      - name: Build the image
+        env:
+          DOCKER_BUILDKIT: "1"
+        run: docker build --tag hk-hooks-devcontainer:ci .devcontainer

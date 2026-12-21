@@ -1,0 +1,20 @@
+title = "hk-hooks"
+
+# mise's minisign PUBLIC key, which the development container verifies mise's
+# release with, and holds so that no release can supply its own. A public key
+# is meant to be published; the rule reports it only because the variable is
+# named for a key. The value is named by its SHA-256, so that this file does
+# not hold the key and is not itself reported.
+#
+# A finding is dropped only when one filter clause names its rule, its path,
+# and its exact value, joined with &&, so that it allows that value in that
+# file and nothing else. .mise/tasks/lint/secrets.sh plants a secret on each
+# side of every bound and fails unless each is reported.
+filter = '''
+finding.rule_id == "generic-api-key"
+&& matchesAny(attributes["path"], [`(^|/)\.devcontainer/Dockerfile$`])
+&& crypto.sha256(finding.secret) == "284c048a79a7e14b17aa824c5c114e8af6ab27af43e45f9817cc396b57c85024"
+'''
+
+[extend]
+useDefault = true

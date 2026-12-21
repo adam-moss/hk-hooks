@@ -4,11 +4,11 @@
 #
 # HK_HOOKS_MATCH_AUTHOR is true or false. When it is true, a sign-off must
 # also name the commit author, as `Name <email>` exactly as git reports the
-# author identity (`git var GIT_AUTHOR_IDENT`, which honors GIT_AUTHOR_NAME,
+# author identity (`git var GIT_AUTHOR_IDENT`, which honours GIT_AUTHOR_NAME,
 # GIT_AUTHOR_EMAIL, user.name, and user.email). git exports GIT_AUTHOR_NAME,
 # GIT_AUTHOR_EMAIL, and GIT_AUTHOR_DATE to the commit-msg hook, so
 # `git commit --author=...` and an amend that keeps an earlier author are both
-# honored. The identity and the trailer values are compared as data and are
+# honoured. The identity and the trailer values are compared as data and are
 # never evaluated. Limit: git's own `git commit --signoff` signs as the
 # committer, so when author and committer differ, `git commit -s` alone does
 # not satisfy matchAuthor: the sign-off must be added by hand.

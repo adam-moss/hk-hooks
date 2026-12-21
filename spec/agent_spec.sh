@@ -534,7 +534,7 @@ Describe 'add-agent-trailer generated command'
     The lines of output should equal 4
   End
 
-  It 'honors a custom trailer key'
+  It 'honours a custom trailer key'
     When call commit_msg CLAUDECODE=1 'subject\n' add-notree X-Agent
     The output should equal 'X-Agent: Claude Code'
   End

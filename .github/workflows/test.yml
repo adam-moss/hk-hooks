@@ -1,0 +1,54 @@
+---
+name: test
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: test-${{ github.workflow_ref }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+env:
+  # The ShellSpec commit that tag 0.28.1 names. The suite is not run from a
+  # mise tool: the checkout is pinned by commit, so a moved tag changes nothing.
+  SHELLSPEC_COMMIT: 90e48c950239f3b8a9fdfa3e869592872c77b981
+
+jobs:
+  test:
+    name: pkl tests and shellspec under sh, bash, and zsh
+    runs-on: ${{ vars.RUNNER_LABEL || 'ubuntu-24.04' }}
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 1
+      - uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5.6.2
+        with:
+          version: 2026.12.14
+          experimental: true
+          cache: false
+      - name: Install zsh
+        run: sudo apt-get install --no-install-recommends --yes zsh
+      - name: Fetch ShellSpec at its pinned commit
+        run: |
+          git init --quiet "${RUNNER_TEMP}/shellspec"
+          git -C "${RUNNER_TEMP}/shellspec" fetch --quiet --depth 1 \
+            https://github.com/shellspec/shellspec.git "${SHELLSPEC_COMMIT}"
+          git -C "${RUNNER_TEMP}/shellspec" checkout --quiet FETCH_HEAD
+          test "$(git -C "${RUNNER_TEMP}/shellspec" rev-parse HEAD)" = "${SHELLSPEC_COMMIT}"
+      - name: Evaluate every module and run shellcheck
+        run: mise run check
+      - name: Pkl tests
+        run: mise run test:pkl
+      - name: ShellSpec under sh, bash, and zsh
+        env:
+          HK_HOOKS_SHELLSPEC: ${{ runner.temp }}/shellspec/shellspec
+        run: mise run test:shell
