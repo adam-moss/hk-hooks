@@ -871,7 +871,6 @@ None of the answers contradicts the design. These points need attention in the l
 - The comment character that the trailer steps use when `core.commentChar` is `auto`.
 - Behaviour of `hk config get skip_steps` when `hk.local.pkl` or the user configuration also sets skips. The command help states that all sources are merged, and the union of Pkl, git config, and environment is proven above.
 
-
 ## Further hooks: verified forge locations, environment visibility, pre-push input, and agent signals
 
 This part records the evidence that the 2026-12-21 additional hooks plan (`docs/superpowers/plans/2026-12-21-more-hooks.md`, Task 1) requires before any script depends on it. It was captured on 2026-12-21 with hk 2.15.0, pkl 0.33.1, and git 2.43.0, installed through `mise.toml`. The pinned package from the earlier sections was reused through the default hk cache. Pkl needed `HK_HOOKS_PKL_CA=/root/.ccr/ca-bundle.crt`, and TLS verification stayed on.
@@ -889,45 +888,45 @@ Gate result: both (b) and (d) passed, so the plan may continue. The limits are l
 
 ### Forge file locations
 
-All pages were fetched on 2026-12-21 through the session fetch tool. That tool answers from the page text and, for some pages, reported that the text came from a stored copy dated earlier (the dates are given per row). Where a page does not state a location, the table says "not documented" and the script table must not include the entry. Descriptions are paraphrased.
+Every page named below was read on 2026-12-21 through the session fetch tool, and the column "Read on" repeats that date for each row. That tool answers from the page text and, for some pages, reported that the text came from a stored copy dated earlier. The column "Stored copy date reported" gives that earlier date, or "none reported" when the tool gave none. A row whose source was a web search records the search date as its read date. Where a page does not state a location, the table says "not documented" and the script table must not include the entry. Descriptions are paraphrased.
 
 #### GitHub
 
-| Item | Location and file names | Source | Stored copy date reported |
-|---|---|---|---|
-| CODE_OF_CONDUCT, CONTRIBUTING, SECURITY, SUPPORT, ACCESSIBILITY | `CODE_OF_CONDUCT.md`, `CONTRIBUTING.md`, `SECURITY.md`, `SUPPORT.md`, `ACCESSIBILITY.md` in the repository root, `.github`, or `docs`. When several exist, `.github` wins, then the root, then `docs` | https://docs.github.com/en/communities/setting-up-your-project-for-healthy-contributions/creating-a-default-community-health-file | 2026-11-24 |
-| GOVERNANCE | not documented on that page | same page | 2026-11-24 |
-| LICENSE | The same page says a default licence file is not supported as a community health file. A repository `LICENSE` location is not stated on that page | same page | 2026-11-24 |
-| FUNDING | `.github/FUNDING.yml` on the default branch. An account can supply a default through a `.github` repository | https://docs.github.com/en/repositories/managing-your-repositorys-settings-and-features/customizing-your-repository/displaying-a-sponsor-button-in-your-repository | 2026-12-13 |
-| Issue templates | `.github/ISSUE_TEMPLATE`, with a `config.yml` in the same directory | the community health file page above | 2026-11-24 |
-| Pull request template, single | `pull_request_template.md` in the root, `docs/`, or `.github/`. The page uses lower case and `.md` only, and does not say whether other capitalisation or extensions work | https://docs.github.com/en/communities/using-templates-to-encourage-useful-issues-and-pull-requests/creating-a-pull-request-template-for-your-repository | 2026-11-23 |
-| Pull request template, several | A `PULL_REQUEST_TEMPLATE/` directory in `.github`, the root, or `docs`, with one file for each template, selected by a `template` query parameter | same page | 2026-11-23 |
-| CODEOWNERS | `.github/`, the root, or `docs/`. The first found wins, in that order | https://docs.github.com/en/repositories/managing-your-repositorys-settings-and-features/customizing-your-repository/about-code-owners | 2026-11-25 |
-| README | not asked of GitHub in this task | not read | not applicable |
+| Item | Location and file names | Source | Stored copy date reported | Read on |
+|---|---|---|---|---|
+| CODE_OF_CONDUCT, CONTRIBUTING, SECURITY, SUPPORT, ACCESSIBILITY | `CODE_OF_CONDUCT.md`, `CONTRIBUTING.md`, `SECURITY.md`, `SUPPORT.md`, `ACCESSIBILITY.md` in the repository root, `.github`, or `docs`. When several exist, `.github` wins, then the root, then `docs` | https://docs.github.com/en/communities/setting-up-your-project-for-healthy-contributions/creating-a-default-community-health-file | 2026-11-24 | 2026-12-21 |
+| GOVERNANCE | not documented on that page | same page | 2026-11-24 | 2026-12-21 |
+| LICENSE | The same page says a default licence file is not supported as a community health file. A repository `LICENSE` location is not stated on that page | same page | 2026-11-24 | 2026-12-21 |
+| FUNDING | `.github/FUNDING.yml` on the default branch. An account can supply a default through a `.github` repository | https://docs.github.com/en/repositories/managing-your-repositorys-settings-and-features/customizing-your-repository/displaying-a-sponsor-button-in-your-repository | 2026-12-13 | 2026-12-21 |
+| Issue templates | `.github/ISSUE_TEMPLATE`, with a `config.yml` in the same directory | the community health file page above | 2026-11-24 | 2026-12-21 |
+| Pull request template, single | `pull_request_template.md` in the root, `docs/`, or `.github/`. The page uses lower case and `.md` only, and does not say whether other capitalisation or extensions work | https://docs.github.com/en/communities/using-templates-to-encourage-useful-issues-and-pull-requests/creating-a-pull-request-template-for-your-repository | 2026-11-23 | 2026-12-21 |
+| Pull request template, several | A `PULL_REQUEST_TEMPLATE/` directory in `.github`, the root, or `docs`, with one file for each template, selected by a `template` query parameter | same page | 2026-11-23 | 2026-12-21 |
+| CODEOWNERS | `.github/`, the root, or `docs/`. The first found wins, in that order | https://docs.github.com/en/repositories/managing-your-repositorys-settings-and-features/customizing-your-repository/about-code-owners | 2026-11-25 | 2026-12-21 |
+| README | not asked of GitHub in this task | not read | not applicable | not read |
 
 #### GitLab
 
-| Item | Location and file names | Source | Stored copy date reported |
-|---|---|---|---|
-| README | A file named `README`, `index`, or `_index` is rendered. A supported markup extension beats plain text, and ties go to the first in alphabetical order | https://docs.gitlab.com/user/project/repository/files/ | 2026-12-10 |
-| LICENSE | GitLab detects the licence from a file such as `LICENSE` or `COPYING` in the root of the default branch. It prefers `LICENSE`, `COPYING`, and their `.md` or `.txt` forms over names such as `LICENSE-3RD-PARTY.md` | https://docs.gitlab.com/user/project/repository/ | none reported |
-| CODEOWNERS | One file, checked in this order, first match used: `CODEOWNERS` in the root, `docs/CODEOWNERS`, then `.gitlab/CODEOWNERS`. The page does not state case sensitivity | https://docs.gitlab.com/user/project/codeowners/ | 2026-12-20 |
-| Issue templates | `.gitlab/issue_templates/*.md`. Only `.md` is documented. A `Default.md` (name matched without regard to case) in that directory is the default template | https://docs.gitlab.com/user/project/description_templates/ | none reported |
-| Merge request templates | `.gitlab/merge_request_templates/*.md`, with the same `Default.md` rule | same page | none reported |
-| Inherited templates | A project inherits from its group and from the instance. The group and instance template repositories are Premium or Ultimate features | same page | none reported |
-| CONTRIBUTING, CODE_OF_CONDUCT, SECURITY, SUPPORT, GOVERNANCE | not documented. The files page, the repository page, and the templates page do not mention them. A search of `docs.gitlab.com` for a security policy file returned only pages about security policy projects, which are a different feature | pages above, plus a web search on 2026-12-21 | not applicable |
-| FUNDING | not documented. A web search found a GitLab issue titled "Add support for Sponsor button" (https://gitlab.com/gitlab-org/gitlab/-/work_items/378701). The issue was not read, so no status is claimed | web search on 2026-12-21 | not applicable |
+| Item | Location and file names | Source | Stored copy date reported | Read on |
+|---|---|---|---|---|
+| README | A file named `README`, `index`, or `_index` is rendered. A supported markup extension beats plain text, and ties go to the first in alphabetical order | https://docs.gitlab.com/user/project/repository/files/ | 2026-12-10 | 2026-12-21 |
+| LICENSE | GitLab detects the licence from a file such as `LICENSE` or `COPYING` in the root of the default branch. It prefers `LICENSE`, `COPYING`, and their `.md` or `.txt` forms over names such as `LICENSE-3RD-PARTY.md` | https://docs.gitlab.com/user/project/repository/ | none reported | 2026-12-21 |
+| CODEOWNERS | One file, checked in this order, first match used: `CODEOWNERS` in the root, `docs/CODEOWNERS`, then `.gitlab/CODEOWNERS`. The page does not state case sensitivity | https://docs.gitlab.com/user/project/codeowners/ | 2026-12-20 | 2026-12-21 |
+| Issue templates | `.gitlab/issue_templates/*.md`. Only `.md` is documented. A `Default.md` (name matched without regard to case) in that directory is the default template | https://docs.gitlab.com/user/project/description_templates/ | none reported | 2026-12-21 |
+| Merge request templates | `.gitlab/merge_request_templates/*.md`, with the same `Default.md` rule | same page | none reported | 2026-12-21 |
+| Inherited templates | A project inherits from its group and from the instance. The group and instance template repositories are Premium or Ultimate features | same page | none reported | 2026-12-21 |
+| CONTRIBUTING, CODE_OF_CONDUCT, SECURITY, SUPPORT, GOVERNANCE | not documented. The files page, the repository page, and the templates page do not mention them. A search of `docs.gitlab.com` for a security policy file returned only pages about security policy projects, which are a different feature | pages above, plus a web search on 2026-12-21 | not applicable | 2026-12-21 |
+| FUNDING | not documented. A web search found a GitLab issue titled "Add support for Sponsor button" (https://gitlab.com/gitlab-org/gitlab/-/work_items/378701). The issue was not read, so no status is claimed | web search on 2026-12-21 | not applicable | 2026-12-21 |
 
 #### Forgejo
 
-| Item | Location and file names | Source | Stored copy date reported |
-|---|---|---|---|
-| Issue templates | In one of the directories `.forgejo`, `.gitea`, `.github`, or `docs`, inside a subdirectory named `issue_template` or `ISSUE_TEMPLATE`, as `.md`, `.yaml`, or `.yml`. The configuration file is `config.yaml` or `config.yml` in the same subdirectory | https://forgejo.org/docs/latest/user/issue-pull-request-templates/ | none reported |
-| Pull request template | One file named `PULL_REQUEST_TEMPLATE` or `pull_request_template`, with an `.md`, `.yaml`, or `.yml` extension, placed directly in one of the four directories above | same page | none reported |
-| CODEOWNERS | `CODEOWNERS` in the root, `docs`, or `.forgejo`. Rules are regular expressions. The documented order of precedence between the locations is not stated in the text read | https://forgejo.org/docs/latest/user/collaboration/pull-requests-and-git-flow/ (the `v15.0` copy of the page agreed) | none reported |
-| FUNDING | A file with stem `FUNDING`, ending in `.yml` or `.yaml`, matched without regard to case, in `.forgejo`, then `.github`, then the root. The first match wins. No organisation-wide default is described | https://forgejo.org/docs/latest/user/repository/funding/ | 2026-12-18 |
-| README, LICENSE | The first-repository page shows `README.md` and a `LICENSE` file at the root as examples. It does not state a rule for other names or places | https://forgejo.org/docs/latest/user/first-repository/ | none reported |
-| CONTRIBUTING, CODE_OF_CONDUCT, SECURITY, SUPPORT, GOVERNANCE | not documented in the pages read (the first-repository page, the pull request and Git flow page, and the template page). A search of `forgejo.org` for these names returned only Forgejo project governance and code of conduct pages, which describe the Forgejo project and not a repository feature | pages above, plus a web search on 2026-12-21 | not applicable |
+| Item | Location and file names | Source | Stored copy date reported | Read on |
+|---|---|---|---|---|
+| Issue templates | In one of the directories `.forgejo`, `.gitea`, `.github`, or `docs`, inside a subdirectory named `issue_template` or `ISSUE_TEMPLATE`, as `.md`, `.yaml`, or `.yml`. The configuration file is `config.yaml` or `config.yml` in the same subdirectory | https://forgejo.org/docs/latest/user/issue-pull-request-templates/ | none reported | 2026-12-21 |
+| Pull request template | One file named `PULL_REQUEST_TEMPLATE` or `pull_request_template`, with an `.md`, `.yaml`, or `.yml` extension, placed directly in one of the four directories above | same page | none reported | 2026-12-21 |
+| CODEOWNERS | `CODEOWNERS` in the root, `docs`, or `.forgejo`. Rules are regular expressions. The documented order of precedence between the locations is not stated in the text read | https://forgejo.org/docs/latest/user/collaboration/pull-requests-and-git-flow/ (the `v15.0` copy of the page agreed) | none reported | 2026-12-21 |
+| FUNDING | A file with stem `FUNDING`, ending in `.yml` or `.yaml`, matched without regard to case, in `.forgejo`, then `.github`, then the root. The first match wins. No organisation-wide default is described | https://forgejo.org/docs/latest/user/repository/funding/ | 2026-12-18 | 2026-12-21 |
+| README, LICENSE | The first-repository page shows `README.md` and a `LICENSE` file at the root as examples. It does not state a rule for other names or places | https://forgejo.org/docs/latest/user/first-repository/ | none reported | 2026-12-21 |
+| CONTRIBUTING, CODE_OF_CONDUCT, SECURITY, SUPPORT, GOVERNANCE | not documented in the pages read (the first-repository page, the pull request and Git flow page, and the template page). A search of `forgejo.org` for these names returned only Forgejo project governance and code of conduct pages, which describe the Forgejo project and not a repository feature | pages above, plus a web search on 2026-12-21 | not applicable | 2026-12-21 |
 
 #### Differences from the design table
 
@@ -1022,7 +1021,7 @@ step=env-probe CLAUDECODE=[<unset>] PROBE_AGENT_VAR=[<unset>]
 
 Result: every commit that set the variables, by any of the five routes, showed `CLAUDECODE=[1]` and `PROBE_AGENT_VAR=[xyz]` inside the hk step. The first and last commits, with the variables absent, showed `<unset>`, so the step does not invent the values. The rebase reword fired the commit-msg step once, consistent with the matrix earlier in this document.
 
-Two corrections to my own first attempts, kept for honesty. The first driver run reported exit 1 for the amend because the commit was empty and needed `--allow-empty`, and the rebase stopped on an empty commit that the driver had made. Both were faults of the driver and not of hk, and the driver above is the corrected one. A bash alias defined and used in a single `bash -c` string is not expanded, because bash reads the whole string before the alias exists, so the alias case runs from a script file.
+Two faults of the first driver run are recorded here. The first run reported exit 1 for the amend because the commit was empty and needed `--allow-empty`, and the rebase stopped on an empty commit that the driver had made. Both were faults of the driver and not of hk, and the driver above is the corrected one. A bash alias defined and used in a single `bash -c` string is not expanded, because bash reads the whole string before the alias exists, so the alias case runs from a script file.
 
 Limits: the probe ran in a sandbox shell. It shows that git and hk pass the environment on, not that any particular agent sets any particular variable.
 
@@ -1223,14 +1222,14 @@ Sources read on 2026-12-21 (the tool reported stored copy dates for some):
 - S5. `detect-coding-agent` 0.1.0 on docs.rs, https://docs.rs/crate/detect-coding-agent/0.1.0/source/src/providers.rs (stored copy 2026-11-28). This list includes generic variables such as `HOME`, `PAGER`, and `TERM_PROGRAM` for some agents. Those are far too common to use, and this record does not carry them.
 - S6. `agenthint` on PyPI, https://pypi.org/project/agenthint/ (names `CODEX_CI` and `CODEX_THREAD_ID` as Codex signals, and the `AI_AGENT` convention).
 
-| Agent display name | Environment variables | Status | Sources | Executable name |
+| Agent display name | Environment variables | Status | Sources | Executable name and its label |
 |---|---|---|---|---|
-| Claude Code | `CLAUDECODE` (value `1`) | vendor documented | S1. Also listed by S2, S3, S4, S5 | `claude`, from the vendor quickstart https://code.claude.com/docs/en/quickstart |
+| Claude Code | `CLAUDECODE` (value `1`) | vendor documented | S1. Also listed by S2, S3, S4, S5 | `claude`, vendor documented, from the vendor quickstart https://code.claude.com/docs/en/quickstart |
 | Claude Code | `CLAUDE_CODE`, `CLAUDE_CODE_IS_COWORK` | community listed | S2 (both), S3 (`CLAUDE_CODE`) | not applicable |
 | Codex | `CODEX_SANDBOX`, `CODEX_CI`, `CODEX_THREAD_ID` | community listed | S2, S3, S4 (`CODEX_SANDBOX`), S5 (`CODEX_THREAD_ID`), S6 | not verified |
 | Cursor | `CURSOR_AGENT`, `CURSOR_TRACE_ID`, `CURSOR_EXTENSION_HOST_ROLE` (S3 uses it only when its value is `agent-exec`) | community listed | S2, S3, S4 (`CURSOR_AGENT`) | not verified |
 | Gemini CLI | `GEMINI_CLI` | community listed | S2, S3, S5 | not verified (the vendor page read gave the package `@google/gemini-cli` and no launch command) |
-| OpenCode | `OPENCODE`, `OPENCODE_CLIENT` | community listed | S2 (both), S3 (`OPENCODE_CLIENT`), S5 (`OPENCODE` and others) | `opencode`, from the vendor page https://opencode.ai/docs/ |
+| OpenCode | `OPENCODE`, `OPENCODE_CLIENT` | community listed | S2 (both), S3 (`OPENCODE_CLIENT`), S5 (`OPENCODE` and others) | `opencode`, vendor documented, from the vendor page https://opencode.ai/docs/ |
 | Antigravity | `ANTIGRAVITY_AGENT` | community listed | S2, S3, S5 | not verified |
 | Augment | `AUGMENT_AGENT` | community listed | S2, S3, S5 | not verified |
 | Amp | `AMP_CURRENT_THREAD_ID` | community listed | S2, S5 | not verified |
@@ -1242,7 +1241,7 @@ Sources read on 2026-12-21 (the tool reported stored copy dates for some):
 | Qwen Code | `QWEN_CODE` | community listed | S5 | not verified |
 | Devin | none. S3 checks for the file `/opt/.devin` | community listed | S3 | not applicable |
 
-Executable names: none of the third-party sources lists process or executable names. S3 and S5 state or show that they check none. `claude` and `opencode` come from the vendors' own pages. For every other agent the process-tree fallback has no sourced name, so Task 6 should either carry only `claude` and `opencode` in its executable table, or record a source for each name it adds. One of the sources read lists executable names for harnesses that the plan does not use (for example `dsh`, `omp`, `dcode`), and those are not carried.
+Executable names: none of the third-party sources lists process or executable names. S3 and S5 state or show that they check none. `claude` and `opencode` come from the vendors' own pages, and are the only two cells labelled vendor documented. Every other cell reads "not verified" or "not applicable", which means that no source gives a name. For every other agent the process-tree fallback has no sourced name, so Task 6 should either carry only `claude` and `opencode` in its executable table, or record a source for each name it adds. One of the sources read lists executable names for harnesses that the plan does not use (for example `dsh`, `omp`, `dcode`), and those are not carried.
 
 The vendor statement for Claude Code, paraphrased from S1, section Variables: `CLAUDECODE` is set to `1` in subprocesses that Claude Code spawns, namely the Bash and PowerShell tools, tmux sessions, hook commands, status line commands, and stdio MCP server subprocesses, and IDE extensions also set it in their integrated terminals. The page tells scripts to use it to detect that they run inside a Claude Code subprocess. It names `CLAUDE_CODE_CHILD_SESSION` as the variable to use to tell a process spawned directly by a tool call or hook from one spawned by a stdio MCP server. The page was read to character 100000 of 201259, and the `CLAUDECODE` row was found within that range. The rest was not read.
 

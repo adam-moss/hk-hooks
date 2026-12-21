@@ -10,7 +10,7 @@ diataxis_type: explanation
 
 ## Status
 
-Draft for the owner's review, written on 2026-12-21. The owner approved the direction in conversation: build everything in one plan, accept a file from any supported forge location, and use `Assisted-by` as the agent trailer. The owner has not yet reviewed this document. No implementation exists.
+Written on 2026-12-21, and reviewed by the owner on the same day ("Looks ok"). The owner approved the direction in conversation: build everything in one plan, accept a file from any supported forge location, and use `Assisted-by` as the agent trailer. The six steps are now implemented on the branch `feature/more-hooks`. The Revision section lists where the implementation differs from the text above. The version number of the release that carries them is awaiting the owner.
 
 This document supersedes the non-goal "Adding hooks that do not exist upstream" in `2026-12-02-hk-hooks-design.md`. Every other part of that design still applies.
 
@@ -96,12 +96,12 @@ Validation rules, enforced by Pkl before hk sees the step:
 - Lists are non-empty where a step needs a value.
 - `forges` contains only `github`, `gitlab`, and `forgejo`.
 
-Each family module also keeps a ready-made `steps` mapping with defaults, so `Hooks.pkl` can aggregate them as before.
+`Hooks.pkl` builds the defaults itself, in `optionalCommitMsg` and `optionalPrePush`, from default option objects. The `steps` mappings of the family modules are unchanged (see Revision).
 
 Defaults:
 
 - `check-community-files` requires `README`, `LICENSE`, `CODE_OF_CONDUCT`, `CONTRIBUTING`, and `SECURITY`, with a configurable `inherited` list of names that are skipped because an organisation supplies them.
-- `block-protected-branch-push` protects `main` and `master`, and blocks force updates and deletions.
+- `block-protected-branch-push` protects `main` and `master`, and blocks every update, creation, force update, and deletion of them (see Revision).
 - `check-signoff` requires a `Signed-off-by:` trailer, and `matchAuthor` is off.
 - `add-agent-trailer` uses the trailer key `Assisted-by`, configurable.
 
@@ -109,8 +109,8 @@ Defaults:
 
 Detection uses three signals, in this order, and reports the first match.
 
-1. **Explicit environment.** Claude Code sets `CLAUDECODE` to `1` for every command it runs through its shell tools and for its hook commands, according to Anthropic's documentation. Other agents are matched on variables that third-party detection libraries list, for example `GEMINI_CLI`, `CODEX_SANDBOX`, `CODEX_THREAD_ID`, `CURSOR_AGENT`, and `OPENCODE`. Only the Claude Code variable is confirmed from the vendor. Every other entry is community knowledge and is recorded as such. The cross-tool `AGENT` and `AI_AGENT` convention is read when its value names a known agent.
-2. **Process tree.** The step looks for a known agent executable name among its git ancestors, using `lib/process-tree.sh`.
+1. **Explicit environment.** Claude Code sets `CLAUDECODE` to `1` for every command it runs through its shell tools and for its hook commands, according to Anthropic's documentation. Other agents are matched on variables that third-party detection libraries list, for example `GEMINI_CLI`, `CODEX_SANDBOX`, `CODEX_THREAD_ID`, `CURSOR_AGENT`, and `OPENCODE`. Only the Claude Code variable is confirmed from the vendor. Every other entry is community knowledge and is recorded as such. The cross-tool `AGENT` and `AI_AGENT` convention is not read (see Revision).
+2. **Process tree.** The step looks for a known agent executable name among the ancestors of the step shell, using `lib/process-tree.sh`. Only `claude` and `opencode` are known (see Revision).
 3. **Existing trailers.** A `Co-Authored-By`, `Assisted-by`, or `Generated-by` trailer that already names an agent counts as detected, and prevents a second trailer.
 
 Rules:
@@ -176,6 +176,17 @@ For detection, an alternative was to require an explicit user setting such as `H
 - `shellcheck` on every script and `pkl project package` as the build check.
 
 No result is reported without the command output that produced it.
+
+## Revision
+
+Written when the documentation task (plan Task 8) compared this design with the code. The ruling letters refer to the decisions recorded in the build ledger of the plan. Each item states what changed and why. The text above is kept, with the three lines that named a changed rule corrected, so that a reader sees the design as it is built.
+
+1. **Defaults live in `Hooks.pkl` only (Ruling P).** The design said each family module keeps a ready-made `steps` mapping. The code does not do that. `Trailers.steps` and `CommunityHealth.steps` are unchanged, and the defaults are in `Hooks.optionalCommitMsg` and `Hooks.optionalPrePush`. The reason is that a consumer of the first release must see no change, and the existing mappings feed `Hooks.commitMsg` and `Hooks.prePush`.
+2. **`AGENT` and `AI_AGENT` are not read (Ruling F).** The design said the convention is read when its value names a known agent. The sources recorded in `docs/hk-behaviour.md` disagree on which of the two comes first, whether `AGENT` counts at all, and which values opt out, and no vendor documents either one. Reading them would mean choosing a policy that the sources do not support. A user of a generic agent therefore gets no trailer until the owner chooses a policy.
+3. **The process tree walks the ancestors of the step shell, and knows two names (Ruling G).** The design said git ancestors. The code walks every ancestor of the step shell and compares the base name of its executable. Only `claude` and `opencode` are carried, because only two vendor pages give an executable name. An agent started through an interpreter shows the interpreter as its executable and is not found.
+4. **Protection means every update (Ruling L).** The design said a protected branch rejects an update, a deletion, or a force update, which can be read as three separate rules with a plain push allowed. The code blocks every creation and update of a protected branch, force or not, unless `allowForcePush` is true, and blocks a deletion unless `allowDelete` is true. The switches do not cross. A first push of `main` to an empty remote is blocked by default. The reason is that a protected branch exists to refuse a direct push, and allowing a plain fast-forward while blocking a force update would protect little.
+5. **Merge messages are checked for a sign-off (Ruling K).** `check-signoff` treats a merge message like any other message. A workflow that exempts merges from sign-off must skip the step for merges.
+6. **The community file check reads the working tree (Ruling I).** This is stated above, and is repeated here because the choice was the implementer's. It matches the behaviour of the hook that the package replaces.
 
 ## Left to the builder
 

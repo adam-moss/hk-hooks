@@ -38,14 +38,28 @@ class CommunityFilesOptions {
 }
 
 /// Settings of the protected branch push check.
+///
+/// A branch is protected when its name matches a pattern. Every push that
+/// creates or updates a protected branch is blocked, whether or not it is a
+/// force update, unless `allowForcePush` is true. A push that deletes a
+/// protected branch is blocked unless `allowDelete` is true. The two
+/// switches do not cross: `allowForcePush` does not allow a deletion, and
+/// `allowDelete` does not allow an update. Only branches (refs/heads) are
+/// protected, not tags.
 class ProtectedBranchOptions {
-  /// The protected branch patterns. Must not be empty.
+  /// The protected branch patterns. Must not be empty. A pattern is matched
+  /// against the whole branch name, and `*` matches any run of characters,
+  /// including `/`. The pattern `*` alone is valid and protects every branch.
   `protected`: List<Pattern>(!isEmpty) = List("main", "master")
 
-  /// Whether a force update of a protected branch is allowed.
+  /// Whether every creation and update of a protected branch is allowed,
+  /// including a force update and a plain fast-forward. When it is false, a
+  /// push to a protected branch is blocked, which includes the first push of
+  /// a branch to an empty remote. It does not allow a deletion.
   allowForcePush: Boolean = false
 
-  /// Whether deleting a protected branch is allowed.
+  /// Whether deleting a protected branch is allowed. It does not allow an
+  /// update.
   allowDelete: Boolean = false
 }
 
