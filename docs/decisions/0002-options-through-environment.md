@@ -51,13 +51,13 @@ Each configurable step has a Pkl function in its family module, and the function
 |---|---|---|
 | A script expands an option value without quotes. | The value is split or globbed, and in the worst case run. | Every expansion is quoted, globbing is switched off where a list is split, `shellcheck` runs on every script, and the hostile value tests cover the steps that read refs. |
 | Pkl validation and the script check drift apart. | A value passes one and fails the other. | The trailer key is checked in both places against the same rule, and a test covers each rejected value. |
-| An option name suggests a narrower effect than it has. | A consumer expects less protection or more freedom than it gets. | The doc comments of `ProtectedBranchOptions` and the README state the rule. The name `allowForcePush` lifts every update of a protected branch and may be renamed in a later release. |
+| An option name suggests a narrower effect than it has. | A consumer expects less protection or more freedom than it gets. | The doc comments of `ProtectedBranchOptions` and the README state the rule. The name `allowForcePush` lifts every update of a protected branch, not only a forced one, and awaits the owner's confirmation. The rule that every update of a protected branch is blocked by default also awaits the owner's confirmation. |
 
 ## Constraints
 
 - hk applies its own templating to step commands and `env` values, so a value that holds `{{` or `{%` cannot be passed.
 - Package contents are immutable once published, so every change needs a new version.
-- The scripts are POSIX `sh` and run under `sh`, `bash`, and `zsh`.
+- The scripts are written for `sh` and run under `sh`, `bash`, and `zsh`. They are not strictly POSIX, because some use utilities such as `ps -ww` and `grep -r --include` (see the README).
 
 ## Alternatives considered
 

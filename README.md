@@ -166,7 +166,7 @@ Keep the step ids shown here. `HK_SKIP_STEPS` and the `Hooks-Skipped` trailer na
 
 The examples in this section and in the Usage section were evaluated once with `pkl eval` on 2026-12-21. The package URI is a placeholder, so the evaluation replaced it with the path of `src/` in this repository. The shape that runs against real git and real hk is the one in `spec/e2e_spec.sh`, which uses the built package.
 
-Two limits of the optional steps with hk 2.15.0 are recorded in the module comment of `src/Hooks.pkl`. hk runs the steps of one hook in parallel unless a step is `exclusive`, and the three `commit-msg` steps that rewrite the message file (`add-config-trailer`, `add-skipped-trailer`, and `add-agent-trailer`) are exclusive, so they never run at the same time as another step of that hook. That rests on the documented meaning of `exclusive`: a real hk run gave one trailer of each kind, but output cannot prove that a race is absent. And when one `pre-push` step fails, hk aborts the others, so a push that breaks two steps shows one message. This was observed in one real hk run with both steps failing, where hk reported `block-fixup-push` as aborted, and it is recorded in the module comment of `src/Hooks.pkl`.
+Two limits of the optional steps with hk 2.15.0 are recorded in the module comment of `src/Hooks.pkl`. hk runs the steps of one hook in parallel unless a step is `exclusive`, and the three `commit-msg` steps that rewrite the message file (`add-config-trailer`, `add-skipped-trailer`, and `add-agent-trailer`) are exclusive, so they never run at the same time as another step of that hook. That rests on the documented meaning of `exclusive`: a real hk run gave one trailer of each kind, but output cannot prove that a race is absent. And when one `pre-push` step fails, hk was seen to abort the other running steps when one failed, in the end-to-end test "blocks a push to main and allows a normal push of a feature branch" in `spec/e2e_spec.sh`, where `block-protected-branch-push` failed. Two simultaneous failures were not observed, so a second failure may go unreported. The module comment of `src/Hooks.pkl` says that hk may show only one of the two messages.
 
 ### Requirements on the machine
 
@@ -220,9 +220,9 @@ Both blocking steps read the command line of the owning `git` process from the p
 `check-community-files` fails a push when a required file is missing or empty.
 
 - **Working tree, not pushed commits.** The step reads the working tree at the repository root, as it is on disk when the hook runs. It does not read the commits that are pushed. A file that exists on disk but is not committed passes. A push with nothing to send is checked like any other push.
-- **Superset across forges.** A file satisfies a requirement when it exists, and is not empty, in any location that any selected forge honours. The default selection is all three forges, and `forges` narrows it. This can pass a file that one forge ignores, and the package accepts that risk so that a repository that is correct for its own forge does not fail.
+- **Superset across forges.** A file satisfies a requirement when it exists, and is not empty, in any location that any selected forge honours. The default selection is all three forges, and `forges` narrows it. This can pass a file that one forge ignores, and the package accepts that risk so that a repository that is correct for its own forge does not fail. The set of directories belongs to the forge, not to the file name, so it applies to every required name, `README` and `LICENSE` included. A file such as `docs/LICENSE`, `.gitlab/README.md`, or `.github/LICENSE` therefore passes, although no forge documents those places (GitLab documents `LICENSE` only at the root, and GitHub states no `LICENSE` location). The choice to read the working tree and to accept this superset awaits the owner's confirmation.
 - **Documented assumption for undocumented locations.** GitLab and Forgejo document no location for `CONTRIBUTING`, `CODE_OF_CONDUCT`, or `SECURITY` (see the tables below). For those names the step accepts the root, `docs`, and the directories of the forge (`.gitlab` for GitLab, and `.forgejo`, `.gitea`, and `.github` for Forgejo). The directory `.github` is accepted whenever `github` or `forgejo` is selected. Setting `forges` to `gitlab` alone rejects a file that exists only in `.github`.
-- **File names.** A name `NAME` is satisfied by a non-empty regular file called `NAME`, `NAME.md`, `NAME.rst`, or `NAME.txt`. Names are case sensitive. A directory with the name does not count, and a symlink to a non-empty file passes.
+- **File names.** A name `NAME` is satisfied by a non-empty regular file called `NAME`, `NAME.md`, `NAME.rst`, or `NAME.txt`. Names are case sensitive only on a case-sensitive file system. On a case-insensitive one, such as the default on macOS, the test for an existing file matches whatever the letter case. A directory with the name does not count, and a symlink to a non-empty file passes.
 - **Inherited names.** A name in `inherited` is skipped, for a repository whose organisation supplies the file. Any other missing name still fails.
 
 The tables below are copied from `docs/hk-behaviour.md`, where the evidence is recorded. Every page was read on 2026-12-21 through a fetch tool that answers from the page text. The column "Stored copy date reported" gives the date of the stored copy that the tool said it used, or "none reported". Absence from the pages read is not proof that a forge ignores a file. Descriptions are paraphrased.
@@ -269,8 +269,8 @@ The tables below are copied from `docs/hk-behaviour.md`, where the evidence is r
 
 `block-protected-branch-push` reads the ref lines that git gives a `pre-push` hook. hk renders them from its `hook_stdin` template value into a step environment variable, which the script reads as data.
 
-- **Every update is blocked, not only a force update.** An update, a creation, and a force update of a protected branch are all blocked unless `allowForcePush` is true. A deletion is blocked unless `allowDelete` is true. The two switches do not cross: `allowForcePush` does not allow a deletion, and `allowDelete` does not allow an update. The option name `allowForcePush` is narrower than its effect, which is to lift every update of a protected branch, and it may be renamed in a later release.
-- **First push.** A first push of `main` to an empty remote creates a protected branch and is blocked by default.
+- **Every update is blocked, not only a force update. The owner has not yet confirmed this rule.** An update, a creation, and a force update of a protected branch are all blocked unless `allowForcePush` is true. A deletion is blocked unless `allowDelete` is true. The two switches do not cross: `allowForcePush` does not allow a deletion, and `allowDelete` does not allow an update. The option name `allowForcePush` is narrower than its effect, which is to lift every update of a protected branch, and the owner has not yet confirmed the name.
+- **First push.** A first push of `main` to an empty remote creates a protected branch and is blocked by default. The owner has not yet confirmed that default.
 - **Patterns.** A pattern is matched against the whole branch name, without `refs/heads/`. `*` matches any run of characters, including `/`, so `release/*` matches `release/1.0/hotfix`. The pattern `*` alone is valid and protects every branch.
 - **Branches only.** Only `refs/heads` is protected. A tag with the name of a protected branch is not.
 - **Remote ref.** The match uses the remote ref, so `git push origin HEAD:refs/heads/main` is recognised.
@@ -281,7 +281,7 @@ The tables below are copied from `docs/hk-behaviour.md`, where the evidence is r
 
 `block-fixup-push` blocks a push that carries a commit whose subject starts with `fixup!`, `squash!`, or `amend!`, or is a work-in-progress marker.
 
-- **Subjects.** The prefixes `fixup!`, `squash!`, and `amend!` are matched on the start of the subject and are case sensitive, as git is. The work-in-progress shapes are `WIP`, `WIP:`, `WIP <text>`, `[WIP]`, and `(WIP)`, in any letter case. A subject such as `wipe the cache` passes, and so do `WIP` followed by a tab and `WIP-1`. These shapes are the implementer's reading of "work in progress", and the owner may want another set.
+- **Subjects.** The prefixes `fixup!`, `squash!`, and `amend!` are matched on the start of the subject and are case sensitive, as git is. The work-in-progress shapes are `WIP`, `WIP:`, `WIP <text>`, `[WIP]`, and `(WIP)`, in any letter case. A subject such as `wipe the cache` passes, and so do `WIP` followed by a tab and `WIP-1`. This set of shapes was chosen during the build, and the owner has not yet confirmed it.
 - **Which commits.** For an update, the commits in the range from the old tip to the new tip. For a new branch, the commits that no remote-tracking ref holds, and with no remote-tracking ref (the first push to an empty remote), the whole history. A deletion and an empty input pass.
 - **Stale remote-tracking refs.** A commit that the remote already holds but that no local remote-tracking ref lists is inspected too. That can block a push for an old commit, and never lets a new one pass.
 - **Failing safe.** A new tip that is not in the repository fails, and an old tip that is not in the repository is handled as a new branch, so that more commits are inspected, never fewer.
@@ -292,21 +292,21 @@ The tables below are copied from `docs/hk-behaviour.md`, where the evidence is r
 
 - **Git version.** It needs git 2.32 or later and fails closed with a clear message on an older git.
 - **Trailer block only.** The trailers come from `git interpret-trailers --parse`, so a `Signed-off-by:` line in the body or in a quote does not count. A folded trailer is unfolded, and the key matches in any letter case.
-- **Merge messages.** A merge message is checked like any other. A merge without a sign-off is rejected, so a workflow that exempts merges must skip the step for merges.
+- **Merge messages.** A merge message is checked like any other. A merge without a sign-off is rejected, so a workflow that exempts merges must skip the step for merges. The owner has not yet confirmed this choice.
 - **`matchAuthor`.** When true, the sign-off must name the author, as `Name <email>` exactly as `git var GIT_AUTHOR_IDENT` reports it, so `git commit --author=...` is honoured. `git commit --signoff` signs as the committer. With a different author and committer, `git commit -s` alone does not satisfy `matchAuthor`, and the sign-off must be added by hand.
-- **Fail-open paths.** The step shares the empty-message check of the trailer steps, so a commit made with `--allow-empty-message` and an empty message, and a message whose cleanup option or template the check cannot read (an unknown cleanup option, or a relative `-t` path with `GIT_PREFIX` unset), are not checked.
+- **Fail-open paths.** The step shares the empty-message check of the trailer steps, so a commit made with `--allow-empty-message` and an empty message, and a message whose cleanup option or template the check cannot read (an unknown or ambiguous cleanup option, or a relative `-t` path with `GIT_PREFIX` unset), are not checked.
 
 ### Agent detection
 
 `add-agent-trailer` and `block-agent-commits` share one detection routine, `agent_detect` in `src/scripts/lib/agents.sh`. It tries three signals in order and reports the first match.
 
 1. **The environment.** The table below lists the variables. Only `CLAUDECODE=1` is vendor documented, by Anthropic. Anthropic also documents that its IDE extensions set `CLAUDECODE` in their integrated terminals, so a human who commits from such a terminal is detected as Claude Code. This was not tested in a real IDE. Every other entry is community listed: a third party names it, and no vendor page read confirms it.
-2. **The process tree.** The step compares the base name of the executable of each ancestor of the step shell with `claude` and `opencode`, the only two names that a vendor page gives. An agent started through an interpreter, for example `node .../cli.js`, shows the interpreter as its executable and is not found.
+2. **The process tree.** The step compares the base name of the first word of the command line of each ancestor of the step shell (`argv[0]` in `/proc/PID/cmdline`, or the command name that `ps` prints where there is no `/proc`) with `claude` and `opencode`, the only two names that a vendor page gives. A process can set its own `argv[0]`, so this signal can be spoofed, and it can miss an agent under another name. An agent started through an interpreter, for example `node .../cli.js`, shows the interpreter as its executable and is not found.
 3. **An existing trailer.** A `Co-Authored-By:`, `Assisted-by:`, or `Generated-by:` trailer (or one under the configured key) that names an agent counts. `add-agent-trailer` uses it to avoid a duplicate. `block-agent-commits` keeps it deliberately: an agent that unsets its variables but writes its own co-author trailer is otherwise not caught.
 
 The trailer value is the agent display name from the table and nothing else: no environment value, command line, path, or model name. The key must be letters, digits, and `-`, not starting with `-`, because git accepts nothing else in a trailer key. A different agent adds a second trailer, because the step uses git's `addIfDifferent` rule, and a trailer that the user wrote is never removed or rewritten.
 
-The variables `AGENT` and `AI_AGENT` are deliberately not read. The sources disagree on which comes first, whether `AGENT` counts, and which values opt out, and no vendor documents either one.
+The variables `AGENT` and `AI_AGENT` are deliberately not read. The sources disagree on which comes first, whether `AGENT` counts, and which values opt out, and no vendor documents either one. The owner has not yet confirmed this choice, or the choice to carry only the executable names `claude` and `opencode`.
 
 Detection can name a human:
 
@@ -339,7 +339,7 @@ Agent table, copied from `docs/hk-behaviour.md`. A variable is labelled vendor d
 ### Hook behaviour with hk
 
 - hk runs the steps of one hook in parallel unless a step is `exclusive`.
-- When one `pre-push` step fails, hk aborts the others, so a push that breaks two steps shows one message.
+- hk was seen to abort the other running steps when one failed, in the end-to-end test "blocks a push to main and allows a normal push of a feature branch" in `spec/e2e_spec.sh`, where `block-protected-branch-push` failed. Two simultaneous failures were not observed, so a second failure may go unreported. The module comment of `src/Hooks.pkl` says that hk may show only one of the two messages.
 - The `pre-push` input was probed over a file path to a local bare repository. A push over SSH or HTTPS was not probed.
 - `Script.load` rejects `{{` and `{%`. It does not reject `{#`, and whether hk treats that as a template marker was not tested. No script holds it.
 
@@ -371,8 +371,8 @@ Agent table, copied from `docs/hk-behaviour.md`. A variable is labelled vendor d
 | The package placeholders are not released values. | A consumer cannot use the package until the owner publishes it. | See the Release checklist. |
 | A push URL with credentials is printed by a block message. | Credentials appear in the hook output. | Not mitigated. Avoid credentials in push URLs. |
 | Agent detection is spoofable, incomplete, and can name a human. | A commit can lack an `Assisted-by:` trailer, carry one wrongly, or be blocked wrongly. | The warning at the top of this document, and the limits under Agent detection. Never use it as an access control. |
-| The community file check accepts a location that a forge ignores, and reads the working tree. | A false pass. | Documented. Narrow `forges`. A server-side check remains necessary. |
-| `block-protected-branch-push` blocks the first push of `main` to an empty remote. | A new repository cannot be pushed with the default options. | Documented. Set `allowForcePush = true` for that push, or skip the step with `HK_SKIP_STEPS`. |
+| The community file check accepts a location that a forge ignores, for every required name, and reads the working tree. | A false pass. The owner has not yet confirmed reading the working tree. | Documented. Narrow `forges`. A server-side check remains necessary. |
+| `block-protected-branch-push` blocks the first push of `main` to an empty remote, and every other update of a protected branch. | A new repository cannot be pushed with the default options. The owner has not yet confirmed this rule. | Documented. Set `allowForcePush = true` for that push, or skip the step with `HK_SKIP_STEPS`. |
 | Forge conventions or agent variable names change. | A false pass, a false block, or silent loss of detection. | The sources and dates are recorded in docs/hk-behaviour.md, the tables are in one place each, and every entry has a test. |
 | `Script.load` does not reject `{#`. | If hk treated it as a template marker, a script containing it would be altered. | No script contains it. Not tested in hk. |
 
