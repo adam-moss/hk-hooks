@@ -2,12 +2,92 @@
 ///
 /// A consumer assigns each mapping to the `steps` of the matching hook in
 /// `hk.pkl`, for example `hooks { ["commit-msg"] { steps = Hooks.commitMsg } }`.
+///
+/// The four mappings `commitMsg`, `postCommit`, `prepareCommitMsg`, and
+/// `prePush` are the steps of the first release, and they are unchanged, so a
+/// consumer of that release sees no change in behavior. The six newer steps
+/// are optional and are never added to them: they live in `optionalCommitMsg`
+/// and `optionalPrePush`, built with the default options, and a consumer
+/// picks the ones it wants by key.
+///
+/// Picking optional steps by key, next to the first release steps:
+///
+/// ```pkl
+/// amends "package://github.com/jdx/hk/releases/download/v2.15.0/hk@2.15.0#/Config.pkl"
+///
+/// import "package://<host>/hk-hooks@<version>#/src/Hooks.pkl"
+///
+/// hooks {
+///   ["commit-msg"] {
+///     steps {
+///       for (id, step in Hooks.commitMsg) { [id] = step }
+///       ["check-signoff"] = Hooks.optionalCommitMsg["check-signoff"]
+///       ["add-agent-trailer"] = Hooks.optionalCommitMsg["add-agent-trailer"]
+///     }
+///   }
+///   ["pre-push"] {
+///     steps {
+///       for (id, step in Hooks.prePush) { [id] = step }
+///       for (id, step in Hooks.optionalPrePush) { [id] = step }
+///     }
+///   }
+/// }
+/// ```
+///
+/// Building a step with other options, through the step function of its
+/// family module and a typed options object from `Options.pkl`. Pkl checks
+/// every value when `hk.pkl` is evaluated:
+///
+/// ```pkl
+/// import "package://<host>/hk-hooks@<version>#/src/CommunityHealth.pkl"
+/// import "package://<host>/hk-hooks@<version>#/src/Trailers.pkl"
+/// import "package://<host>/hk-hooks@<version>#/src/Options.pkl"
+///
+/// hooks {
+///   ["pre-push"] {
+///     steps {
+///       ["block-protected-branch-push"] = CommunityHealth.blockProtectedBranchPush(
+///         new Options.ProtectedBranchOptions { `protected` = List("main", "release/*") })
+///       ["check-community-files"] = CommunityHealth.checkCommunityFiles(
+///         new Options.CommunityFilesOptions { inherited = List("SECURITY"); forges = List("gitlab") })
+///     }
+///   }
+///   ["commit-msg"] {
+///     steps {
+///       ["check-signoff"] = Trailers.checkSignoff(new Options.SignoffOptions { matchAuthor = true })
+///       ["add-agent-trailer"] = Trailers.addAgentTrailer(new Options.AgentTrailerOptions { key = "Generated-by" })
+///     }
+///   }
+/// }
+/// ```
+///
+/// Keep the step ids shown here. `HK_SKIP_STEPS` and the `Hooks-Skipped`
+/// trailer name a step by its id.
+///
+/// Do not select both `add-agent-trailer` and `block-agent-commits`: with an
+/// agent detected, the second blocks every commit that the first would
+/// annotate. For the same reason, copying every entry of `optionalCommitMsg`
+/// with one `for` loop is not useful.
+///
+/// Parallel steps. hk runs the steps of one hook in parallel, except that an
+/// `exclusive` step waits for the steps before it to finish and blocks the
+/// steps after it from starting until it finishes (the `Config.pkl` doc
+/// comment of hk 2.15.0). Every commit-msg step that rewrites the message
+/// file (`add-config-trailer`, `add-skipped-trailer`, and
+/// `add-agent-trailer`) is exclusive, so no two of them, and no rewriting
+/// step and a reading step (`check-signoff`, `block-agent-commits`), run at
+/// the same time. The guarantee rests on that documented meaning: a real hk
+/// run with every rewriting step enabled gave one trailer of each kind
+/// (spec/e2e_spec.sh), but output cannot prove that a race is absent. The
+/// pre-push steps only read, so they run in parallel, and when two of them
+/// fail in one push, hk may show only one of the two messages.
 module Hooks
 
 import "package://github.com/jdx/hk/releases/download/v2.15.0/hk@2.15.0#/Config.pkl" as hk
 import "Trailers.pkl"
 import "SshSigningKey.pkl"
 import "CommunityHealth.pkl"
+import "Options.pkl"
 
 /// Steps for the `commit-msg` hook: the two trailers and the signing key.
 commitMsg: Mapping<String, hk.Step> = new {
@@ -29,4 +109,29 @@ prepareCommitMsg: Mapping<String, hk.Step> = new {
 /// Steps for the `pre-push` hook: the `skip.ci` push option block.
 prePush: Mapping<String, hk.Step> = new {
   ["block-skip-ci-push"] = CommunityHealth.steps["block-skip-ci-push"]
+}
+
+/// Optional steps for the `commit-msg` hook, with the default options:
+/// `check-signoff` requires a `Signed-off-by:` trailer and does not require it
+/// to name the author, `add-agent-trailer` adds an `Assisted-by:` trailer
+/// naming a detected agent, and `block-agent-commits` fails a commit when an
+/// agent is detected. Agent detection is best effort and never proof (see
+/// `Trailers.addAgentTrailer`). Pick entries by key; see the module comment.
+optionalCommitMsg: Mapping<String, hk.Step> = new {
+  ["check-signoff"] = Trailers.checkSignoff(new Options.SignoffOptions {})
+  ["add-agent-trailer"] = Trailers.addAgentTrailer(new Options.AgentTrailerOptions {})
+  ["block-agent-commits"] = Trailers.blockAgentCommits
+}
+
+/// Optional steps for the `pre-push` hook, with the default options:
+/// `check-community-files` requires `README`, `LICENSE`, `CODE_OF_CONDUCT`,
+/// `CONTRIBUTING`, and `SECURITY` in a location of GitHub, GitLab, or
+/// Forgejo, with nothing inherited; `block-protected-branch-push` protects
+/// `main` and `master` and allows neither a force update nor a deletion; and
+/// `block-fixup-push` rejects a `fixup!`, `squash!`, `amend!`, or
+/// work-in-progress commit. Pick entries by key; see the module comment.
+optionalPrePush: Mapping<String, hk.Step> = new {
+  ["check-community-files"] = CommunityHealth.checkCommunityFiles(new Options.CommunityFilesOptions {})
+  ["block-protected-branch-push"] = CommunityHealth.blockProtectedBranchPush(new Options.ProtectedBranchOptions {})
+  ["block-fixup-push"] = CommunityHealth.blockFixupPush
 }
