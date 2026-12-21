@@ -45,6 +45,15 @@ A new commit carries only the new names. A commit that was made before the migra
 3. Run `hk install` to write the git hooks. If pre-commit installed hooks earlier, run `pre-commit uninstall --hook-type commit-msg --hook-type post-commit --hook-type prepare-commit-msg --hook-type pre-push` first, so that the two tools do not both write the same hook files.
 4. Replace any use of `SKIP` to skip a hook. In hk, skip a step by its new step id, for example with the `HK_SKIP_STEPS` environment variable.
 
+## Optional steps
+
+A consumer that already uses hk-hooks, or that follows the steps above, needs no change. The six newer steps (`check-community-files`, `block-protected-branch-push`, `block-fixup-push`, `check-signoff`, `add-agent-trailer`, and `block-agent-commits`) are opt-in. They are not in `Hooks.commitMsg`, `Hooks.postCommit`, `Hooks.prepareCommitMsg`, or `Hooks.prePush`, and the four mappings are unchanged, so an `hk.pkl` that assigns them behaves as before. To use a new step, pick it by key from `Hooks.optionalCommitMsg` or `Hooks.optionalPrePush`, or build it with its option function. The README shows each form and says which defaults apply. Two things to know before you enable one:
+
+- `block-protected-branch-push` blocks every update of `main` and `master` by default, including a plain fast-forward and the first push of a branch to an empty remote, unless `allowForcePush` is true.
+- Select either `add-agent-trailer` or `block-agent-commits`, not both. Agent detection is advisory and never proof.
+
+The old pre-commit hooks had no equivalent of these six steps, so nothing in the mapping tables above changes.
+
 ## Behaviour changes
 
 Each change below is tied to a script or a test. Changes 1 to 5 follow the design of the package and the verified hk behaviour. Changes 6 to 9 are behaviour changes from the original hooks, and each states its reason and its effect. Change 10 adapts the guidance text to hk.
