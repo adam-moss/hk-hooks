@@ -1,0 +1,66 @@
+/// Typed, validated options for the configurable steps.
+///
+/// Each class holds the settings of one step. Pkl checks every value when the
+/// options object is evaluated, before hk sees the step. The settings reach
+/// scripts as data, in `HK_HOOKS_*` environment variables, never as code. The
+/// validation here is defence in depth against injection.
+module Options
+
+/// A file name, trailer key, or branch pattern. The character set excludes
+/// whitespace, quotes, and every shell metacharacter except the glob
+/// character `*`. The match covers the whole string, so a trailing newline
+/// fails too.
+typealias Name = String(matches(Regex("[A-Za-z0-9._/*-]+")))
+
+/// A branch pattern, which may use the glob character `*`.
+typealias Pattern = Name
+
+/// The forges whose community file locations a step knows.
+typealias Forge = "github"|"gitlab"|"forgejo"
+
+/// Settings of the community file check.
+class CommunityFilesOptions {
+  /// The files that must exist. Must not be empty.
+  required: List<Name>(!isEmpty) = List("README", "LICENSE", "CODE_OF_CONDUCT", "CONTRIBUTING", "SECURITY")
+
+  /// The forges whose file locations are searched. Must not be empty.
+  forges: List<Forge>(!isEmpty) = List("github", "gitlab", "forgejo")
+
+  /// Names that are skipped because an organization supplies them.
+  inherited: List<Name> = List()
+}
+
+/// Settings of the protected branch push check.
+class ProtectedBranchOptions {
+  /// The protected branch patterns. Must not be empty.
+  `protected`: List<Pattern>(!isEmpty) = List("main", "master")
+
+  /// Whether a force update of a protected branch is allowed.
+  allowForcePush: Boolean = false
+
+  /// Whether deleting a protected branch is allowed.
+  allowDelete: Boolean = false
+}
+
+/// Settings of the sign-off check.
+class SignoffOptions {
+  /// Whether the `Signed-off-by:` trailer must name the commit author.
+  matchAuthor: Boolean = false
+}
+
+/// Settings of the agent trailer step.
+class AgentTrailerOptions {
+  /// The trailer key that is added.
+  key: Name = "Assisted-by"
+}
+
+/// Returns `values` as one string, separated by single spaces.
+///
+/// Fails evaluation when a value contains whitespace, because the scripts
+/// split the string on whitespace.
+function joinList(values: List<String>): String =
+  let (bad = values.filter((v) -> v.contains(Regex("\\s"))))
+    if (bad.isEmpty)
+      values.join(" ")
+    else
+      throw("Value '\(bad.first)' contains whitespace, which would split it into several values.")

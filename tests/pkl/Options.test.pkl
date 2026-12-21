@@ -1,0 +1,100 @@
+amends "pkl:test"
+
+import "../../src/Options.pkl"
+
+// Forces every property so that a lazy type check failure surfaces. The
+// message must come from a type check, so a missing module or a typing slip
+// in a test cannot pass for a rejection.
+local function rejects(thunk: () -> Any): Boolean =
+  let (message = module.catch(() -> thunk.apply().toString()))
+    message.contains("violated") || message.contains("Expected value of type")
+
+// The hostile values: a space, a newline, a quote, a semicolon, a dollar
+// sign, and a backtick. Each must be refused as a name or a pattern.
+local hostile = Map(
+  "space", "a b",
+  "newline", "a\nb",
+  "trailing newline", "main\n",
+  "quote", "a\"b",
+  "single quote", "a'b",
+  "semicolon", "a;b",
+  "dollar sign", "a$b",
+  "backtick", "a`b",
+  "empty", ""
+)
+
+facts {
+  ["a valid community files object passes"] {
+    new Options.CommunityFilesOptions {
+      required = List("README", "LICENSE.md")
+      forges = List("github", "gitlab", "forgejo")
+      inherited = List("SECURITY")
+    }.required == List("README", "LICENSE.md")
+  }
+  ["community files defaults match the design"] {
+    new Options.CommunityFilesOptions {}.required ==
+      List("README", "LICENSE", "CODE_OF_CONDUCT", "CONTRIBUTING", "SECURITY")
+    new Options.CommunityFilesOptions {}.inherited == List()
+    new Options.CommunityFilesOptions {}.forges == List("github", "gitlab", "forgejo")
+  }
+  ["an empty required list fails"] {
+    rejects(() -> new Options.CommunityFilesOptions { required = List() })
+  }
+  ["an empty forges list fails"] {
+    rejects(() -> new Options.CommunityFilesOptions { forges = List() })
+  }
+  ["an unknown forge fails"] {
+    rejects(() -> new Options.CommunityFilesOptions { forges = List("bitbucket") })
+  }
+  ["an inherited list may be empty"] {
+    new Options.CommunityFilesOptions { inherited = List() }.inherited == List()
+  }
+  ["a valid protected branch object passes"] {
+    new Options.ProtectedBranchOptions {
+      `protected` = List("main", "release/*", "v1.x")
+    }.`protected` == List("main", "release/*", "v1.x")
+  }
+  ["protected branch defaults match the design"] {
+    new Options.ProtectedBranchOptions {}.`protected` == List("main", "master")
+    new Options.ProtectedBranchOptions {}.allowForcePush == false
+    new Options.ProtectedBranchOptions {}.allowDelete == false
+  }
+  ["an empty protected list fails"] {
+    rejects(() -> new Options.ProtectedBranchOptions { `protected` = List() })
+  }
+  ["signoff defaults match the design"] {
+    new Options.SignoffOptions {}.matchAuthor == false
+  }
+  ["signoff accepts matchAuthor"] {
+    new Options.SignoffOptions { matchAuthor = true }.matchAuthor
+  }
+  ["the agent trailer key defaults to Assisted-by"] {
+    new Options.AgentTrailerOptions {}.key == "Assisted-by"
+  }
+  ["joinList joins with single spaces"] {
+    Options.joinList(List("a", "b")) == "a b"
+    Options.joinList(List("only")) == "only"
+    Options.joinList(List()) == ""
+  }
+  ["joinList rejects a value with whitespace"] {
+    module.catch(() -> Options.joinList(List("a", "b c"))).contains("whitespace")
+    module.catch(() -> Options.joinList(List("a\nb"))).contains("whitespace")
+    module.catch(() -> Options.joinList(List("a\tb"))).contains("whitespace")
+  }
+
+  // One fact per hostile value and per option field that takes a name.
+  for (label, value in hostile) {
+    ["a required name with \(label) fails"] {
+      rejects(() -> new Options.CommunityFilesOptions { required = List(value) })
+    }
+    ["an inherited name with \(label) fails"] {
+      rejects(() -> new Options.CommunityFilesOptions { inherited = List(value) })
+    }
+    ["a protected pattern with \(label) fails"] {
+      rejects(() -> new Options.ProtectedBranchOptions { `protected` = List(value) })
+    }
+    ["an agent trailer key with \(label) fails"] {
+      rejects(() -> new Options.AgentTrailerOptions { key = value })
+    }
+  }
+}
