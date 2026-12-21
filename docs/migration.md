@@ -49,7 +49,7 @@ A new commit carries only the new names. A commit that was made before the migra
 
 A consumer that already uses hk-hooks, or that follows the steps above, needs no change. The six newer steps (`check-community-files`, `block-protected-branch-push`, `block-fixup-push`, `check-signoff`, `add-agent-trailer`, and `block-agent-commits`) are opt-in. They are not in `Hooks.commitMsg`, `Hooks.postCommit`, `Hooks.prepareCommitMsg`, or `Hooks.prePush`, and the four mappings are unchanged, so an `hk.pkl` that assigns them behaves as before. To use a new step, pick it by key from `Hooks.optionalCommitMsg` or `Hooks.optionalPrePush`, or build it with its option function. The README shows each form and says which defaults apply. Two things to know before you enable one:
 
-- `block-protected-branch-push` blocks every update of `main` and `master` by default, including a plain fast-forward and the first push of a branch to an empty remote, unless `allowForcePush` is true.
+- `block-protected-branch-push` blocks every update of `main` and `master` by default, including a plain fast-forward and the first push of a branch to an empty remote, unless `allowForcePush` is true. The owner has not yet confirmed this default.
 - Select either `add-agent-trailer` or `block-agent-commits`, not both. Agent detection is advisory and never proof.
 
 The old pre-commit hooks had no equivalent of these six steps, so nothing in the mapping tables above changes.

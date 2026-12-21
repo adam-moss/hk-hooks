@@ -10,7 +10,7 @@ diataxis_type: explanation
 
 ## Status
 
-The direction was accepted by the owner on 2026-12-21, as part of the approved design: record agent involvement with an `Assisted-by` trailer, and add a step that blocks it. Four choices made during the build await the owner's confirmation: not reading `AGENT` and `AI_AGENT`, carrying two executable names, keeping the trailer signal in `block-agent-commits`, and leaving out variables that a human may set. They are listed under Decision.
+The direction was accepted by the owner on 2026-12-21, as part of the approved design: record agent involvement with an `Assisted-by` trailer, and add a step that blocks it. Four choices made during the build await the owner's confirmation: not reading `AGENT` and `AI_AGENT`, carrying two executable names, keeping the trailer signal in `block-agent-commits`, and keeping community listed variables that a human may set. They are listed under Decision.
 
 ## Context
 
@@ -29,7 +29,7 @@ Detection is best effort, and the package says so wherever it matters. `add-agen
 - The environment table is the one in `docs/hk-behaviour.md`, and each entry is labelled vendor documented or community listed. Only `CLAUDECODE=1` is vendor documented.
 - The step prints only a display name that is fixed in the script. It never prints an environment value, a command line, a path, or a trailer value, and it never evaluates one. A presence test uses `${VAR:+x}`, so a credential-like variable is never expanded.
 - `AGENT` and `AI_AGENT` are not read, because the sources disagree and a reading would be a policy that the sources do not support. This awaits the owner.
-- The process tree compares the base name of each ancestor of the step shell with `claude` and `opencode` only. This awaits the owner.
+- The process tree compares the base name of the first word of the command line of each ancestor of the step shell (`argv[0]`, which a process can set, so the signal is spoofable both ways) with `claude` and `opencode` only. This awaits the owner.
 - `REPL_ID`, which a source calls a weak signal that every Replit workspace has, and the Devin marker, which is a file and not a variable, are not used.
 - The trailer signal stays in `block-agent-commits`. An agent that unsets its variables but writes its own `Co-Authored-By:` trailer would otherwise pass. The cost is that a human co-author named like a single-word agent, or whose first name is Claude, is blocked. This awaits the owner.
 - Community listed variables that a human may set, for example `COPILOT_GITHUB_TOKEN`, are kept, and the limit is documented. This awaits the owner.
@@ -65,7 +65,7 @@ Detection is best effort, and the package says so wherever it matters. `add-agen
 
 ## Constraints
 
-- The scripts are POSIX `sh` and run under `sh`, `bash`, and `zsh`. They need git 2.32 or later to read existing trailers.
+- The scripts are written for `sh` and run under `sh`, `bash`, and `zsh`. They are not strictly POSIX, because the process tree code uses `ps -ww` (see the README). They need git 2.32 or later to read existing trailers.
 - The process tree needs `/proc` or `ps`, and under `ps` the executable name can be truncated.
 - The scripts call no network service and read no file chosen by the environment.
 - Package contents are immutable once published.
