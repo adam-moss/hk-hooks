@@ -12,6 +12,12 @@
 #
 # 1. The environment (agent_from_env). The table is the "Agent table" in
 #    docs/hk-behaviour.md. Only CLAUDECODE=1 is vendor documented (Anthropic).
+#    Known false positive of that signal: the same vendor page, as recorded
+#    in docs/hk-behaviour.md, says that the Claude Code IDE extensions also
+#    set CLAUDECODE in their integrated terminals. A human who runs
+#    `git commit` in such a terminal is then detected as Claude Code. This
+#    was not tested in a real IDE, and the script cannot tell the two cases
+#    apart.
 #    Every other variable is community listed: third-party detection
 #    libraries name it, and no vendor page read confirms it. A community
 #    listed variable counts when it is set and not empty, whatever its value,
@@ -39,15 +45,18 @@
 #    value matches when, with any `<email>` part removed and in any letter
 #    case, it equals a display name, or, for Claude Code only, when its first
 #    word is Claude (as in `Claude Opus 5.5 <noreply@anthropic.com>`). Limit:
-#    a human co-author whose first name is Claude is read as Claude Code.
+#    a human co-author whose first name is Claude is read as Claude Code, and
+#    one whose whole name is a single-word table name (Amp, Pi, Goose,
+#    Cursor, Augment, Cline, Codex, Antigravity, OpenCode) as that agent.
 #
 # Privacy and safety. Only a display name hard-coded in this file is ever
 # printed. An environment value is never printed, executed, stored, or used
 # as a path. A presence test uses ${VAR:+x}, which expands to x and never to
 # the value, so the value of a credential-like variable
-# (COPILOT_GITHUB_TOKEN) is never expanded. Only CLAUDECODE and CURSOR_EXTENSION_HOST_ROLE are compared with a
-# fixed value. A command line or path from the process tree is compared and
-# never printed. A trailer value is compared and never printed.
+# (COPILOT_GITHUB_TOKEN) is never expanded. Only CLAUDECODE and
+# CURSOR_EXTENSION_HOST_ROLE are compared with a fixed value. A command line
+# or path from the process tree is compared and never printed. A trailer
+# value is compared and never printed.
 
 # agent_from_env: print the display name of the first table entry whose
 # variable is set, or return 1. The variables are fixed names, so no value is

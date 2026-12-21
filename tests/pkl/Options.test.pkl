@@ -71,6 +71,26 @@ facts {
   ["the agent trailer key defaults to Assisted-by"] {
     new Options.AgentTrailerOptions {}.key == "Assisted-by"
   }
+  ["the agent trailer key accepts the trailer keys git accepts"] {
+    new Options.AgentTrailerOptions { key = "Assisted-by" }.key == "Assisted-by"
+    new Options.AgentTrailerOptions { key = "Generated-by" }.key == "Generated-by"
+    new Options.AgentTrailerOptions { key = "X-Agent2" }.key == "X-Agent2"
+  }
+  // git accepts only letters, digits, and - in a trailer key. A key with any
+  // other Name character makes git write a line that is not a trailer.
+  for (label, value in Map(
+    "underscore", "X_Agent",
+    "dot", "X.Agent",
+    "slash", "a/b",
+    "star", "x*",
+    "leading dash", "-x",
+    "trailing newline", "Assisted-by\n",
+    "empty", ""
+  )) {
+    ["an agent trailer key with \(label) is not a git trailer key and fails"] {
+      rejects(() -> new Options.AgentTrailerOptions { key = value })
+    }
+  }
   ["joinList joins with single spaces"] {
     Options.joinList(List("a", "b")) == "a b"
     Options.joinList(List("only")) == "only"

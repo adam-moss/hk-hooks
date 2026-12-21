@@ -92,6 +92,7 @@ The six steps need settings that the existing steps do not, for example the prot
 Validation rules, enforced by Pkl before hk sees the step:
 
 - Names and branch patterns match `^[A-Za-z0-9._/*-]+$`.
+- The agent trailer key matches `^[A-Za-z0-9][A-Za-z0-9-]*$`, because git accepts only letters, digits, and `-` in a trailer key. It is checked again by the script.
 - Lists are non-empty where a step needs a value.
 - `forges` contains only `github`, `gitlab`, and `forgejo`.
 

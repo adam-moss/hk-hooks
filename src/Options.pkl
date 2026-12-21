@@ -15,6 +15,13 @@ typealias Name = String(matches(Regex("[A-Za-z0-9._/*-]+")))
 /// A branch pattern, which may use the glob character `*`.
 typealias Pattern = Name
 
+/// A git trailer key. git accepts only letters, digits, and `-` in a trailer
+/// key, so this is narrower than `Name`: a key holding `.`, `_`, `/`, or `*`
+/// would make git write a line that is not a trailer. The key must not start
+/// with `-`. The match covers the whole string, so a trailing newline fails
+/// too.
+typealias TrailerKey = String(matches(Regex("[A-Za-z0-9][A-Za-z0-9-]*")))
+
 /// The forges whose community file locations a step knows.
 typealias Forge = "github"|"gitlab"|"forgejo"
 
@@ -50,8 +57,9 @@ class SignoffOptions {
 
 /// Settings of the agent trailer step.
 class AgentTrailerOptions {
-  /// The trailer key that is added.
-  key: Name = "Assisted-by"
+  /// The trailer key that is added. Letters, digits, and `-` only, not
+  /// starting with `-`.
+  key: TrailerKey = "Assisted-by"
 }
 
 /// Returns `values` as one string, separated by single spaces.

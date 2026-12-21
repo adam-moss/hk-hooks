@@ -68,9 +68,16 @@ local agents: String = Script.load("scripts/lib/agents.sh")
 /// The step rewrites the message file, so it is exclusive, like the other
 /// trailer steps. Both values reach the script as data in the step
 /// environment, the message file in `HK_HOOKS_MESSAGE_FILE` and the key in
-/// `HK_HOOKS_TRAILER_KEY`, which Pkl has validated as an `Options.Name`. The
-/// command is a title comment, the process-tree functions, the agent table,
-/// and the script text, and it holds neither value.
+/// `HK_HOOKS_TRAILER_KEY`, which Pkl has validated as an
+/// `Options.TrailerKey`. The command is a title comment, the process-tree
+/// functions, the agent table, and the script text, and it holds neither
+/// value.
+///
+/// Detection is best effort and never proof. Known false positive:
+/// Anthropic documents that the Claude Code IDE extensions also set
+/// `CLAUDECODE` in their integrated terminals, so a commit typed by a human
+/// in such a terminal gets `Assisted-by: Claude Code`. This was not tested in
+/// a real IDE.
 function addAgentTrailer(options: Options.AgentTrailerOptions): hk.Step = new {
   exclusive = true
   check = "# add-agent-trailer: adds a trailer naming a detected AI coding agent\n"
@@ -84,6 +91,17 @@ function addAgentTrailer(options: Options.AgentTrailerOptions): hk.Step = new {
 /// The commit-msg step that fails a commit when an AI coding agent is
 /// detected, with the same detection as `addAgentTrailer`. Detection is best
 /// effort, so this is a convenience and not an access control.
+///
+/// It can block a human. Anthropic documents that the Claude Code IDE
+/// extensions also set `CLAUDECODE` in their integrated terminals, so a
+/// commit typed by a human in such a terminal is blocked (not tested in a
+/// real IDE). The trailer signal reads a co-author trailer whose first word
+/// is `Claude`, or whose name is exactly a single-word table name such as
+/// `Amp`, `Pi`, `Goose`, `Cursor`, or `Augment`, as that agent, so a human
+/// co-author with exactly that name is blocked too. The trailer signal is
+/// kept so that an agent that unsets its variables but writes its own
+/// co-author trailer is still caught; `HK_SKIP_STEPS=block-agent-commits`
+/// resolves a false positive.
 ///
 /// The step only reads the message file, so it is not exclusive.
 blockAgentCommits: hk.Step = new {
