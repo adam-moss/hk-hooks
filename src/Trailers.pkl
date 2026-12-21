@@ -1,8 +1,10 @@
-/// The commit-msg steps that add the Hooks-Config and Hooks-Skipped trailers.
+/// The commit-msg steps that add the Hooks-Config and Hooks-Skipped trailers,
+/// and the commit-msg step that checks for a Signed-off-by trailer.
 module Trailers
 
 import "package://github.com/jdx/hk/releases/download/v2.15.0/hk@2.15.0#/Config.pkl" as hk
 import "Script.pkl"
+import "Options.pkl"
 
 /// Prepares the script's first argument. hk renders the message file path
 /// relative to the repository root, which is the working directory of the
@@ -31,5 +33,25 @@ steps: Mapping<String, hk.Step> = new {
     exclusive = true
     env { ["HK_HOOKS_MESSAGE_FILE"] = "{{commit_msg_file}}" }
     check = argument + processTree + Script.load("scripts/add-skipped-trailer.sh")
+  }
+}
+
+/// The commit-msg step that fails when the message has no `Signed-off-by:`
+/// trailer, or, with `matchAuthor`, no such trailer that names the commit
+/// author.
+///
+/// The step only reads the message file, so unlike the two trailer steps it
+/// is not exclusive: no other step can lose an update because of it. Both
+/// values reach the script as data in the step environment, the message file
+/// in `HK_HOOKS_MESSAGE_FILE` and the option in `HK_HOOKS_MATCH_AUTHOR`, which
+/// is `true` or `false`. The command is a title comment, the process-tree
+/// functions (for the abandoned-message check), and the script text, and it
+/// holds neither value.
+function checkSignoff(options: Options.SignoffOptions): hk.Step = new {
+  check = "# check-signoff: fails a commit message that has no Signed-off-by trailer\n"
+    + processTree + Script.load("scripts/check-signoff.sh")
+  env {
+    ["HK_HOOKS_MESSAGE_FILE"] = "{{commit_msg_file}}"
+    ["HK_HOOKS_MATCH_AUTHOR"] = options.matchAuthor.toString()
   }
 }
