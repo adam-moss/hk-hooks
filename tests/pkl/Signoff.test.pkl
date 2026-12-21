@@ -1,0 +1,42 @@
+amends "pkl:test"
+
+import "../../src/Trailers.pkl"
+import "../../src/Options.pkl"
+
+local function scriptText(path: String): String = read("../../src/scripts/\(path)").text
+
+local defaultStep = Trailers.checkSignoff(new Options.SignoffOptions {})
+local matchStep = Trailers.checkSignoff(new Options.SignoffOptions { matchAuthor = true })
+
+facts {
+  ["the default step does not require the author to match"] {
+    defaultStep.env.toMap() == Map(
+      "HK_HOOKS_MESSAGE_FILE", "{{commit_msg_file}}",
+      "HK_HOOKS_MATCH_AUTHOR", "false"
+    )
+  }
+  ["matchAuthor reaches the script as data"] {
+    matchStep.env.toMap() == Map(
+      "HK_HOOKS_MESSAGE_FILE", "{{commit_msg_file}}",
+      "HK_HOOKS_MATCH_AUTHOR", "true"
+    )
+  }
+  ["the command is a title line, the process-tree functions, then the script"] {
+    defaultStep.check ==
+      "# check-signoff: fails a commit message that has no Signed-off-by trailer\n"
+      + scriptText("lib/process-tree.sh") + scriptText("check-signoff.sh")
+    matchStep.check == defaultStep.check
+  }
+  ["the command and the script hold no template marker"] {
+    !(defaultStep.check as String).contains("{{")
+    !(defaultStep.check as String).contains("{%")
+    !scriptText("check-signoff.sh").contains("{{")
+    !scriptText("check-signoff.sh").contains("{%")
+  }
+  ["the step only reads the message file, so it is not exclusive"] {
+    defaultStep.exclusive == false
+  }
+  ["the step is not one of the exclusive rewriting steps"] {
+    !Trailers.steps.containsKey("check-signoff")
+  }
+}

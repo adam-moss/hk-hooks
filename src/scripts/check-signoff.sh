@@ -1,0 +1,85 @@
+#!/bin/sh
+# Fails a commit message that has no Signed-off-by trailer. The message file
+# is named by HK_HOOKS_MESSAGE_FILE and is only read, never changed.
+#
+# HK_HOOKS_MATCH_AUTHOR is true or false. When it is true, a sign-off must
+# also name the commit author, as `Name <email>` exactly as git reports the
+# author identity (`git var GIT_AUTHOR_IDENT`, which honors GIT_AUTHOR_NAME,
+# GIT_AUTHOR_EMAIL, user.name, and user.email). The identity and the trailer
+# values are compared as data and are never evaluated. An amend that keeps
+# an earlier author is compared with the identity git reports now, not with
+# the earlier author.
+#
+# The trailers come from `git interpret-trailers --parse`, so only the
+# trailer block at the end of the message counts. A folded trailer is
+# unfolded by git, the key is matched in any letter case, and trailing
+# whitespace is ignored. A Signed-off-by: line in the body or in a quote does
+# not count. A message with no final newline, which is how git writes
+# MERGE_MSG, is read as if it had one.
+#
+# An abandoned message is left alone. When git would abort the commit because
+# the message is empty, failing here would only add a second error to
+# git's own. git_message_is_empty (lib/process-tree.sh, which the step command
+# puts in front of this script) applies git's own rules, including that a
+# message holding nothing but Signed-off-by: lines is empty.
+set -eu
+
+msg_file=${HK_HOOKS_MESSAGE_FILE:?check-signoff: HK_HOOKS_MESSAGE_FILE is not set}
+match_author=${HK_HOOKS_MATCH_AUTHOR:-false}
+case $match_author in
+  true | false) ;;
+  *)
+    echo "check-signoff: HK_HOOKS_MATCH_AUTHOR must be true or false" >&2
+    exit 1
+    ;;
+esac
+[ -f "$msg_file" ] || { echo "check-signoff: no such message file" >&2; exit 1; }
+
+if git_message_is_empty "$msg_file"; then exit 0; fi
+
+author=
+if [ "$match_author" = true ]; then
+  author=$(git var GIT_AUTHOR_IDENT) || {
+    echo "check-signoff: git could not report the author identity" >&2
+    exit 1
+  }
+  # Drop the timestamp and the time zone, which end the identity line.
+  author=${author% *}
+  author=${author% *}
+fi
+
+# The file is read through a pipe, so a missing final newline is added to the
+# copy that git reads and not to the file.
+trailers=$({
+  cat "$msg_file"
+  if [ -n "$(tail -c 1 "$msg_file")" ]; then printf '\n'; fi
+} | git interpret-trailers --parse)
+
+found=no
+while IFS= read -r line; do
+  key=${line%%:*}
+  [ "$key" != "$line" ] || continue
+  key=${key%"${key##*[![:space:]]}"}
+  case $key in
+    [Ss][Ii][Gg][Nn][Ee][Dd]-[Oo][Ff][Ff]-[Bb][Yy]) ;;
+    *) continue ;;
+  esac
+  value=${line#*:}
+  value=${value#"${value%%[![:space:]]*}"}
+  value=${value%"${value##*[![:space:]]}"}
+  if [ "$match_author" = false ] || [ "$value" = "$author" ]; then
+    found=yes
+    break
+  fi
+done <<EOF_TRAILERS
+$trailers
+EOF_TRAILERS
+
+if [ "$found" = yes ]; then exit 0; fi
+
+if [ "$match_author" = true ]; then
+  printf 'check-signoff: no Signed-off-by trailer names the commit author (%s). Add one with git commit --signoff, or skip this step with HK_SKIP_STEPS=check-signoff.\n' "$author" >&2
+else
+  echo "check-signoff: the commit message has no Signed-off-by trailer. Add one with git commit --signoff (-s), or skip this step with HK_SKIP_STEPS=check-signoff." >&2
+fi
+exit 1
