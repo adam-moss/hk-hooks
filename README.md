@@ -62,7 +62,7 @@ To use only some steps, select them by key instead of assigning the whole mappin
 
 The scripts run under `sh`. They use utilities that Linux and macOS provide, and not all of them are strictly POSIX: the signing key steps use `grep -r --include`, and the `ps` fallback of the blocking steps uses `ps -ww`. They also need the following tools.
 
-- `git`, for every step.
+- `git`, for every step. `check-signoff` needs git 2.32 or later (`git interpret-trailers --parse`) and fails with a message on an older git.
 - `hk` on `PATH`, for `add-skipped-trailer`, which runs `hk config get skip_steps`.
 - `sha256sum` or `shasum`, for `add-config-trailer`.
 - `ssh-add`, for the two signing key steps.
