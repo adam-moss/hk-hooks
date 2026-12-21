@@ -41,10 +41,10 @@ prepare() {
 cleanup() { rm -rf "$P_REPO" "$P_BARE"; }
 
 # g <git args>: git in the repository, with nothing waiting for an editor.
-g() { GIT_EDITOR=true GIT_SEQUENCE_EDITOR=true git -C "$P_REPO" "$@"; }
+g() { require_scratch_repo "$P_REPO"; GIT_EDITOR=true GIT_SEQUENCE_EDITOR=true git -C "$P_REPO" "$@"; }
 
-commits() { git -C "$P_REPO" rev-list --count HEAD 2>/dev/null || echo 0; }
-head_sha() { git -C "$P_REPO" rev-parse --verify -q HEAD || echo none; }
+commits() { require_scratch_repo "$P_REPO"; git -C "$P_REPO" rev-list --count HEAD 2>/dev/null || echo 0; }
+head_sha() { require_scratch_repo "$P_REPO"; git -C "$P_REPO" rev-parse --verify -q HEAD || echo none; }
 stage() { echo "$1" >>"$P_REPO/a.txt"; g add a.txt; }
 
 # ---- commit -------------------------------------------------------------

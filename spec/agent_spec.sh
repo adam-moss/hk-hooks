@@ -101,9 +101,9 @@ run_step() {
     run_hook -o errexit -c "$(cat "$AG_DIR/$1.sh")" </dev/null)
 }
 
-g() { GIT_EDITOR=${ED:-true} GIT_SEQUENCE_EDITOR=${SEQ:-true} git -C "$AG_REPO" "$@"; }
-count() { git -C "$AG_REPO" rev-list --count HEAD 2>/dev/null || echo 0; }
-parsed_of() { git -C "$AG_REPO" log -1 --format=%B "$1" | git interpret-trailers --parse; }
+g() { require_scratch_repo "$AG_REPO"; GIT_EDITOR=${ED:-true} GIT_SEQUENCE_EDITOR=${SEQ:-true} git -C "$AG_REPO" "$@"; }
+count() { require_scratch_repo "$AG_REPO"; git -C "$AG_REPO" rev-list --count HEAD 2>/dev/null || echo 0; }
+parsed_of() { require_scratch_repo "$AG_REPO"; git -C "$AG_REPO" log -1 --format=%B "$1" | git interpret-trailers --parse; }
 # key_count <rev> <exact trailer line>: how often git parses that trailer.
 key_count() { parsed_of "$1" | grep -c -x -F -- "$2" || true; }
 

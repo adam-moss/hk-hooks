@@ -150,7 +150,7 @@ PKL
 }
 
 # g <git args>: git in the repository, with nothing waiting for an editor.
-g() { git -C "$E2E_REPO" "$@"; }
+g() { require_scratch_repo "$E2E_REPO"; git -C "$E2E_REPO" "$@"; }
 
 # trailers <rev>: the number of Hooks-Config trailer lines in the commit.
 trailers() {

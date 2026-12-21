@@ -47,7 +47,7 @@ Z64=0000000000000000000000000000000000000000000000000000000000000000
 HOSTILE='x$(touch${IFS}PWNED)`touch${IFS}PWNED2`;a&b|c"d'"'"'e'
 
 # g <git args>: git in the repository, with nothing waiting for an editor.
-g() { GIT_EDITOR=true git -C "$P_REPO" "$@"; }
+g() { require_scratch_repo "$P_REPO"; GIT_EDITOR=true git -C "$P_REPO" "$@"; }
 
 prepare() {
   P_REPO=$(new_repo)
@@ -59,7 +59,7 @@ cleanup() { rm -rf "$P_REPO" "$P_BARE" "$P_WORK"; }
 
 # commit <subject>: an empty commit on the current branch.
 commit() { g commit --quiet --allow-empty -m "$1"; }
-sha() { git -C "$P_REPO" rev-parse "$1"; }
+sha() { require_scratch_repo "$P_REPO"; git -C "$P_REPO" rev-parse "$1"; }
 
 # history: main holds C1 and C2, and side forks from C1 with SIDE, so that
 # SIDE is not a descendant of C2.
@@ -998,7 +998,7 @@ Describe 'real git push through a hook that passes the ref lines in the environm
     install_push_hook
   }
 
-  remote_sha() { git -C "$P_BARE" rev-parse --verify -q "$1" 2>/dev/null || echo none; }
+  remote_sha() { require_scratch_repo "$P_REPO"; git -C "$P_BARE" rev-parse --verify -q "$1" 2>/dev/null || echo none; }
 
   # outcome <remote ref> <git push args>: blocked when the push failed and the
   # remote ref did not change, allowed when it succeeded and the ref changed.
@@ -1129,7 +1129,7 @@ HKPKL
     ( cd "$P_REPO" && hk install >/dev/null 2>&1 ) || return 1
   }
 
-  remote_sha() { git -C "$P_BARE" rev-parse --verify -q "$1" 2>/dev/null || echo none; }
+  remote_sha() { require_scratch_repo "$P_REPO"; git -C "$P_BARE" rev-parse --verify -q "$1" 2>/dev/null || echo none; }
 
   outcome() {
     oc_ref=$1; shift
