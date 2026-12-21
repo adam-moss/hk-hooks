@@ -1,6 +1,12 @@
 amends "pkl:test"
 
 import "../../src/Hooks.pkl"
+import "../../src/Trailers.pkl"
+import "../../src/SshSigningKey.pkl"
+import "../../src/CommunityHealth.pkl"
+import "../../src/Options.pkl"
+
+local optionalSteps = Hooks.optionalCommitMsg.toMap() + Hooks.optionalPrePush.toMap()
 
 facts {
   ["commitMsg holds the three commit-msg steps"] {
@@ -14,5 +20,71 @@ facts {
   }
   ["prePush holds the skip-ci block"] {
     Hooks.prePush.keys == Set("block-skip-ci-push")
+  }
+  ["the existing mappings hold the family steps unchanged"] {
+    Hooks.commitMsg["add-config-trailer"] == Trailers.steps["add-config-trailer"]
+    Hooks.commitMsg["add-skipped-trailer"] == Trailers.steps["add-skipped-trailer"]
+    Hooks.commitMsg["add-ssh-signing-key"] == SshSigningKey.steps["add-ssh-signing-key"]
+    Hooks.postCommit["remove-ssh-signing-key"] == SshSigningKey.steps["remove-ssh-signing-key"]
+    Hooks.prepareCommitMsg["block-no-verify"] == CommunityHealth.steps["block-no-verify"]
+    Hooks.prePush["block-skip-ci-push"] == CommunityHealth.steps["block-skip-ci-push"]
+  }
+  ["the existing mappings hold none of the optional steps"] {
+    Hooks.commitMsg.keys.intersect(optionalSteps.keys).isEmpty
+    Hooks.prePush.keys.intersect(optionalSteps.keys).isEmpty
+  }
+  ["optionalCommitMsg holds the three optional commit-msg steps"] {
+    Hooks.optionalCommitMsg.keys == Set("check-signoff", "add-agent-trailer", "block-agent-commits")
+  }
+  ["optionalPrePush holds the three optional pre-push steps"] {
+    Hooks.optionalPrePush.keys == Set("check-community-files", "block-protected-branch-push", "block-fixup-push")
+  }
+  ["the optional steps are the step functions with the default options"] {
+    Hooks.optionalCommitMsg["check-signoff"] == Trailers.checkSignoff(new Options.SignoffOptions {})
+    Hooks.optionalCommitMsg["add-agent-trailer"] == Trailers.addAgentTrailer(new Options.AgentTrailerOptions {})
+    Hooks.optionalCommitMsg["block-agent-commits"] == Trailers.blockAgentCommits
+    Hooks.optionalPrePush["check-community-files"] == CommunityHealth.checkCommunityFiles(new Options.CommunityFilesOptions {})
+    Hooks.optionalPrePush["block-protected-branch-push"] == CommunityHealth.blockProtectedBranchPush(new Options.ProtectedBranchOptions {})
+    Hooks.optionalPrePush["block-fixup-push"] == CommunityHealth.blockFixupPush
+  }
+  ["check-community-files requires the five design files on all three forges with nothing inherited"] {
+    Hooks.optionalPrePush["check-community-files"].env.toMap() == Map(
+      "HK_HOOKS_REQUIRED", "README LICENSE CODE_OF_CONDUCT CONTRIBUTING SECURITY",
+      "HK_HOOKS_FORGES", "github gitlab forgejo",
+      "HK_HOOKS_INHERITED", ""
+    )
+  }
+  ["block-protected-branch-push protects main and master and allows no force update or deletion"] {
+    Hooks.optionalPrePush["block-protected-branch-push"].env.toMap() == Map(
+      "HK_HOOKS_REFS", "{{hook_stdin}}",
+      "HK_HOOKS_PROTECTED", "main master",
+      "HK_HOOKS_ALLOW_FORCE", "false",
+      "HK_HOOKS_ALLOW_DELETE", "false"
+    )
+  }
+  ["check-signoff does not require the author to match"] {
+    Hooks.optionalCommitMsg["check-signoff"].env["HK_HOOKS_MATCH_AUTHOR"] == "false"
+  }
+  ["add-agent-trailer uses the key Assisted-by"] {
+    Hooks.optionalCommitMsg["add-agent-trailer"].env["HK_HOOKS_TRAILER_KEY"] == "Assisted-by"
+  }
+  ["every commit-msg step that rewrites the message file is exclusive"] {
+    Hooks.commitMsg["add-config-trailer"].exclusive
+    Hooks.commitMsg["add-skipped-trailer"].exclusive
+    Hooks.optionalCommitMsg["add-agent-trailer"].exclusive
+  }
+  ["the commit-msg steps that only read the message file are not exclusive"] {
+    !Hooks.optionalCommitMsg["check-signoff"].exclusive
+    !Hooks.optionalCommitMsg["block-agent-commits"].exclusive
+  }
+  ["the optional pre-push steps only read, so none is exclusive"] {
+    Hooks.optionalPrePush.toMap().values.every((s) -> !s.exclusive)
+  }
+  ["a consumer can build a step with its own options through the step functions"] {
+    CommunityHealth.blockProtectedBranchPush(new Options.ProtectedBranchOptions {
+      `protected` = List("main", "release/*")
+    }).env["HK_HOOKS_PROTECTED"] == "main release/*"
+    Trailers.addAgentTrailer(new Options.AgentTrailerOptions { key = "Generated-by" })
+      .env["HK_HOOKS_TRAILER_KEY"] == "Generated-by"
   }
 }

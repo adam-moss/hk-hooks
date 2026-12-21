@@ -482,3 +482,299 @@ Describe 'end to end through real hk'
     The line 2 of output should eq 'edited: rc=0 subject=Subject line parsed=1'
   End
 End
+
+# ---- the optional steps through real hk ------------------------------------
+#
+# These examples wire the optional steps of Hooks.pkl (optionalCommitMsg and
+# optionalPrePush), and one step built with other options through its step
+# function, into hk.pkl in the way the Hooks.pkl module comment shows, and
+# run real git and real hk 2.15.0 against a bare remote.
+#
+# The spec may itself run inside an agent: Claude Code sets CLAUDECODE=1 and
+# is an ancestor process of the spec. A command that must see no agent runs
+# through no_agent, which removes every agent variable and detaches the
+# command with `setsid -f`, so that its parent becomes process 1 and no agent
+# executable is among the ancestors of the hook. The examples that need it
+# are skipped when setsid is not installed.
+
+# Every variable of the agent table in lib/agents.sh, and the generic ones
+# that it deliberately does not use (the same list as spec/agent_spec.sh).
+E2E_AGENT_VARS='CLAUDECODE CLAUDE_CODE CLAUDE_CODE_IS_COWORK CODEX_SANDBOX CODEX_CI
+CODEX_THREAD_ID CURSOR_AGENT CURSOR_TRACE_ID CURSOR_EXTENSION_HOST_ROLE
+GEMINI_CLI OPENCODE OPENCODE_CLIENT ANTIGRAVITY_AGENT AUGMENT_AGENT
+AMP_CURRENT_THREAD_ID CLINE_ACTIVE GOOSE_TERMINAL COPILOT_MODEL
+COPILOT_ALLOW_ALL COPILOT_GITHUB_TOKEN COPILOT_CLI PI_CODING_AGENT QWEN_CODE
+REPL_ID AGENT AI_AGENT'
+
+# The commit-msg and pre-push steps of the first release, as a consumer
+# copies them into a steps body.
+E2E_RELEASE_COMMIT_MSG='      for (id, step in Hooks.commitMsg) { [id] = step }'
+E2E_RELEASE_PRE_PUSH='      for (id, step in Hooks.prePush) { [id] = step }'
+
+# optional_hk <commit-msg steps body> <pre-push steps body>: replace hk.pkl
+# with one that imports the packaged modules and uses the given step bodies,
+# keep the first release steps of the two other hooks, and install again.
+optional_hk() {
+  cat >"$E2E_REPO/hk.pkl" <<PKL
+amends "package://github.com/jdx/hk/releases/download/v2.15.0/hk@2.15.0#/Config.pkl"
+
+import "$E2E_URI#/src/Hooks.pkl"
+import "$E2E_URI#/src/CommunityHealth.pkl"
+import "$E2E_URI#/src/Options.pkl"
+
+hooks {
+  ["commit-msg"] {
+    steps {
+$1
+    }
+  }
+  ["post-commit"] { steps = Hooks.postCommit }
+  ["prepare-commit-msg"] { steps = Hooks.prepareCommitMsg }
+  ["pre-push"] {
+    steps {
+$2
+    }
+  }
+}
+PKL
+  install_hooks "$E2E_REPO" "$E2E_ROOT/install.log"
+}
+
+# claude <git args>: git in the repository with CLAUDECODE=1, in a subshell.
+claude() { (CLAUDECODE=1; export CLAUDECODE; g "$@"); }
+
+# no_setsid: succeed when setsid is not installed.
+no_setsid() { ! command -v setsid >/dev/null 2>&1; }
+
+# no_agent <git args>: git in the repository with no agent variable and no
+# agent ancestor. The detached shell removes the variables, runs git, and
+# writes the exit status to a file, which this function waits for (at most
+# 120 seconds). The exit status of git is returned. Assumption: `sleep`
+# accepts a fraction of a second, as GNU coreutils does; POSIX does not
+# require it. `setsid -f` is from util-linux.
+no_agent() {
+  require_scratch_repo "$E2E_REPO"
+  na_rc="$E2E_ROOT/no-agent.rc"
+  rm -f "$na_rc" "$na_rc.tmp"
+  E2E_UNSET=$E2E_AGENT_VARS setsid -f sh -c '
+    for v in $E2E_UNSET; do unset "$v"; done
+    unset E2E_UNSET
+    r=$1; f=$2; shift 2
+    git -C "$r" "$@"
+    echo $? >"$f.tmp" && mv "$f.tmp" "$f"
+  ' sh "$E2E_REPO" "$na_rc" "$@"
+  na_i=0
+  while [ ! -f "$na_rc" ]; do
+    na_i=$((na_i + 1))
+    [ "$na_i" -le 1200 ] || { echo "no_agent: git did not finish" >&2; return 1; }
+    sleep 0.1
+  done
+  return "$(cat "$na_rc")"
+}
+
+# count <rev> <key>: the number of trailers with the key that git itself finds
+# in the trailer block of the commit message.
+count() {
+  git -C "$E2E_REPO" log -1 --format=%B "$1" | git interpret-trailers --parse | grep -c "^$2:" || true
+}
+
+# commits: the number of commits on HEAD, 0 before the first.
+commits() { git -C "$E2E_REPO" rev-list --count HEAD 2>/dev/null || echo 0; }
+
+# on_remote <branch>: present or absent, for a branch of the bare remote.
+on_remote() {
+  if git -C "$E2E_BARE" rev-parse --verify -q "refs/heads/$1" >/dev/null; then echo present; else echo absent; fi
+}
+
+# shown <text> <log>: yes when the log holds the text, no otherwise. hk
+# prints the output of a failed step more than once, so a count of lines would
+# depend on hk's output format.
+shown() { if grep -q -F -e "$1" "$2"; then echo yes; else echo no; fi; }
+
+# accepted <status>: accepted for 0, rejected otherwise.
+accepted() { if [ "$1" -eq 0 ]; then echo accepted; else echo rejected; fi; }
+
+# community_root: the five default community files in the repository root.
+community_root() {
+  for cr_name in README.md LICENSE CODE_OF_CONDUCT.md CONTRIBUTING.md SECURITY.md; do
+    echo text >"$E2E_REPO/$cr_name"
+  done
+}
+
+Describe 'optional steps end to end through real hk'
+  BeforeAll 'setup_all'
+  AfterAll 'cleanup_all'
+  BeforeEach 'make_repo'
+
+  It 'adds one Assisted-by: Claude Code trailer with CLAUDECODE=1 and none with no agent'
+    Skip if 'setsid is not installed' no_setsid
+    agent_trailer() {
+      optional_hk "$E2E_RELEASE_COMMIT_MSG
+      [\"add-agent-trailer\"] = Hooks.optionalCommitMsg[\"add-agent-trailer\"]" "$E2E_RELEASE_PRE_PUSH" || return 1
+      echo 1 >"$E2E_REPO/a.txt"; g add a.txt
+      claude commit --quiet -m first >"$E2E_ROOT/c1.log" 2>&1; r1=$?
+      value=$(git -C "$E2E_REPO" log -1 --format=%B | git interpret-trailers --parse | sed -n 's/^Assisted-by: //p')
+      echo "claude: rc=$(rc_word "$r1") agent=$(count HEAD Assisted-by) value=$value config=$(count HEAD Hooks-Config)"
+      echo 2 >"$E2E_REPO/b.txt"; g add b.txt
+      no_agent commit --quiet -m second >"$E2E_ROOT/c2.log" 2>&1; r2=$?
+      echo "none: rc=$(rc_word "$r2") subject=$(git -C "$E2E_REPO" log -1 --format=%s) agent=$(count HEAD Assisted-by) config=$(count HEAD Hooks-Config)"
+    }
+    When call agent_trailer
+    The line 1 of output should eq 'claude: rc=0 agent=1 value=Claude Code config=1'
+    The line 2 of output should eq 'none: rc=0 subject=second agent=0 config=1'
+  End
+
+  It 'keeps one trailer of each kind across the trailer matrix with every message-rewriting step enabled'
+    matrix() {
+      optional_hk "$E2E_RELEASE_COMMIT_MSG
+      [\"check-signoff\"] = Hooks.optionalCommitMsg[\"check-signoff\"]
+      [\"add-agent-trailer\"] = Hooks.optionalCommitMsg[\"add-agent-trailer\"]" "$E2E_RELEASE_PRE_PUSH" || return 1
+      # A skip list makes add-skipped-trailer write a trailer too, so three
+      # exclusive steps rewrite the message and check-signoff reads it.
+      g config hk.skipSteps block-agent-commits
+      CLAUDECODE=1; export CLAUDECODE
+      summary() {
+        echo "$1: config=$(count HEAD Hooks-Config) skipped=$(count HEAD Hooks-Skipped) agent=$(count HEAD Assisted-by) signoff=$(count HEAD Signed-off-by)"
+      }
+      echo 1 >"$E2E_REPO/a.txt"; g add a.txt
+      g commit --quiet -s -m first >"$E2E_ROOT/m.log" 2>&1 || { cat "$E2E_ROOT/m.log"; return 1; }
+      summary commit
+      echo 2 >>"$E2E_REPO/a.txt"; g add a.txt
+      GIT_EDITOR=true g commit --quiet --amend >"$E2E_ROOT/m.log" 2>&1 || { cat "$E2E_ROOT/m.log"; return 1; }
+      summary amend
+      echo 3 >"$E2E_REPO/b.txt"; g add b.txt
+      g commit --quiet -s -m second >"$E2E_ROOT/m.log" 2>&1 || { cat "$E2E_ROOT/m.log"; return 1; }
+      printf '#!/bin/sh\nsed "1s/^pick/reword/" "$1" >"$1.new" && mv "$1.new" "$1"\n' >"$E2E_ROOT/seq.sh"; chmod +x "$E2E_ROOT/seq.sh"
+      GIT_SEQUENCE_EDITOR="$E2E_ROOT/seq.sh" GIT_EDITOR=true g rebase --quiet -i HEAD~1 >"$E2E_ROOT/m.log" 2>&1 || { cat "$E2E_ROOT/m.log"; return 1; }
+      summary reword
+      for mt in m default; do
+        g checkout --quiet -b "topic-$mt"
+        echo t >"$E2E_REPO/t-$mt.txt"; g add "t-$mt.txt"
+        g commit --quiet -s -m "t $mt" >"$E2E_ROOT/m.log" 2>&1 || { cat "$E2E_ROOT/m.log"; return 1; }
+        g checkout --quiet main
+        echo m >"$E2E_REPO/m-$mt.txt"; g add "m-$mt.txt"
+        g commit --quiet -s -m "m $mt" >"$E2E_ROOT/m.log" 2>&1 || { cat "$E2E_ROOT/m.log"; return 1; }
+        if [ "$mt" = m ]; then
+          g merge --quiet --no-ff --signoff -m mergemsg "topic-$mt" >"$E2E_ROOT/m.log" 2>&1 || { cat "$E2E_ROOT/m.log"; return 1; }
+        else
+          GIT_EDITOR=true g merge --quiet --no-ff --signoff "topic-$mt" >"$E2E_ROOT/m.log" 2>&1 || { cat "$E2E_ROOT/m.log"; return 1; }
+        fi
+        summary "merge $mt"
+      done
+      before=$(commits)
+      echo 4 >"$E2E_REPO/c.txt"; g add c.txt
+      GIT_EDITOR=true g commit --quiet -s >"$E2E_ROOT/m.log" 2>&1; rc=$?
+      echo "abandoned: rc=$(rc_word "$rc") commits=$([ "$before" = "$(commits)" ] && echo same || echo more)"
+    }
+    When call matrix
+    The line 1 of output should eq 'commit: config=1 skipped=1 agent=1 signoff=1'
+    The line 2 of output should eq 'amend: config=1 skipped=1 agent=1 signoff=1'
+    The line 3 of output should eq 'reword: config=1 skipped=1 agent=1 signoff=1'
+    The line 4 of output should eq 'merge m: config=1 skipped=1 agent=1 signoff=1'
+    The line 5 of output should eq 'merge default: config=1 skipped=1 agent=1 signoff=1'
+    The line 6 of output should eq 'abandoned: rc=nonzero commits=same'
+  End
+
+  It 'rejects a commit without a sign-off and accepts one with -s'
+    signoff() {
+      optional_hk "$E2E_RELEASE_COMMIT_MSG
+      [\"check-signoff\"] = Hooks.optionalCommitMsg[\"check-signoff\"]" "$E2E_RELEASE_PRE_PUSH" || return 1
+      echo 1 >"$E2E_REPO/a.txt"; g add a.txt
+      g commit --quiet -m unsigned >"$E2E_ROOT/s1.log" 2>&1; r1=$?
+      echo "unsigned: rc=$(rc_word "$r1") commits=$(commits) message=$(shown 'check-signoff: the commit message has no Signed-off-by trailer' "$E2E_ROOT/s1.log")"
+      g commit --quiet -s -m signed >"$E2E_ROOT/s2.log" 2>&1; r2=$?
+      echo "signed: rc=$(rc_word "$r2") commits=$(commits) signoff=$(count HEAD Signed-off-by)"
+    }
+    When call signoff
+    The line 1 of output should eq 'unsigned: rc=nonzero commits=0 message=yes'
+    The line 2 of output should eq 'signed: rc=0 commits=1 signoff=1'
+  End
+
+  It 'rejects a commit under CLAUDECODE=1 with block-agent-commits and accepts one with no agent'
+    Skip if 'setsid is not installed' no_setsid
+    block_agent() {
+      optional_hk "$E2E_RELEASE_COMMIT_MSG
+      [\"block-agent-commits\"] = Hooks.optionalCommitMsg[\"block-agent-commits\"]" "$E2E_RELEASE_PRE_PUSH" || return 1
+      echo 1 >"$E2E_REPO/a.txt"; g add a.txt
+      claude commit --quiet -m agent >"$E2E_ROOT/b1.log" 2>&1; r1=$?
+      echo "claude: rc=$(rc_word "$r1") commits=$(commits) message=$(shown 'block-agent-commits: this commit looks like the work of an AI coding agent (Claude Code)' "$E2E_ROOT/b1.log")"
+      no_agent commit --quiet -m human >"$E2E_ROOT/b2.log" 2>&1; r2=$?
+      echo "none: rc=$(rc_word "$r2") commits=$(commits)"
+    }
+    When call block_agent
+    The line 1 of output should eq 'claude: rc=nonzero commits=0 message=yes'
+    The line 2 of output should eq 'none: rc=0 commits=1'
+  End
+
+  It 'blocks a push to main and allows a normal push of a feature branch'
+    protected_push() {
+      optional_hk "$E2E_RELEASE_COMMIT_MSG" "$E2E_RELEASE_PRE_PUSH
+      for (id, step in Hooks.optionalPrePush) { [id] = step }" || return 1
+      community_root
+      echo 1 >"$E2E_REPO/a.txt"; g add a.txt; g commit --quiet -m first >/dev/null 2>&1 || return 1
+      g push --quiet origin main >"$E2E_ROOT/p1.log" 2>&1; r1=$?
+      echo "main: $(accepted "$r1") remote=$(on_remote main) message=$(shown 'block-protected-branch-push:' "$E2E_ROOT/p1.log")"
+      g checkout --quiet -b feature
+      g push --quiet origin feature >"$E2E_ROOT/p2.log" 2>&1; r2=$?
+      echo "feature: $(accepted "$r2") remote=$(on_remote feature)"
+    }
+    When call protected_push
+    The line 1 of output should eq 'main: rejected remote=absent message=yes'
+    The line 2 of output should eq 'feature: accepted remote=present'
+  End
+
+  It 'blocks a push that carries a fixup commit'
+    fixup_push() {
+      optional_hk "$E2E_RELEASE_COMMIT_MSG" "$E2E_RELEASE_PRE_PUSH
+      for (id, step in Hooks.optionalPrePush) { [id] = step }" || return 1
+      community_root
+      g checkout --quiet -b feature
+      echo 1 >"$E2E_REPO/a.txt"; g add a.txt; g commit --quiet -m first >/dev/null 2>&1 || return 1
+      echo 2 >>"$E2E_REPO/a.txt"; g add a.txt; g commit --quiet -m 'fixup! first' >/dev/null 2>&1 || return 1
+      g push --quiet origin feature >"$E2E_ROOT/f1.log" 2>&1; r1=$?
+      echo "fixup: $(accepted "$r1") remote=$(on_remote feature) message=$(shown 'block-fixup-push:' "$E2E_ROOT/f1.log")"
+    }
+    When call fixup_push
+    The output should eq 'fixup: rejected remote=absent message=yes'
+  End
+
+  It 'blocks a push with a missing community file and passes with a GitLab and with a Forgejo layout'
+    community_push() {
+      optional_hk "$E2E_RELEASE_COMMIT_MSG" "$E2E_RELEASE_PRE_PUSH
+      for (id, step in Hooks.optionalPrePush) { [id] = step }" || return 1
+      g checkout --quiet -b feature
+      echo 1 >"$E2E_REPO/a.txt"; g add a.txt; g commit --quiet -m first >/dev/null 2>&1 || return 1
+      echo text >"$E2E_REPO/README.md"; echo text >"$E2E_REPO/LICENSE"
+      g push --quiet origin feature >"$E2E_ROOT/cf1.log" 2>&1; r1=$?
+      echo "missing: $(accepted "$r1") remote=$(on_remote feature) message=$(shown 'check-community-files: these community files are missing or empty:' "$E2E_ROOT/cf1.log") names=$(for cn in README LICENSE CODE_OF_CONDUCT CONTRIBUTING SECURITY; do grep -q -E "^ *$cn\$" "$E2E_ROOT/cf1.log" && printf '%s,' "$cn"; done)"
+      mkdir "$E2E_REPO/.gitlab"
+      for cp_name in CODE_OF_CONDUCT.md CONTRIBUTING.md SECURITY.md; do echo text >"$E2E_REPO/.gitlab/$cp_name"; done
+      g push --quiet origin feature >"$E2E_ROOT/cf2.log" 2>&1; r2=$?
+      echo "gitlab: $(accepted "$r2") remote=$(on_remote feature)"
+      rm -r "$E2E_REPO/.gitlab"
+      mkdir "$E2E_REPO/.forgejo"
+      for cp_name in CODE_OF_CONDUCT.md CONTRIBUTING.md SECURITY.md; do echo text >"$E2E_REPO/.forgejo/$cp_name"; done
+      echo 2 >"$E2E_REPO/b.txt"; g add b.txt; g commit --quiet -m second >/dev/null 2>&1 || return 1
+      g push --quiet origin feature >"$E2E_ROOT/cf3.log" 2>&1; r3=$?
+      echo "forgejo: $(accepted "$r3") remote=$([ "$(git -C "$E2E_BARE" rev-parse refs/heads/feature)" = "$(git -C "$E2E_REPO" rev-parse HEAD)" ] && echo updated || echo stale)"
+    }
+    When call community_push
+    The line 1 of output should eq 'missing: rejected remote=absent message=yes names=CODE_OF_CONDUCT,CONTRIBUTING,SECURITY,'
+    The line 2 of output should eq 'gitlab: accepted remote=present'
+    The line 3 of output should eq 'forgejo: accepted remote=updated'
+  End
+
+  It 'uses a step built with other options through its step function'
+    custom_options() {
+      optional_hk "$E2E_RELEASE_COMMIT_MSG" "$E2E_RELEASE_PRE_PUSH
+      [\"block-protected-branch-push\"] = CommunityHealth.blockProtectedBranchPush(
+        new Options.ProtectedBranchOptions { \`protected\` = List(\"release/*\") })" || return 1
+      echo 1 >"$E2E_REPO/a.txt"; g add a.txt; g commit --quiet -m first >/dev/null 2>&1 || return 1
+      g push --quiet origin main >"$E2E_ROOT/o1.log" 2>&1; r1=$?
+      g push --quiet origin main:release/1 >"$E2E_ROOT/o2.log" 2>&1; r2=$?
+      echo "main: $(accepted "$r1") release/1: $(accepted "$r2") remote=$(on_remote release/1)"
+    }
+    When call custom_options
+    The output should eq 'main: accepted release/1: rejected remote=absent'
+  End
+End
