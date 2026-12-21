@@ -4,10 +4,14 @@ module CommunityHealth
 
 import "package://github.com/jdx/hk/releases/download/v2.15.0/hk@2.15.0#/Config.pkl" as hk
 import "Script.pkl"
+import "Options.pkl"
 
 /// The shared process-tree functions. Each step command is one inlined
 /// script, so they are put in front of each blocking script.
 local processTree: String = Script.load("scripts/lib/process-tree.sh")
+
+/// The forge location table, put in front of the community file check.
+local forgePaths: String = Script.load("scripts/lib/forge-paths.sh")
 
 /// The steps, keyed by step id. `block-no-verify` belongs to
 /// prepare-commit-msg, which git still runs under `--no-verify`.
@@ -24,5 +28,24 @@ steps: Mapping<String, hk.Step> = new {
   ["block-skip-ci-push"] {
     check = "# block-skip-ci-push: rejects a push that carries a skip.ci or ci.skip push option\n"
       + processTree + Script.load("scripts/block-skip-ci-push.sh")
+  }
+}
+
+/// The pre-push step that fails when a required community file is missing or
+/// empty in the working tree.
+///
+/// The options reach the script as data in `HK_HOOKS_REQUIRED`,
+/// `HK_HOOKS_FORGES`, and `HK_HOOKS_INHERITED`, each a space-separated list.
+/// `Options.joinList` fails evaluation for a value that holds whitespace, and
+/// the option types refuse an empty name, so no element is empty. The command
+/// is a title comment, the forge location table, and the script text, and it
+/// holds none of the option values.
+function checkCommunityFiles(options: Options.CommunityFilesOptions): hk.Step = new {
+  check = "# check-community-files: fails a push when a required community file is missing or empty\n"
+    + forgePaths + Script.load("scripts/check-community-files.sh")
+  env {
+    ["HK_HOOKS_REQUIRED"] = Options.joinList(options.required)
+    ["HK_HOOKS_FORGES"] = Options.joinList(options.forges)
+    ["HK_HOOKS_INHERITED"] = Options.joinList(options.inherited)
   }
 }

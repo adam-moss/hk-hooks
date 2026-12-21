@@ -75,11 +75,15 @@ Locations confirmed from forge documentation on 2026-12-21:
 | Community files such as CODE_OF_CONDUCT, CONTRIBUTING, SECURITY, SUPPORT, GOVERNANCE | repository root, `.github`, or `docs` | not confirmed | not confirmed |
 | Issue templates | `.github/ISSUE_TEMPLATE` | `.gitlab/issue_templates`, `.md` only | `.forgejo`, `.gitea`, `.github`, or `docs`, with an `issue_template` or `ISSUE_TEMPLATE` directory, `.md`, `.yaml`, or `.yml` |
 | Pull or merge request template | `.github/pull_request_template.md` and variants | `.gitlab/merge_request_templates`, `.md` only | one file named `PULL_REQUEST_TEMPLATE` or `pull_request_template`, in the same four directories |
-| CODEOWNERS | root, `.github`, or `docs` | `.gitlab/CODEOWNERS` | not confirmed |
+| CODEOWNERS | root, `.github`, or `docs` | root, `docs`, or `.gitlab` | not confirmed |
 | FUNDING | `.github/FUNDING.yml` | none known | documented by Forgejo, location not read |
 | Inheritance from an organisation-wide repository | yes, from a public `.github` repository | not applicable to this check | not supported for templates |
 
 Entries marked "not confirmed" are verified in plan Task 1 against forge documentation before any script depends on them. Until then the table in the script carries only confirmed entries, and the remaining entries are accepted from the repository root, `docs`, and the forge directories (`.github`, `.gitlab`, `.forgejo`, `.gitea`) as a documented assumption.
+
+Correction (Ledger Ruling H, plan Task 3): the earlier GitLab CODEOWNERS cell read `.gitlab/CODEOWNERS` only. GitLab documentation, read in plan Task 1 and recorded in `docs/hk-behaviour.md`, says GitLab checks `CODEOWNERS` in the root, then `docs/CODEOWNERS`, then `.gitlab/CODEOWNERS`, and uses the first match. The cell now lists all three.
+
+Where the evidence says a location is "not documented" (GitLab and Forgejo community files such as CODE_OF_CONDUCT, CONTRIBUTING, and SECURITY), `check-community-files` applies a documented assumption through `lib/forge-paths.sh`: the root and `docs` are accepted for every forge, together with the forge directories `.gitlab` (GitLab), and `.forgejo`, `.gitea`, and `.github` (Forgejo). The directory `.github` is accepted with the default forge selection because GitHub honours it. Setting `forges` to `gitlab` alone rejects a file that exists only in `.github`. The check reads the working tree at the repository root, not the tree of the pushed commits, so an uncommitted file passes. These are accepted risks of the superset approach.
 
 ## Configuration
 
