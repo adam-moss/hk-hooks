@@ -18,8 +18,11 @@
 # and the new one is added, with git's addIfDifferent rule. No trailer is
 # ever removed or rewritten.
 #
-# The key is checked again here, against the same character set as the Pkl
-# Name type, so that a step built outside Pkl cannot pass a key holding
+# The key is checked again here, against the same rule as the Pkl
+# TrailerKey type: letters, digits, and - only, not starting with -. git
+# accepts no other character in a trailer key; with a key such as X.Agent it
+# writes a line that is not a trailer, and a new one on every amend. The
+# check also keeps a step built outside Pkl from passing a key holding
 # whitespace, a colon, or a shell metacharacter. A bad key fails the step
 # before the message is read.
 #
@@ -44,8 +47,8 @@ msg_file=${HK_HOOKS_MESSAGE_FILE:?add-agent-trailer: HK_HOOKS_MESSAGE_FILE is no
 key=${HK_HOOKS_TRAILER_KEY-Assisted-by}
 
 case $key in
-  '' | *[!A-Za-z0-9._/*-]*)
-    echo "add-agent-trailer: the trailer key is not a valid name (letters, digits, and . _ / * - only). Set AgentTrailerOptions.key in hk.pkl." >&2
+  '' | -* | *[!A-Za-z0-9-]*)
+    echo "add-agent-trailer: the trailer key is not a valid git trailer key (letters, digits, and - only, not starting with -). Set AgentTrailerOptions.key in hk.pkl." >&2
     exit 1
     ;;
 esac

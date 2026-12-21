@@ -681,6 +681,11 @@ Describe 'add-agent-trailer generated command'
       'bad key'
       '$(touch x)'
       ''
+      'X_Agent'
+      'X.Agent'
+      'a/b'
+      'x*'
+      '-x'
     End
 
     It "fails, runs nothing, and leaves the message alone for the key [$1]"
@@ -696,7 +701,131 @@ Describe 'add-agent-trailer generated command'
       The line 1 of output should equal 'subject'
       The line 2 of output should equal 'no-injection'
       The stderr should include 'add-agent-trailer: the trailer key'
+      The stderr should include 'letters, digits, and -'
     End
+  End
+
+  It 'fails a real commit closed, with no commit made, for the key X.Agent'
+    dotted_key() {
+      install add-notree X.Agent
+      echo a >"$AG_REPO/a.txt"; g add a.txt
+      with_agent CLAUDECODE=1 g commit --quiet -m subject 2>"$AG_BASE/err" >/dev/null && echo committed
+      printf 'commits=%s\n' "$(count)"
+      grep -c 'add-agent-trailer: the trailer key' "$AG_BASE/err"
+    }
+    When call dotted_key
+    The line 1 of output should equal 'commits=0'
+    The line 2 of output should equal 1
+  End
+End
+
+# route_msg <route> <message, printf %b> [key]: the commit under test is
+# made from the message, through the route (a new commit; a commit then two
+# amends; or a rebase reword), with CLAUDECODE=1 and the process-tree walk
+# stubbed out. Prints the status and the trailers git parses for it.
+route_msg() {
+  install add-notree "${3:-}"
+  printf '%b' "$2" >"$AG_BASE/msg.txt"
+  echo base >"$AG_REPO/base.txt"; g add base.txt; g commit --quiet --no-verify -m base
+  case $1 in
+    commit)
+      echo a >"$AG_REPO/a.txt"; g add a.txt
+      with_agent CLAUDECODE=1 g commit --quiet -F "$AG_BASE/msg.txt" >/dev/null 2>&1; rm_rc=$?
+      rm_rev=HEAD
+      ;;
+    amend)
+      echo a >"$AG_REPO/a.txt"; g add a.txt
+      g commit --quiet --no-verify -F "$AG_BASE/msg.txt"
+      with_agent CLAUDECODE=1 g commit --quiet --amend --no-edit >/dev/null 2>&1; rm_rc=$?
+      if [ "$rm_rc" -eq 0 ]; then
+        with_agent CLAUDECODE=1 g commit --quiet --amend --no-edit >/dev/null 2>&1; rm_rc=$?
+      fi
+      rm_rev=HEAD
+      ;;
+    reword)
+      echo 1 >"$AG_REPO/t1.txt"; g add t1.txt; g commit --quiet --no-verify -F "$AG_BASE/msg.txt"
+      echo 2 >"$AG_REPO/t2.txt"; g add t2.txt; g commit --quiet --no-verify -m t2
+      printf '#!/bin/sh\nsed "1s/^pick/reword/" "$1" >"$1.new" && mv "$1.new" "$1"\n' >"$AG_BASE/seq.sh"
+      chmod +x "$AG_BASE/seq.sh"
+      SEQ="$AG_BASE/seq.sh" with_agent CLAUDECODE=1 g rebase --quiet -i HEAD~2 >/dev/null 2>&1; rm_rc=$?
+      [ "$rm_rc" -eq 0 ] || g rebase --abort >/dev/null 2>&1
+      rm_rev=HEAD~1
+      ;;
+  esac
+  echo "rc_zero=$([ "$rm_rc" -eq 0 ] && echo yes || echo no)"
+  parsed_of "$rm_rev"
+}
+
+# abandon_route <route>: the editor empties the message, with CLAUDECODE=1.
+# Prints whether git failed, and how many Assisted-by trailers exist in the
+# whole history afterwards.
+abandon_route() {
+  install add-notree
+  ar_ed=$(editor empty ': >"$1"')
+  echo base >"$AG_REPO/base.txt"; g add base.txt; g commit --quiet --no-verify -m base
+  case $1 in
+    commit)
+      echo a >"$AG_REPO/a.txt"; g add a.txt
+      ED=$ar_ed with_agent CLAUDECODE=1 g commit --quiet >/dev/null 2>&1; ar_rc=$?
+      ;;
+    amend)
+      ED=$ar_ed with_agent CLAUDECODE=1 g commit --quiet --amend >/dev/null 2>&1; ar_rc=$?
+      ;;
+    reword)
+      echo 1 >"$AG_REPO/t1.txt"; g add t1.txt; g commit --quiet --no-verify -m t1
+      echo 2 >"$AG_REPO/t2.txt"; g add t2.txt; g commit --quiet --no-verify -m t2
+      printf '#!/bin/sh\nsed "1s/^pick/reword/" "$1" >"$1.new" && mv "$1.new" "$1"\n' >"$AG_BASE/seq.sh"
+      chmod +x "$AG_BASE/seq.sh"
+      ED=$ar_ed SEQ="$AG_BASE/seq.sh" with_agent CLAUDECODE=1 g rebase --quiet -i HEAD~2 >/dev/null 2>&1; ar_rc=$?
+      [ "$ar_rc" -eq 0 ] || g rebase --abort >/dev/null 2>&1
+      ;;
+  esac
+  printf 'rc_zero=%s assisted=%s\n' "$([ "$ar_rc" -eq 0 ] && echo yes || echo no)" \
+    "$(git -C "$AG_REPO" log --all --format=%B | grep -c '^Assisted-by:' || true)"
+}
+
+Describe 'add-agent-trailer on each route'
+  BeforeAll 'build_checks'
+  AfterAll 'drop_checks'
+  BeforeEach 'prepare'
+  AfterEach 'cleanup'
+
+  Parameters
+    commit
+    amend
+    reword
+  End
+
+  It "writes exactly one trailer under a valid custom key, on $1"
+    When call route_msg "$1" 'subject\n' X-Agent
+    The line 1 of output should equal 'rc_zero=yes'
+    The line 2 of output should equal 'X-Agent: Claude Code'
+    The lines of output should equal 2
+  End
+
+  It "adds no second trailer when Co-Authored-By already names Claude, on $1"
+    When call route_msg "$1" 'subject\n\nCo-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>\n'
+    The line 1 of output should equal 'rc_zero=yes'
+    The line 2 of output should equal 'Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>'
+    The lines of output should equal 2
+  End
+
+  It "does not duplicate an existing identical trailer, on $1"
+    When call route_msg "$1" 'subject\n\nAssisted-by: Claude Code\n'
+    The line 1 of output should equal 'rc_zero=yes'
+    The line 2 of output should equal 'Assisted-by: Claude Code'
+    The lines of output should equal 2
+  End
+
+  It "fails closed for the key X_Agent, on $1"
+    When call route_msg "$1" 'subject\n' X_Agent
+    The line 1 of output should equal 'rc_zero=no'
+    The lines of output should equal 1
+  End
+
+  It "turns no abandoned message into a commit, on $1"
+    When call abandon_route "$1"
+    The output should equal 'rc_zero=no assisted=0'
   End
 End
 

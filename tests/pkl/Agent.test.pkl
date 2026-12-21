@@ -26,7 +26,9 @@ facts {
     customStep.check == defaultStep.check
     !(customStep.check as String).contains("X-Agent")
   }
-  ["a key that is not a Name fails evaluation"] {
+  ["a key that is not a trailer key fails evaluation"] {
+    module.catch(() -> Trailers.addAgentTrailer(new Options.AgentTrailerOptions { key = "X.Agent" }).env).contains("X.Agent")
+    module.catch(() -> Trailers.addAgentTrailer(new Options.AgentTrailerOptions { key = "X_Agent" }).env).contains("X_Agent")
     module.catch(() -> Trailers.addAgentTrailer(new Options.AgentTrailerOptions { key = "bad key" }).env).contains("bad key")
     module.catch(() -> Trailers.addAgentTrailer(new Options.AgentTrailerOptions { key = "$(touch x)" }).env).contains("touch")
   }
