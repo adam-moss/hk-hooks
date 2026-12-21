@@ -1,0 +1,48 @@
+---
+$schema: https://raw.githubusercontent.com/streetsidesoftware/cspell/main/cspell.schema.json
+
+version: "0.2"
+
+name: hk-hooks
+language: en-GB
+
+noConfigSearch: true
+
+# Not useGitignore: the gate passes `git ls-files`, so the file set is what git
+# tracks and does not move with whatever a task last left on disk.
+useGitignore: false
+
+readonly: true
+
+enableGlobDot: true
+
+dictionaryDefinitions:
+  - name: project-words
+    path: ./.cspell/project-words.txt
+    addWords: true
+
+# Every name here must be one cspell can resolve. cspell reports an unknown
+# dictionary name nowhere, so lint:spelling checks each name against
+# `cspell dictionaries`.
+dictionaries:
+  - docker
+  - git
+  - node
+  - npm
+  - project-words
+  - python
+  - softwareTerms
+  - bash
+
+ignorePaths:
+  - .git/**
+  - .mise/locks/**
+  - mise.lock
+  - .superpowers/**
+  - .pkl-package/**
+  - .shellspec-local/**
+
+# Long runs of Base64 characters are key material and hashes in the gates and
+# their fixtures, not words.
+ignoreRegExpList:
+  - /\b[A-Za-z0-9+/]{20,}={0,2}/g

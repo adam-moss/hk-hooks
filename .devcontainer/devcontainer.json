@@ -1,0 +1,57 @@
+{
+  "name": "hk-hooks (Debian, nonroot)",
+  "build": {
+    "context": ".",
+    "dockerfile": "Dockerfile"
+  },
+  "containerEnv": {
+    "USER": "${USER}"
+  },
+  "containerUser": "nonroot",
+  // The CLI builds an extra layer that rewrites the remote user's UID to match
+  // the host user's, so bind-mounted files come out owned by whoever is at the
+  // keyboard. The image builds nonroot at 65532, which nobody's account is.
+  "updateRemoteUserUID": true,
+  // Pinned, because an unpinned extension resolves to whatever the marketplace
+  // serves on the day the container is built, which makes two developers on the
+  // same commit run different linters. lint:pins fails on an extension with no
+  // version.
+  "customizations": {
+    "vscode": {
+      "extensions": [
+        "EditorConfig.EditorConfig@0.18.2",
+        "hverlin.mise-vscode@1.32.0",
+        "ms-azuretools.vscode-containers@2.5.3",
+        "ms-vscode-remote.remote-containers@0.491.0",
+        "rvben.rumdl@0.2.6",
+        "streetsidesoftware.code-spell-checker@4.10.0",
+        "streetsidesoftware.code-spell-checker-british-english@2.0.3",
+        "timonwong.shellcheck@0.48.8",
+        "tombi-toml.tombi@1.12.1",
+        "usernamehw.errorlens@3.30.0"
+      ]
+    }
+  },
+  "init": true,
+  // Every volume target here is created and owned by the container user in
+  // the Dockerfile. Docker creates a missing mount point as root, so a volume
+  // over a path the image never made comes up unwritable by the user who
+  // needs it. lint:pins checks this pairing.
+  "mounts": [
+    "source=mise-cache,target=/home/nonroot/.cache/mise,type=volume",
+    "source=mise-installs,target=/home/nonroot/.local/share/mise,type=volume",
+    "source=debian-apt-cache,target=/var/cache/apt/archives,type=volume"
+  ],
+  // The pair, not just the folder: `workspaceFolder` alone names a path inside
+  // the container without saying what is mounted there.
+  "workspaceMount": "source=${localWorkspaceFolder},target=/workspaces/hk-hooks,type=bind,consistency=cached",
+  "workspaceFolder": "/workspaces/hk-hooks",
+  // `--cap-drop ALL` leaves the container with no Linux capabilities and
+  // `no-new-privileges` stops a setuid binary from raising privilege;
+  // lint:pins fails if either is removed.
+  "runArgs": [
+    "--cap-drop", "ALL",
+    "--security-opt", "no-new-privileges"
+  ],
+  "postCreateCommand": "mise install"
+}

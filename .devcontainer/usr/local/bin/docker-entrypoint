@@ -1,0 +1,18 @@
+#!/bin/sh
+# Run the container's command under a strict umask, so every file it creates
+# is readable by its owner alone.
+#
+# POSIX sh rather than bash: this runs before anything else in the container,
+# and must not depend on more than the base image provides.
+set -eu
+
+umask 077
+
+# The image has no CMD. With no command, exec would do nothing and exit 0,
+# which reads as a container that ran; say instead that there was nothing to run.
+if [ "$#" -eq 0 ]; then
+  echo "docker-entrypoint: no command given; pass the command to run" >&2
+  exit 64
+fi
+
+exec "$@"

@@ -18,7 +18,7 @@
 # a value cannot run as code or expand as a pattern.
 #
 # A name NAME is satisfied by a non-empty regular file called NAME, NAME.md,
-# NAME.rst, or NAME.txt in any directory that any selected forge honors.
+# NAME.rst, or NAME.txt in any directory that any selected forge honours.
 #
 # Set HOOKS_DEBUG to a non-empty value to trace the script.
 set -eu

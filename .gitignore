@@ -4,3 +4,4 @@
 /coverage/
 /.pkl-out/
 /.pkl-package/
+.devcontainer/usr/local/share/ca-certificates/*.crt

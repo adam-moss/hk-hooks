@@ -3,12 +3,58 @@
 # 0.28.1 (commit 90e48c950239f3b8a9fdfa3e869592872c77b981). Override the
 # location with HK_HOOKS_SHELLSPEC, the path to the `shellspec` executable.
 
+# The oldest mise that may read this repository. The lockfile format and the
+# provenance setting below need it. lint:pins fails when this value and the
+# mise release that the workflows and the development container install
+# disagree.
+min_version = "2026.12.14"
+
+[settings]
+# Verify the GitHub artifact attestation of each locked download, so the
+# lockfile's record of who built an artefact is checked and not only written.
+# A runner that cannot reach the attestation API then fails the install, which
+# is the safe direction for a supply chain control.
+locked_verify_provenance = true
+# The npm registry in use here does not serve the npm attestations API, so
+# npm provenance is not checked. cspell is the only npm tool; it is still
+# installed from the integrity that the lockfile records.
+npm.provenance = false
+
+# Every tool is pinned to an exact version, so what a gate decides depends on
+# this file and not on the day someone ran it. lint:pins rejects `latest` and
+# anything else that is not a version.
 [tools]
+# renovate: datasource=github-releases depName=apple/pkl
 pkl = "0.33.2"
 # hk is pinned to the release that the package URL in README.md names. The
 # behaviour of this version is recorded in docs/hk-behaviour.md.
+# renovate: datasource=github-releases depName=jdx/hk
 hk = "2.18.0"
 shellcheck = "0.12.0"
+# renovate: datasource=github-releases depName=rvben/rumdl
+rumdl = "0.4.2"
+# The YAML linter that lint:yaml runs. It is named by its aqua package because
+# the mise registry has no short name for it.
+"aqua:owenlamont/ryl" = "0.30.1"
+# The secret scanner that lint:secrets runs. A configuration file is valid only
+# for the binary that reads it, so the version is exact.
+# renovate: datasource=github-releases depName=betterleaks/betterleaks
+betterleaks = "2.0.3"
+# The spell checker. A word list is valid only for the dictionaries that the
+# binary bundles, so the version is exact. It is installed from npm.
+# renovate: datasource=npm depName=cspell
+cspell = "10.7.0"
+# The runtime that cspell needs. Below 22.18 cspell refuses to start.
+node = "26.15.1"
+# The workflows in .github are what run every other check, so they are linted
+# like anything else, by lint:workflows. zizmor reads them for security
+# defects, such as an unpinned action or a credential left in the checkout.
+# renovate: datasource=github-releases depName=zizmorcore/zizmor
+zizmor = "1.33.1"
+# arbitre is jdx's Rust rewrite of actionlint. It checks workflow syntax,
+# expressions, and shell steps.
+# renovate: datasource=github-releases depName=jdx/arbitre
+arbitre = "3.1.0"
 
 # Evaluating the pinned hk package needs a CA bundle in some environments.
 # Set HK_HOOKS_PKL_CA to the bundle path to use one. When it is unset and the
@@ -59,3 +105,14 @@ ca="${HK_HOOKS_PKL_CA:-}"
 if [ -z "$ca" ] && [ -f /root/.ccr/ca-bundle.crt ]; then ca=/root/.ccr/ca-bundle.crt; fi
 pkl project package . --skip-publish-check ${ca:+--ca-certificates "$ca"} --output-path .pkl-package
 '''
+
+[tasks."test:gates"]
+description = "Run the tests of the gates under .mise/tasks/lint, which plant the defect each gate exists to catch"
+run = '''
+spec="${HK_HOOKS_SHELLSPEC:-/home/claude/shellspec/shellspec/shellspec}"
+"$spec" --shell bash tests/gates/gates_spec.sh
+'''
+
+[tasks.test]
+description = "Run the Pkl tests, the ShellSpec suite, and the tests of the gates"
+depends = ["test:pkl", "test:shell", "test:gates"]

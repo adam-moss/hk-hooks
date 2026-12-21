@@ -5,7 +5,7 @@
 ///
 /// The four mappings `commitMsg`, `postCommit`, `prepareCommitMsg`, and
 /// `prePush` are the steps of the first release, and they are unchanged, so a
-/// consumer of that release sees no change in behavior. The six newer steps
+/// consumer of that release sees no change in behaviour. The six newer steps
 /// are optional and are never added to them: they live in `optionalCommitMsg`
 /// and `optionalPrePush`, built with the default options, and a consumer
 /// picks the ones it wants by key.
