@@ -1,0 +1,106 @@
+amends "pkl:test"
+
+import "../../src/CommunityHealth.pkl"
+import "../../src/Options.pkl"
+
+local function scriptText(path: String): String = read("../../src/scripts/\(path)").text
+
+// Forces the step so that a lazy failure surfaces. The message must come from
+// a type check or a thrown error, so a missing module cannot pass for a
+// rejection.
+local function rejects(thunk: () -> Any): Boolean =
+  let (message = module.catch(() -> thunk.apply().toString()))
+    message.contains("violated") || message.contains("Expected value of type") || message.contains("whitespace")
+
+local defaultStep = CommunityHealth.blockProtectedBranchPush(new Options.ProtectedBranchOptions {})
+
+local customStep = CommunityHealth.blockProtectedBranchPush(new Options.ProtectedBranchOptions {
+  `protected` = List("main", "team-x/*", "v9.x")
+  allowForcePush = true
+  allowDelete = true
+})
+
+local fixupStep = CommunityHealth.blockFixupPush
+
+facts {
+  ["the default protected branch step carries four environment variables"] {
+    defaultStep.env.toMap() == Map(
+      "HK_HOOKS_REFS", "{{hook_stdin}}",
+      "HK_HOOKS_PROTECTED", "main master",
+      "HK_HOOKS_ALLOW_FORCE", "false",
+      "HK_HOOKS_ALLOW_DELETE", "false"
+    )
+  }
+  ["a custom protected branch step carries its options as data"] {
+    customStep.env.toMap() == Map(
+      "HK_HOOKS_REFS", "{{hook_stdin}}",
+      "HK_HOOKS_PROTECTED", "main team-x/* v9.x",
+      "HK_HOOKS_ALLOW_FORCE", "true",
+      "HK_HOOKS_ALLOW_DELETE", "true"
+    )
+  }
+  ["the protected branch step names no glob, so it is not limited to changed files"] {
+    defaultStep.check is String
+    defaultStep.glob == null
+  }
+  ["the protected branch command is a title line then the script"] {
+    defaultStep.check ==
+      "# block-protected-branch-push: rejects a push that updates, deletes, or force-updates a protected branch\n"
+      + scriptText("block-protected-branch-push.sh")
+    customStep.check == defaultStep.check
+  }
+  ["the protected branch command holds no template marker, including the Tera comment opener"] {
+    !(defaultStep.check as String).contains("{{")
+    !(defaultStep.check as String).contains("{%")
+    !(defaultStep.check as String).contains("{#")
+  }
+  ["the protected branch command does not start with the shellcheck directive"] {
+    !(defaultStep.check as String).startsWith("# shellcheck")
+  }
+  ["the option values never reach the protected branch command text"] {
+    !(customStep.check as String).contains("team-x")
+    !(customStep.check as String).contains("v9.x")
+  }
+  ["the fixup step carries only the ref lines"] {
+    fixupStep.env.toMap() == Map("HK_HOOKS_REFS", "{{hook_stdin}}")
+  }
+  ["the fixup step names no glob"] {
+    fixupStep.check is String
+    fixupStep.glob == null
+  }
+  ["the fixup command is a title line then the script"] {
+    fixupStep.check ==
+      "# block-fixup-push: rejects a push that carries a fixup!, squash!, amend!, or work-in-progress commit\n"
+      + scriptText("block-fixup-push.sh")
+  }
+  ["the fixup command holds no template marker, including the Tera comment opener"] {
+    !(fixupStep.check as String).contains("{{")
+    !(fixupStep.check as String).contains("{%")
+    !(fixupStep.check as String).contains("{#")
+  }
+  ["the fixup command does not start with the shellcheck directive"] {
+    !(fixupStep.check as String).startsWith("# shellcheck")
+  }
+  ["no protected branch environment value is empty, so the script never splits an empty element"] {
+    defaultStep.env.toMap().values.every((v) -> v != "")
+    customStep.env.toMap().values.every((v) -> v != "")
+  }
+  ["the steps mapping still holds only the two blocking steps"] {
+    CommunityHealth.steps.keys == Set("block-no-verify", "block-skip-ci-push")
+  }
+  ["a pattern with a shell metacharacter fails evaluation"] {
+    rejects(() -> CommunityHealth.blockProtectedBranchPush(new Options.ProtectedBranchOptions { `protected` = List("main;rm") }))
+  }
+  ["a pattern with a space fails evaluation"] {
+    rejects(() -> CommunityHealth.blockProtectedBranchPush(new Options.ProtectedBranchOptions { `protected` = List("a b") }))
+  }
+  ["a pattern with a question mark fails evaluation"] {
+    rejects(() -> CommunityHealth.blockProtectedBranchPush(new Options.ProtectedBranchOptions { `protected` = List("rel?ase") }))
+  }
+  ["an empty protected list fails evaluation"] {
+    rejects(() -> CommunityHealth.blockProtectedBranchPush(new Options.ProtectedBranchOptions { `protected` = List() }))
+  }
+  ["an empty pattern fails evaluation"] {
+    rejects(() -> CommunityHealth.blockProtectedBranchPush(new Options.ProtectedBranchOptions { `protected` = List("") }))
+  }
+}
