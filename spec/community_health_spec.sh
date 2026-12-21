@@ -772,7 +772,7 @@ Describe 'both steps through real hk'
     git -C "$P_BARE" config receive.advertisePushOptions true
     g remote add origin "$P_BARE"
     cat >"$P_REPO/hk.pkl" <<HKPKL
-amends "package://github.com/jdx/hk/releases/download/v2.15.0/hk@2.15.0#/Config.pkl"
+amends "package://github.com/jdx/hk/releases/download/v2.18.0/hk@2.18.0#/Config.pkl"
 import "$SHELLSPEC_PROJECT_ROOT/src/CommunityHealth.pkl"
 hooks {
   ["prepare-commit-msg"] { steps { ["block-no-verify"] = CommunityHealth.steps["block-no-verify"] } }

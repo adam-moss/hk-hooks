@@ -594,7 +594,7 @@ Describe 'both steps through real hk'
   real_hk() {
     command -v hk >/dev/null 2>&1 || { echo no-hk; return 0; }
     cat >"$P_REPO/hk.pkl" <<HKPKL
-amends "package://github.com/jdx/hk/releases/download/v2.15.0/hk@2.15.0#/Config.pkl"
+amends "package://github.com/jdx/hk/releases/download/v2.18.0/hk@2.18.0#/Config.pkl"
 import "$SHELLSPEC_PROJECT_ROOT/src/SshSigningKey.pkl"
 hooks {
   ["commit-msg"] { steps { ["add-ssh-signing-key"] = SshSigningKey.steps["add-ssh-signing-key"] } }

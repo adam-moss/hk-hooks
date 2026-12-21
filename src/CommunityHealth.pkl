@@ -2,7 +2,7 @@
 /// carries a CI skip push option.
 module CommunityHealth
 
-import "package://github.com/jdx/hk/releases/download/v2.15.0/hk@2.15.0#/Config.pkl" as hk
+import "package://github.com/jdx/hk/releases/download/v2.18.0/hk@2.18.0#/Config.pkl" as hk
 import "Script.pkl"
 import "Options.pkl"
 

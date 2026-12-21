@@ -3,13 +3,13 @@
 /// commit-msg steps that add an agent trailer or block agent commits.
 module Trailers
 
-import "package://github.com/jdx/hk/releases/download/v2.15.0/hk@2.15.0#/Config.pkl" as hk
+import "package://github.com/jdx/hk/releases/download/v2.18.0/hk@2.18.0#/Config.pkl" as hk
 import "Script.pkl"
 import "Options.pkl"
 
 /// Prepares the script's first argument. hk renders the message file path
 /// relative to the repository root, which is the working directory of the
-/// step. hk 2.15.0 has no shell quoting filter for command templates, so the
+/// step. hk 2.18.0 has no shell quoting filter for command templates, so the
 /// path travels in an environment variable (see `env` below) and the command
 /// expands it inside double quotes. The path is data and never code. The
 /// script itself never contains a template marker.

@@ -2,8 +2,8 @@ amends "pkl:Project"
 
 package {
   name = "hk-hooks"
-  // PLACEHOLDER: replace before any release. hk 2.15.0 ignores packageZipUrl
-  // and fetches https://<host>/<path>@<version>.zip derived from baseUri, so
+  // PLACEHOLDER: replace before any release. hk 2.15.0 and 2.18.0 ignore packageZipUrl
+  // and fetch https://<host>/<path>@<version>.zip derived from baseUri, so
   // the real baseUri must serve the ZIP at exactly that URL.
   baseUri = "package://example.invalid/hk-hooks"
   version = "0.1.0"

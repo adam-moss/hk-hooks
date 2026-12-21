@@ -1114,7 +1114,7 @@ Describe 'real git push through real hk'
     g remote add origin "$P_BARE"
     g push --quiet origin main
     cat >"$P_REPO/hk.pkl" <<HKPKL
-amends "package://github.com/jdx/hk/releases/download/v2.15.0/hk@2.15.0#/Config.pkl"
+amends "package://github.com/jdx/hk/releases/download/v2.18.0/hk@2.18.0#/Config.pkl"
 import "$SHELLSPEC_PROJECT_ROOT/src/CommunityHealth.pkl"
 import "$SHELLSPEC_PROJECT_ROOT/src/Options.pkl"
 hooks {

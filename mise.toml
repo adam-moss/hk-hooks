@@ -4,11 +4,11 @@
 # location with HK_HOOKS_SHELLSPEC, the path to the `shellspec` executable.
 
 [tools]
-pkl = "0.33.1"
+pkl = "0.33.2"
 # hk is pinned to the release that the package URL in README.md names. The
 # behaviour of this version is recorded in docs/hk-behaviour.md.
-hk = "2.15.0"
-shellcheck = "0.11.0"
+hk = "2.18.0"
+shellcheck = "0.12.0"
 
 # Evaluating the pinned hk package needs a CA bundle in some environments.
 # Set HK_HOOKS_PKL_CA to the bundle path to use one. When it is unset and the
