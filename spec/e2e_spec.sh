@@ -778,3 +778,137 @@ Describe 'optional steps end to end through real hk'
     The output should eq 'main: accepted release/1: rejected remote=absent'
   End
 End
+
+# ---- the REUSE steps through real hk ---------------------------------------
+#
+# These examples wire Hooks.reusePreCommit into a pre-commit hook with
+# `fix = true` and run real git and real hk 2.18.0. The reuse tool is on PATH
+# when the spec runs under mise. The repository holds the licence text, as a
+# project that uses the steps does.
+
+# reuse_hk: replace hk.pkl with one that wires the two REUSE steps into
+# pre-commit, copy the licence text, commit both with hooks off (nothing is
+# installed for the commit-msg hook in this repository), and install.
+reuse_hk() {
+  cat >"$E2E_REPO/hk.pkl" <<PKL
+amends "package://github.com/jdx/hk/releases/download/v2.18.0/hk@2.18.0#/Config.pkl"
+
+import "$E2E_URI#/src/Hooks.pkl"
+import "$E2E_URI#/src/Options.pkl"
+
+hooks {
+  ["pre-commit"] {
+    fix = true
+    steps = Hooks.reusePreCommit(new Options.ReuseOptions {
+      copyright = "Adam Moss"
+      license = "Apache-2.0"
+    })
+  }
+}
+PKL
+  mkdir -p "$E2E_REPO/LICENSES"
+  cp "$SHELLSPEC_PROJECT_ROOT/LICENSES/Apache-2.0.txt" "$E2E_REPO/LICENSES/" || return 1
+  printf 'version = 1\n[[annotations]]\npath = ["hk.pkl", "LICENSES/**", "REUSE.toml"]\nprecedence = "closest"\nSPDX-FileCopyrightText = "2026 Adam Moss"\nSPDX-License-Identifier = "Apache-2.0"\n' >"$E2E_REPO/REUSE.toml"
+  g add hk.pkl REUSE.toml LICENSES
+  install_hooks "$E2E_REPO" "$E2E_ROOT/install.log" || return 1
+  GIT_AUTHOR_DATE='2019-06-01T12:00:00' GIT_COMMITTER_DATE='2019-06-01T12:00:00' \
+    g commit --quiet --no-verify -m base >/dev/null 2>&1
+}
+
+Describe 'REUSE steps end to end through real hk'
+  BeforeAll 'setup_all'
+  AfterAll 'cleanup_all'
+  BeforeEach 'make_repo'
+  BeforeEach 'reuse_hk'
+
+  It 'adds a header to new files, commits them with it, and leaves the tree clean'
+    new_files() {
+      printf 'echo hi\n' >"$E2E_REPO/a.sh"
+      printf 'x = 1\n' >"$E2E_REPO/b.pkl"
+      g add a.sh b.pkl
+      g commit --quiet -m first >"$E2E_ROOT/r1.log" 2>&1; rc=$?
+      echo "rc=$(rc_word "$rc") commits=$(git -C "$E2E_REPO" rev-list --count HEAD)"
+      git -C "$E2E_REPO" show HEAD:a.sh | sed -n 1p
+      git -C "$E2E_REPO" show HEAD:b.pkl | sed -n 1p
+      echo "status=[$(git -C "$E2E_REPO" status --porcelain)]"
+    }
+    When call new_files
+    The line 1 of output should eq 'rc=0 commits=2'
+    The line 2 of output should eq "# SPDX-FileCopyrightText: $(date +%Y) Adam Moss"
+    The line 3 of output should eq "// SPDX-FileCopyrightText: $(date +%Y) Adam Moss"
+    The line 4 of output should eq 'status=[]'
+  End
+
+  It 'dates the header of a tracked file by the commit that added it'
+    old_file() {
+      printf 'echo old\n' >"$E2E_REPO/old.sh"
+      g add old.sh
+      GIT_AUTHOR_DATE='2019-06-01T12:00:00' GIT_COMMITTER_DATE='2019-06-01T12:00:00' \
+        g commit --quiet --no-verify -m old >/dev/null 2>&1 || return 1
+      echo 'echo changed' >>"$E2E_REPO/old.sh"
+      g add old.sh
+      g commit --quiet -m change >"$E2E_ROOT/r2.log" 2>&1; rc=$?
+      echo "rc=$(rc_word "$rc")"
+      git -C "$E2E_REPO" show HEAD:old.sh | sed -n 1p
+    }
+    When call old_file
+    The line 1 of output should eq 'rc=0'
+    The line 2 of output should eq '# SPDX-FileCopyrightText: 2019 Adam Moss'
+  End
+
+  It 'leaves a file that already states its copyright and licence as it is'
+    covered() {
+      printf '# SPDX-FileCopyrightText: 2001 Someone Else\n#\n# SPDX-License-Identifier: Apache-2.0\n\necho hi\n' >"$E2E_REPO/c.sh"
+      g add c.sh
+      g commit --quiet -m covered >"$E2E_ROOT/r3.log" 2>&1; rc=$?
+      echo "rc=$(rc_word "$rc")"
+      git -C "$E2E_REPO" show HEAD:c.sh | grep -c SPDX-FileCopyrightText
+      git -C "$E2E_REPO" show HEAD:c.sh | sed -n 1p
+    }
+    When call covered
+    The line 1 of output should eq 'rc=0'
+    The line 2 of output should eq 1
+    The line 3 of output should eq '# SPDX-FileCopyrightText: 2001 Someone Else'
+  End
+
+  It 'blocks a commit of a file whose comment style is unknown, and names it'
+    unknown() {
+      printf 'plain\n' >"$E2E_REPO/notes.unknownext"
+      g add notes.unknownext
+      g commit --quiet -m unknown >"$E2E_ROOT/r4.log" 2>&1; rc=$?
+      echo "rc=$(rc_word "$rc") commits=$(git -C "$E2E_REPO" rev-list --count HEAD)"
+      echo "reason=$(grep -c 'notes.unknownext has a comment style that reuse does not know' "$E2E_ROOT/r4.log")"
+    }
+    When call unknown
+    The line 1 of output should eq 'rc=nonzero commits=1'
+    The line 2 of output should match pattern 'reason=[1-9]*'
+  End
+
+  It 'refuses to annotate a file with unstaged changes and blocks the commit'
+    unstaged() {
+      printf 'echo one\n' >"$E2E_REPO/u.sh"
+      g add u.sh
+      printf 'echo two\n' >>"$E2E_REPO/u.sh"
+      g commit --quiet -m unstaged >"$E2E_ROOT/r5.log" 2>&1; rc=$?
+      echo "rc=$(rc_word "$rc") commits=$(git -C "$E2E_REPO" rev-list --count HEAD)"
+      echo "worktree=$(sed -n 1p "$E2E_REPO/u.sh") reason=$(grep -c 'u.sh has unstaged changes' "$E2E_ROOT/r5.log")"
+    }
+    When call unstaged
+    The line 1 of output should eq 'rc=nonzero commits=1'
+    The line 2 of output should match pattern 'worktree=echo one reason=[1-9]*'
+  End
+
+  It 'blocks a commit when a licence text is missing from LICENSES'
+    no_text() {
+      g rm --quiet -f LICENSES/Apache-2.0.txt
+      printf '# SPDX-FileCopyrightText: 2001 Someone\n#\n# SPDX-License-Identifier: Apache-2.0\n\necho hi\n' >"$E2E_REPO/d.sh"
+      g add d.sh
+      g commit --quiet -m missing-text >"$E2E_ROOT/r6.log" 2>&1; rc=$?
+      echo "rc=$(rc_word "$rc") commits=$(git -C "$E2E_REPO" rev-list --count HEAD)"
+      echo "reason=$(grep -c 'the tree is not REUSE compliant' "$E2E_ROOT/r6.log")"
+    }
+    When call no_text
+    The line 1 of output should eq 'rc=nonzero commits=1'
+    The line 2 of output should match pattern 'reason=[1-9]*'
+  End
+End

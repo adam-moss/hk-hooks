@@ -8,6 +8,7 @@
 # [MISE]   "lint:spelling",
 # [MISE]   "lint:yaml",
 # [MISE]   "lint:workflows",
+# [MISE]   "lint:reuse",
 # [MISE]   "lint:secrets",
 # [MISE]   "lint:pins",
 # [MISE] ]

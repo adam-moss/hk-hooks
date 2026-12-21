@@ -88,6 +88,7 @@ import "Trailers.pkl"
 import "SshSigningKey.pkl"
 import "CommunityHealth.pkl"
 import "Options.pkl"
+import "Reuse.pkl"
 
 /// Steps for the `commit-msg` hook: the two trailers and the signing key.
 commitMsg: Mapping<String, hk.Step> = new {
@@ -135,3 +136,12 @@ optionalPrePush: Mapping<String, hk.Step> = new {
   ["block-protected-branch-push"] = CommunityHealth.blockProtectedBranchPush(new Options.ProtectedBranchOptions {})
   ["block-fixup-push"] = CommunityHealth.blockFixupPush
 }
+
+/// The steps for the `pre-commit` hook that keep a repository REUSE
+/// compliant: `reuse-annotate` adds an SPDX header to each staged file that
+/// lacks one, and `reuse-lint` then fails when the tree is not compliant.
+/// The holder and the licence belong to the project, so there is no default
+/// and this is a function. The hook needs `fix = true` for the annotate step
+/// to run, and the `reuse` tool on `PATH`. Pick entries by key, keeping
+/// `reuse-annotate` before `reuse-lint`.
+function reusePreCommit(options: Options.ReuseOptions): Mapping<String, hk.Step> = Reuse.preCommit(options)

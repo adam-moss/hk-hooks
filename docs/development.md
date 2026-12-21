@@ -18,7 +18,7 @@ needs.
 1. Install [mise](https://mise.jdx.dev/) at release 2026.12.14 or later.
    `min_version` in `mise.toml` makes an older mise refuse to read the
    repository, because the lockfile format needs the newer release.
-2. Run `mise install --locked`. It installs the ten tools that `mise.toml`
+2. Run `mise install --locked`. It installs the thirteen tools that `mise.toml`
    pins, from the checksums and provenance records in `mise.lock`.
 3. Supply ShellSpec. It is not a mise tool here. Check out tag 0.28.1, which is
    commit `90e48c950239f3b8a9fdfa3e869592872c77b981`, and set
@@ -54,6 +54,7 @@ gate to fail with the expected message.
 | `lint:spelling`      | cspell accepts British spelling, its dictionaries exist, and every project word is used                 |
 | `lint:yaml`          | ryl accepts every YAML file and refuses one with no document start                                      |
 | `lint:workflows`     | zizmor and arbitre accept every workflow and each refuses a planted defect                              |
+| `lint:reuse`         | reuse reports the tree compliant, reports a planted uncovered file, and examined every file git lists   |
 | `lint:secrets`       | betterleaks finds no secret in the tracked files and reports every planted credential                   |
 | `lint:pins`          | Tools, actions, and images are pinned exactly, and the pins that must agree do agree                    |
 
@@ -84,6 +85,9 @@ Assumptions:
   extension versions) are valid. They were not verified here, because the
   registries and the GitHub API were not reachable from the environment that
   wrote this page.
+- The `reuse` tool is installed by the mise `pipx` backend, which uses uv and a
+  mise-managed Python. `mise latest` printed uv 0.14.0, Python 3.15.3, and
+  reuse 6.3.0 on 2026-12-21, and those are the pins.
 
 Risks:
 

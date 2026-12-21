@@ -1,0 +1,105 @@
+amends "pkl:test"
+
+import "../../src/Reuse.pkl"
+import "../../src/Hooks.pkl"
+import "../../src/Options.pkl"
+
+local function scriptText(path: String): String = read("../../src/scripts/\(path)").text
+
+// Forces the value so that a lazy failure surfaces. The message must come
+// from a type check or a thrown error, so a missing module cannot pass for a
+// rejection.
+local function rejects(thunk: () -> Any): Boolean =
+  let (message = module.catch(() -> thunk.apply().toString()))
+    message.contains("violated") || message.contains("Expected value of type") || message.contains("its value is undefined")
+
+local function options(holder: String, licence: String): Options.ReuseOptions = new Options.ReuseOptions {
+  copyright = holder
+  license = licence
+}
+
+local defaultOptions = options("Adam Moss", "Apache-2.0")
+local annotateStep = Reuse.annotate(defaultOptions)
+
+facts {
+  ["the package offers the two steps, annotate first"] {
+    Reuse.preCommit(defaultOptions).toMap().keys.toList() == List("reuse-annotate", "reuse-lint")
+    Hooks.reusePreCommit(defaultOptions).toMap().keys.toList() == List("reuse-annotate", "reuse-lint")
+  }
+  ["the annotate step is a fix and has no check"] {
+    annotateStep.fix is String
+    annotateStep.check == null
+  }
+  ["the annotate command is a title comment and the script text"] {
+    annotateStep.fix == "# reuse-annotate: adds an SPDX header to each staged file that states no copyright or licence\n" + scriptText("reuse-annotate.sh")
+  }
+  ["the annotate step carries the settings as data"] {
+    annotateStep.env.toMap() == Map(
+      "HK_HOOKS_REUSE_COPYRIGHT", "Adam Moss",
+      "HK_HOOKS_REUSE_LICENSE", "Apache-2.0",
+      "HK_HOOKS_REUSE_STYLES", ".pkl=cppsingle"
+    )
+  }
+  ["the command holds none of the setting values"] {
+    let (custom = Reuse.annotate(options("Zed Zebra", "MIT")))
+      !(custom.fix as String).contains("Zed Zebra") && !(custom.fix as String).contains("MIT\n")
+  }
+  ["a custom styles mapping replaces the default and joins as pairs"] {
+    Options.joinStyles(new Mapping { [".pkl"] = "cppsingle"; [".tsv"] = "python" }) == ".pkl=cppsingle .tsv=python"
+    Options.joinStyles(new Mapping {}) == ""
+  }
+  ["the lint step is a check, exclusive, with no settings"] {
+    Reuse.lint.check is String
+    Reuse.lint.fix == null
+    Reuse.lint.exclusive
+    Reuse.lint.env.isEmpty
+  }
+  ["the lint command is a title comment and the script text"] {
+    Reuse.lint.check == "# reuse-lint: fails when the tree is not compliant with the REUSE specification\n" + scriptText("reuse-lint.sh")
+  }
+  ["no command begins with the shellcheck directive, which hk would show as the step label"] {
+    !(annotateStep.fix as String).startsWith("# shellcheck")
+    !(Reuse.lint.check as String).startsWith("# shellcheck")
+  }
+  ["no command holds a template marker"] {
+    !(annotateStep.fix as String).contains("{{") && !(annotateStep.fix as String).contains("{%")
+    !(Reuse.lint.check as String).contains("{{") && !(Reuse.lint.check as String).contains("{%")
+  }
+
+  // The option types refuse every value that could change the meaning of a
+  // command line or the layout of a header.
+  ["accepted holders"] {
+    options("Adam Moss", "Apache-2.0").copyright == "Adam Moss"
+    options("Zoë O'Brien-Smith, Ltd. <zoe@example.org>", "MIT").copyright == "Zoë O'Brien-Smith, Ltd. <zoe@example.org>"
+    options("Acme (UK)", "GPL-3.0-or-later").license == "GPL-3.0-or-later"
+  }
+  ["a holder that is empty, starts with a dash, or holds a shell character is refused"] {
+    rejects(() -> options("", "MIT"))
+    rejects(() -> options("-x", "MIT"))
+    rejects(() -> options("a;b", "MIT"))
+    rejects(() -> options("a$(b)", "MIT"))
+    rejects(() -> options("a`b`", "MIT"))
+    rejects(() -> options("a\"b", "MIT"))
+    rejects(() -> options("a\nb", "MIT"))
+    rejects(() -> options("Adam Moss\n", "MIT"))
+  }
+  ["a licence that is an expression, empty, or holds a shell character is refused"] {
+    rejects(() -> options("Adam Moss", "MIT OR Apache-2.0"))
+    rejects(() -> options("Adam Moss", ""))
+    rejects(() -> options("Adam Moss", "-MIT"))
+    rejects(() -> options("Adam Moss", "MIT;ls"))
+    rejects(() -> options("Adam Moss", "MIT\n"))
+  }
+  ["a style or a suffix that holds a space, an equals sign, or a capital is refused"] {
+    rejects(() -> new Options.ReuseOptions { copyright = "A"; license = "MIT"; styles = new Mapping { [".x y"] = "python" } })
+    rejects(() -> new Options.ReuseOptions { copyright = "A"; license = "MIT"; styles = new Mapping { [".x=y"] = "python" } })
+    rejects(() -> new Options.ReuseOptions { copyright = "A"; license = "MIT"; styles = new Mapping { [".x"] = "Python" } })
+    rejects(() -> new Options.ReuseOptions { copyright = "A"; license = "MIT"; styles = new Mapping { [".x"] = "py-x y" } })
+  }
+  ["the holder has no default"] {
+    rejects(() -> (new Options.ReuseOptions { license = "MIT" }).copyright)
+  }
+  ["the licence has no default"] {
+    rejects(() -> (new Options.ReuseOptions { copyright = "A" }).license)
+  }
+}

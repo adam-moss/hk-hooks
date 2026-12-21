@@ -1,15 +1,15 @@
 ---
 title: hk-hooks
 subtitle: Shell-based git hooks for hk
-description: A Pkl package of twelve shell-based git hooks for the hk git hook manager, six of them optional, with every script shipped inside the package.
+description: A Pkl package of fourteen shell-based git hooks for the hk git hook manager, eight of them optional, with every script shipped inside the package.
 owner: Adam Moss
 diataxis_type: reference
 ---
 
 # Hk-hooks
 
-hk-hooks is a Pkl package that provides twelve git hooks as steps for
-[hk](https://hk.jdx.dev): six that the first release shipped, and six optional
+hk-hooks is a Pkl package that provides fourteen git hooks as steps for
+[hk](https://hk.jdx.dev): six that the first release shipped, and eight optional
 ones. Each step runs a shell script written for `sh`, and every script is stored
 inside the package, so a consuming repository needs no script files of its own.
 
@@ -17,7 +17,7 @@ The package replaces three earlier pre-commit hook repositories:
 `pre-commit-trailer`, `pre-commit-ssh-git-signing-key`, and
 `pre-commit-community-health`. See [docs/migration.md](docs/migration.md) for
 the mapping from the old hook identifiers and trailer names. A consumer of the
-first release needs no change: the six optional steps are opt-in, and the four
+first release needs no change: the eight optional steps are opt-in, and the four
 mappings of the first release are unchanged.
 
 > **Warning:** The presence of a `Hooks-Config:` trailer does not prove that any
@@ -96,6 +96,15 @@ The defaults are these.
 
 Do not select both `add-agent-trailer` and `block-agent-commits`. With an agent
 detected, the second blocks every commit that the first would annotate.
+
+Two more steps, for the REUSE specification, are opt-in too. They need a
+copyright holder and a licence, which have no default, so they are built by a
+function and not listed in the `optional*` mappings.
+
+| Step id          | Git hook   | Behaviour                                                                                  |
+| ---------------- | ---------- | ------------------------------------------------------------------------------------------ |
+| `reuse-annotate` | pre-commit | Adds an SPDX header to each staged file that states no copyright or licence (a fix).       |
+| `reuse-lint`     | pre-commit | Fails when the tree is not compliant with the REUSE specification, with `reuse lint`.      |
 
 ## Usage
 
@@ -233,6 +242,54 @@ of a feature branch" in `spec/e2e_spec.sh`, where `block-protected-branch-push`
 failed. Two simultaneous failures were not observed, so a second failure may go
 unreported. The module comment of `src/Hooks.pkl` says that hk may show only one
 of the two messages.
+
+### REUSE steps
+
+`Hooks.reusePreCommit` builds both steps from a typed options object. The hook
+needs `fix = true`, because `reuse-annotate` is a fix, and the `reuse` tool
+needs to be on `PATH`. List `reuse-annotate` first: `reuse-lint` is exclusive,
+so it waits for the steps before it.
+
+```pkl
+amends "package://github.com/jdx/hk/releases/download/v2.18.0/hk@2.18.0#/Config.pkl"
+
+import "package://example.invalid/hk-hooks@0.1.0#/src/Hooks.pkl"
+import "package://example.invalid/hk-hooks@0.1.0#/src/Options.pkl"
+
+hooks {
+  ["pre-commit"] {
+    fix = true
+    steps = Hooks.reusePreCommit(new Options.ReuseOptions {
+      copyright = "Adam Moss"
+      license = "Apache-2.0"
+    })
+  }
+}
+```
+
+The options are these.
+
+- `copyright` is the holder written into the header, such as `Adam Moss`. It has
+  no default.
+- `license` is one SPDX licence identifier, such as `Apache-2.0`. It has no
+  default.
+- `styles` maps a file name suffix to a comment style of the `reuse` tool, for
+  formats it does not know by name. The default is `.pkl` to `cppsingle`, and a
+  value you set replaces the whole mapping.
+
+The annotate step works on the staged files that are added, copied, modified, or
+renamed. Only the part that is missing is written, so a file with a copyright
+notice and no licence gets the licence line alone. The year is the year of the
+commit that added the file, followed across a rename, and the current year for a
+file that no commit holds. The step never stages anything, because hk stages the
+files that a fix changed. It fails, and says why, for a file with unstaged
+changes, for a file whose comment style is unknown, for a binary file (the tool
+writes a `.license` file that you add to the commit), and for a path that git
+quotes. The lint step reads the whole working tree, so a file that exists on
+disk but is not committed passes.
+[docs/decisions/0004-reuse-steps.md](docs/decisions/0004-reuse-steps.md) records
+the decision, and `spec/reuse_spec.sh` and the REUSE examples of
+`spec/e2e_spec.sh` run the steps against real git and real hk 2.18.0.
 
 ### Requirements on the machine
 
@@ -791,7 +848,7 @@ the version needs every `import` line in this document to change with it.
 5. Upload the ZIP, its metadata file, and the checksums, and then evaluate a
    consuming `hk.pkl` with hk to confirm the package resolves.
 
-## Development
+## Gates and development container
 
 Install the pinned tools with `mise install --locked`, then run
 `mise run lint` and `mise run test`. [docs/development.md](docs/development.md)

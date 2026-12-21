@@ -1,0 +1,44 @@
+/// The steps that keep a repository compliant with the REUSE specification:
+/// one adds the SPDX header to a staged file that lacks it, and one fails when
+/// the tree is not compliant. Both need the `reuse` tool on `PATH`.
+module Reuse
+
+import "package://github.com/jdx/hk/releases/download/v2.18.0/hk@2.18.0#/Config.pkl" as hk
+import "Script.pkl"
+import "Options.pkl"
+
+/// The pre-commit fix that adds an SPDX header to each staged file that
+/// states no copyright or licence.
+///
+/// The settings reach the script as data in `HK_HOOKS_REUSE_COPYRIGHT`,
+/// `HK_HOOKS_REUSE_LICENSE`, and `HK_HOOKS_REUSE_STYLES`. The option types
+/// accept only characters that no shell reads as syntax, and the command holds
+/// none of the values. The step has only a `fix`, so it runs where hk runs
+/// fixes (`fix = true` on the hook) and does nothing in a check-only run. The
+/// script never stages a file: hk stages the files that a fix changed.
+function annotate(options: Options.ReuseOptions): hk.Step = new {
+  fix = "# reuse-annotate: adds an SPDX header to each staged file that states no copyright or licence\n"
+    + Script.load("scripts/reuse-annotate.sh")
+  env {
+    ["HK_HOOKS_REUSE_COPYRIGHT"] = options.copyright
+    ["HK_HOOKS_REUSE_LICENSE"] = options.license
+    ["HK_HOOKS_REUSE_STYLES"] = Options.joinStyles(options.styles)
+  }
+}
+
+/// The pre-commit check that fails when the working tree is not REUSE
+/// compliant. It is `exclusive`, so it waits for every step listed before it,
+/// `reuse-annotate` included, and blocks the steps listed after it until it
+/// has finished. List `reuse-annotate` first.
+lint: hk.Step = new {
+  check = "# reuse-lint: fails when the tree is not compliant with the REUSE specification\n"
+    + Script.load("scripts/reuse-lint.sh")
+  exclusive = true
+}
+
+/// Both steps for the `pre-commit` hook, keyed by step id, in the order they
+/// must run: annotate, then lint.
+function preCommit(options: Options.ReuseOptions): Mapping<String, hk.Step> = new {
+  ["reuse-annotate"] = annotate(options)
+  ["reuse-lint"] = lint
+}

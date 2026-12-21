@@ -1,3 +1,4 @@
+ACMR
 agenthint
 anotonthisdisk
 arbitre
@@ -11,6 +12,7 @@ cainfo
 claudecode
 confi
 cowork
+cppsingle
 dcode
 diataxis
 envauthor
@@ -28,6 +30,7 @@ hkdocs
 hkpkl
 hkurl
 lastbyte
+libmagic
 linted
 linters
 lref
@@ -90,6 +93,7 @@ tera
 tmpl
 treetag
 ttmpl
+unknownext
 unsets
 vendoring
 veri
