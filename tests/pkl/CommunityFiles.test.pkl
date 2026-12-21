@@ -1,0 +1,78 @@
+amends "pkl:test"
+
+import "../../src/CommunityHealth.pkl"
+import "../../src/Options.pkl"
+
+local function scriptText(path: String): String = read("../../src/scripts/\(path)").text
+
+// Forces the step so that a lazy failure surfaces. The message must come from
+// a type check or a thrown error, so a missing module cannot pass for a
+// rejection.
+local function rejects(thunk: () -> Any): Boolean =
+  let (message = module.catch(() -> thunk.apply().toString()))
+    message.contains("violated") || message.contains("Expected value of type") || message.contains("whitespace")
+
+local defaultStep = CommunityHealth.checkCommunityFiles(new Options.CommunityFilesOptions {})
+
+local customStep = CommunityHealth.checkCommunityFiles(new Options.CommunityFilesOptions {
+  required = List("README", "LICENSE.md")
+  forges = List("gitlab")
+  inherited = List("SECURITY", "SUPPORT")
+})
+
+facts {
+  ["the default step carries the three environment variables"] {
+    defaultStep.env.toMap() == Map(
+      "HK_HOOKS_REQUIRED", "README LICENSE CODE_OF_CONDUCT CONTRIBUTING SECURITY",
+      "HK_HOOKS_FORGES", "github gitlab forgejo",
+      "HK_HOOKS_INHERITED", ""
+    )
+  }
+  ["a custom step carries its options as space-separated data"] {
+    customStep.env.toMap() == Map(
+      "HK_HOOKS_REQUIRED", "README LICENSE.md",
+      "HK_HOOKS_FORGES", "gitlab",
+      "HK_HOOKS_INHERITED", "SECURITY SUPPORT"
+    )
+  }
+  ["the step names no glob, so it is not limited to changed files"] {
+    defaultStep.check is String
+    defaultStep.glob == null
+  }
+  ["the command is a title line, the forge paths library, then the script"] {
+    defaultStep.check ==
+      "# check-community-files: fails a push when a required community file is missing or empty\n"
+      + scriptText("lib/forge-paths.sh") + scriptText("check-community-files.sh")
+  }
+  ["the command holds no template marker"] {
+    !(defaultStep.check as String).contains("{{")
+    !(defaultStep.check as String).contains("{%")
+  }
+  ["the command does not start with the shellcheck directive, which hk would show as the label"] {
+    !(defaultStep.check as String).startsWith("# shellcheck")
+  }
+  ["the command defines forge_dirs before using it"] {
+    (defaultStep.check as String).indexOf("forge_dirs()") < (defaultStep.check as String).indexOf("forge_dirs \"")
+  }
+  ["the option values never reach the command text"] {
+    !(customStep.check as String).contains("LICENSE.md")
+  }
+  ["the steps mapping still holds only the two blocking steps"] {
+    CommunityHealth.steps.keys == Set("block-no-verify", "block-skip-ci-push")
+  }
+  ["a name with a shell metacharacter fails evaluation"] {
+    rejects(() -> CommunityHealth.checkCommunityFiles(new Options.CommunityFilesOptions { required = List("README;rm") }))
+  }
+  ["an unknown forge fails evaluation"] {
+    rejects(() -> CommunityHealth.checkCommunityFiles(new Options.CommunityFilesOptions { forges = List("bitbucket") }))
+  }
+  ["an empty required list fails evaluation"] {
+    rejects(() -> CommunityHealth.checkCommunityFiles(new Options.CommunityFilesOptions { required = List() }))
+  }
+  ["an empty forges list fails evaluation"] {
+    rejects(() -> CommunityHealth.checkCommunityFiles(new Options.CommunityFilesOptions { forges = List() }))
+  }
+  ["an empty inherited name fails evaluation"] {
+    rejects(() -> CommunityHealth.checkCommunityFiles(new Options.CommunityFilesOptions { inherited = List("") }))
+  }
+}
