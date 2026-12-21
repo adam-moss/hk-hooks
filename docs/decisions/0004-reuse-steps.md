@@ -51,12 +51,21 @@ Two steps, in `src/Reuse.pkl`, for the `pre-commit` hook.
 - The steps are built by a function, `Hooks.reusePreCommit(options)`, because
   `Options.ReuseOptions` has no default holder or licence. They are not in the
   `optional*` mappings.
-- The annotate script never stages a file. hk stages what a fix changed. The
-  script refuses, and fails the step with a message, for a file with unstaged
-  changes, a file of an unknown style, a binary file (it leaves the `.license`
-  file that the tool wrote, unstaged, and names it), and a path that git quotes.
+- The annotate script never stages a file itself. hk stages the files that the
+  step processed (`Step.stage` in the `Config.pkl` of hk 2.18.0), which are all
+  the staged files, so a staged file with unstaged changes would be committed
+  whole. The script refuses, and fails the step with a message, for every staged
+  file with unstaged changes, whether or not it needs a header, and it reads
+  each path literally. It also refuses a file of an unknown style, a binary file
+  (it leaves the `.license` file that the tool wrote, unstaged, and names it),
+  and a path that git quotes.
 - The hook needs `fix = true` for the annotate step to run. In a check-only run
   the lint step still fails a tree that lacks headers.
+- The hook should set `stash = "git"`. hk then sets unstaged changes aside
+  before the step and restores them after it, so a partly staged file is
+  committed as it is staged. Without it, the script refuses a partly staged
+  file and the commit is blocked. Both cases are run against real hk in
+  `spec/e2e_spec.sh`.
 
 ## Consequences
 
@@ -82,7 +91,9 @@ Two steps, in `src/Reuse.pkl`, for the `pre-commit` hook.
 ## Risks
 
 - A header is written into the working file. A file with partly staged changes
-  is refused, and nothing proves that every partial staging is detected.
+  is refused, and nothing proves that every partial staging is detected. A
+  consumer who sets `stash = "git"` relies on hk to set the changes aside and
+  restore them, which the e2e example shows for one file only.
 - `reuse lint` reads the working tree, not the index, so an uncommitted file can
   pass the check while the commit lacks it.
 - The year of a file added before the repository's history was rewritten is the

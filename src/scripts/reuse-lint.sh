@@ -4,7 +4,8 @@
 # no text under LICENSES/, or a text that nothing names. Meant for pre-commit,
 # after reuse-annotate. It reads the whole tree, not only the staged files,
 # because a licence text and REUSE.toml decide the verdict for every file. It
-# has no settings.
+# has no settings. It runs reuse with LC_ALL=C and no LANGUAGE, so that the
+# report is in English whatever the person's settings are.
 #
 # Set HOOKS_DEBUG to a non-empty value to trace the script.
 set -eu
@@ -23,7 +24,7 @@ rl_root=$(git rev-parse --show-toplevel) || {
 cd "$rl_root"
 
 rl_status=0
-rl_out=$(reuse lint 2>&1) || rl_status=$?
+rl_out=$(env LC_ALL=C LANGUAGE= reuse lint 2>&1) || rl_status=$?
 if [ "$rl_status" -ne 0 ]; then
   printf '%s\n' "$rl_out" >&2
   echo >&2

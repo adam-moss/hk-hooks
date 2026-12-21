@@ -786,10 +786,13 @@ End
 # when the spec runs under mise. The repository holds the licence text, as a
 # project that uses the steps does.
 
-# reuse_hk: replace hk.pkl with one that wires the two REUSE steps into
-# pre-commit, copy the licence text, commit both with hooks off (nothing is
-# installed for the commit-msg hook in this repository), and install.
-reuse_hk() {
+# reuse_hk_write <stash line>: replace hk.pkl with one that wires the two REUSE
+# steps into pre-commit with the line given in the hook, copy the licence text,
+# commit both with hooks off (nothing is installed for the commit-msg hook in
+# this repository), and install. hk stages the files the step processed, so the
+# documented configuration sets stash = "git", which keeps unstaged work out of
+# the step and so out of the commit.
+reuse_hk_write() {
   cat >"$E2E_REPO/hk.pkl" <<PKL
 amends "package://github.com/jdx/hk/releases/download/v2.18.0/hk@2.18.0#/Config.pkl"
 
@@ -799,6 +802,7 @@ import "$E2E_URI#/src/Options.pkl"
 hooks {
   ["pre-commit"] {
     fix = true
+    $1
     steps = Hooks.reusePreCommit(new Options.ReuseOptions {
       copyright = "Adam Moss"
       license = "Apache-2.0"
@@ -814,6 +818,13 @@ PKL
   GIT_AUTHOR_DATE='2019-06-01T12:00:00' GIT_COMMITTER_DATE='2019-06-01T12:00:00' \
     g commit --quiet --no-verify -m base >/dev/null 2>&1
 }
+
+# reuse_hk: the documented configuration, with stash = "git".
+reuse_hk() { reuse_hk_write 'stash = "git"'; }
+
+# reuse_hk_plain: the same hook without stash, which the steps must survive by
+# refusing, not by committing unstaged work.
+reuse_hk_plain() { reuse_hk_write ''; }
 
 Describe 'REUSE steps end to end through real hk'
   BeforeAll 'setup_all'
@@ -884,6 +895,47 @@ Describe 'REUSE steps end to end through real hk'
     The line 2 of output should match pattern 'reason=[1-9]*'
   End
 
+  It 'blocks a commit when a licence text is missing from LICENSES'
+    no_text() {
+      g rm --quiet -f LICENSES/Apache-2.0.txt
+      printf '# SPDX-FileCopyrightText: 2001 Someone\n#\n# SPDX-License-Identifier: Apache-2.0\n\necho hi\n' >"$E2E_REPO/d.sh"
+      g add d.sh
+      g commit --quiet -m missing-text >"$E2E_ROOT/r6.log" 2>&1; rc=$?
+      echo "rc=$(rc_word "$rc") commits=$(git -C "$E2E_REPO" rev-list --count HEAD)"
+      echo "reason=$(grep -c 'the tree is not REUSE compliant' "$E2E_ROOT/r6.log")"
+    }
+    When call no_text
+    The line 1 of output should eq 'rc=nonzero commits=1'
+    The line 2 of output should match pattern 'reason=[1-9]*'
+  End
+  It 'commits only the staged line of a covered, partly staged file when the hook stashes'
+    partly_staged() {
+      printf '# SPDX-FileCopyrightText: 2001 Someone Else\n#\n# SPDX-License-Identifier: Apache-2.0\n\necho one\n' >"$E2E_REPO/p.sh"
+      g add p.sh
+      GIT_AUTHOR_DATE='2019-06-01T12:00:00' GIT_COMMITTER_DATE='2019-06-01T12:00:00' \
+        g commit --quiet --no-verify -m covered >/dev/null 2>&1 || return 1
+      printf 'echo staged\n' >>"$E2E_REPO/p.sh"
+      g add p.sh
+      printf 'echo unstaged\n' >>"$E2E_REPO/p.sh"
+      g commit --quiet -m partial >"$E2E_ROOT/r7.log" 2>&1; rc=$?
+      echo "rc=$(rc_word "$rc") commits=$(git -C "$E2E_REPO" rev-list --count HEAD)"
+      echo "committed-staged=$(git -C "$E2E_REPO" show HEAD:p.sh | grep -c 'echo staged') committed-unstaged=$(git -C "$E2E_REPO" show HEAD:p.sh | grep -c 'echo unstaged')"
+      echo "worktree-unstaged=$(grep -c 'echo unstaged' "$E2E_REPO/p.sh")"
+    }
+    When call partly_staged
+    The line 1 of output should eq 'rc=0 commits=3'
+    The line 2 of output should eq 'committed-staged=1 committed-unstaged=0'
+    The line 3 of output should eq 'worktree-unstaged=1'
+  End
+
+End
+
+Describe 'REUSE steps end to end through real hk, without stash'
+  BeforeAll 'setup_all'
+  AfterAll 'cleanup_all'
+  BeforeEach 'make_repo'
+  BeforeEach 'reuse_hk_plain'
+
   It 'refuses to annotate a file with unstaged changes and blocks the commit'
     unstaged() {
       printf 'echo one\n' >"$E2E_REPO/u.sh"
@@ -898,17 +950,21 @@ Describe 'REUSE steps end to end through real hk'
     The line 2 of output should match pattern 'worktree=echo one reason=[1-9]*'
   End
 
-  It 'blocks a commit when a licence text is missing from LICENSES'
-    no_text() {
-      g rm --quiet -f LICENSES/Apache-2.0.txt
-      printf '# SPDX-FileCopyrightText: 2001 Someone\n#\n# SPDX-License-Identifier: Apache-2.0\n\necho hi\n' >"$E2E_REPO/d.sh"
-      g add d.sh
-      g commit --quiet -m missing-text >"$E2E_ROOT/r6.log" 2>&1; rc=$?
+  It 'refuses a covered, partly staged file, and commits nothing'
+    partly_staged_plain() {
+      printf '# SPDX-FileCopyrightText: 2001 Someone Else\n#\n# SPDX-License-Identifier: Apache-2.0\n\necho one\n' >"$E2E_REPO/p.sh"
+      g add p.sh
+      GIT_AUTHOR_DATE='2019-06-01T12:00:00' GIT_COMMITTER_DATE='2019-06-01T12:00:00' \
+        g commit --quiet --no-verify -m covered >/dev/null 2>&1 || return 1
+      printf 'echo staged\n' >>"$E2E_REPO/p.sh"
+      g add p.sh
+      printf 'echo unstaged\n' >>"$E2E_REPO/p.sh"
+      g commit --quiet -m partial >"$E2E_ROOT/r8.log" 2>&1; rc=$?
       echo "rc=$(rc_word "$rc") commits=$(git -C "$E2E_REPO" rev-list --count HEAD)"
-      echo "reason=$(grep -c 'the tree is not REUSE compliant' "$E2E_ROOT/r6.log")"
+      echo "reason=$(grep -c 'p.sh has unstaged changes' "$E2E_ROOT/r8.log") unstaged-in-head=$(git -C "$E2E_REPO" show HEAD:p.sh | grep -c 'echo unstaged')"
     }
-    When call no_text
-    The line 1 of output should eq 'rc=nonzero commits=1'
-    The line 2 of output should match pattern 'reason=[1-9]*'
+    When call partly_staged_plain
+    The line 1 of output should eq 'rc=nonzero commits=2'
+    The line 2 of output should match pattern 'reason=[1-9]* unstaged-in-head=0'
   End
 End

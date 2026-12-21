@@ -50,7 +50,7 @@ cleanup() { rm -rf "$RU_REPO"; }
 put() {
   mkdir -p "$(dirname "$RU_REPO/$1")"
   printf '%b' "$2" >"$RU_REPO/$1"
-  git -C "$RU_REPO" add -- "$1"
+  git -C "$RU_REPO" --literal-pathspecs add -- "$1"
 }
 
 # annotate: the fix command, with the default settings.
@@ -185,6 +185,30 @@ Describe 'reuse-annotate'
     End
   End
 
+  Describe 'locale'
+    # The reuse tool translates its messages, and the script reads them. The
+    # script sets LC_ALL=C and an empty LANGUAGE for the tool. gettext reads
+    # LANGUAGE before the locale, so the translation can be tested without the
+    # French locale installed, and the example skips when the tool has no
+    # French catalogue for the message.
+    untranslated() {
+      ( cd "$RU_REPO" && ! LANGUAGE=fr LC_ALL=fr_FR.UTF-8 reuse lint-file -- t.sh 2>&1 | grep -q 'aucun' )
+    }
+    It 'adds a header even when the settings ask for French'
+      put t.sh 'echo hi\n'
+      Skip if 'reuse has no French translation of its messages here' untranslated
+      french() {
+        (cd "$RU_REPO" && LANGUAGE=fr LC_ALL=fr_FR.UTF-8 LANG=fr_FR.UTF-8 HK_HOOKS_REUSE_COPYRIGHT='Adam Moss' \
+          HK_HOOKS_REUSE_LICENSE='Apache-2.0' HK_HOOKS_REUSE_STYLES='' \
+          run_hook -o errexit -c "$(cat "$RU_ANNOTATE")" </dev/null)
+      }
+      When call french
+      The status should be success
+      The stderr should include 'added a header to t.sh'
+      The line 1 of contents of file "$RU_REPO/t.sh" should eq "# SPDX-FileCopyrightText: $YEAR Adam Moss"
+    End
+  End
+
   Describe 'refusals'
     It 'refuses a file with unstaged changes and leaves it alone'
       put g.sh 'echo one\n'
@@ -193,6 +217,39 @@ Describe 'reuse-annotate'
       The status should be failure
       The stderr should include 'g.sh has unstaged changes'
       The line 1 of contents of file "$RU_REPO/g.sh" should eq 'echo one'
+    End
+
+    It 'refuses a file that is covered by its header but has unstaged changes'
+      put j.sh '# SPDX-FileCopyrightText: 2001 Someone Else\n#\n# SPDX-License-Identifier: Apache-2.0\n\necho one\n'
+      commit_at 2019-06-01T12:00:00 covered
+      printf 'echo two\n' >>"$RU_REPO/j.sh"
+      git -C "$RU_REPO" add j.sh
+      printf 'echo three\n' >>"$RU_REPO/j.sh"
+      When call annotate
+      The status should be failure
+      The stderr should include 'j.sh has unstaged changes'
+    End
+
+    It 'refuses a file that REUSE.toml covers but that has unstaged changes'
+      put REUSE.toml 'version = 1\n[[annotations]]\npath = "cover/**"\nprecedence = "closest"\nSPDX-FileCopyrightText = "2001 Someone"\nSPDX-License-Identifier = "Apache-2.0"\n'
+      put cover/k.sh 'echo one\n'
+      printf 'echo two\n' >>"$RU_REPO/cover/k.sh"
+      When call annotate
+      The status should be failure
+      The stderr should include 'cover/k.sh has unstaged changes'
+    End
+
+    It 'reads a name that looks like a glob as a name and not as a pattern'
+      # i.sh is tracked with unstaged edits and is not staged. [id].sh is a
+      # pathspec that would match it, so a pathspec check would refuse the
+      # staged file for the edits of another.
+      put i.sh '# SPDX-FileCopyrightText: 2001 Someone Else\n#\n# SPDX-License-Identifier: Apache-2.0\n\necho one\n'
+      commit_at 2019-06-01T12:00:00 covered
+      printf 'echo two\n' >>"$RU_REPO/i.sh"
+      put '[id].sh' 'echo hi\n'
+      When call annotate
+      The status should be success
+      The stderr should include 'added a header to [id].sh'
     End
 
     It 'refuses a file whose comment style is unknown, and names it'
@@ -210,6 +267,25 @@ Describe 'reuse-annotate'
       The status should be failure
       The stderr should include 'notes.unknownext has a comment style'
       The stderr should include 'added a header to h.sh'
+    End
+
+    It 'fails, with the output of reuse, when reuse cannot read REUSE.toml'
+      put REUSE.toml 'garbage = [\n'
+      put l.sh 'echo hi\n'
+      When call annotate
+      The status should be failure
+      The stderr should include 'reuse could not check l.sh'
+      The stderr should include 'could not be parsed'
+      The contents of file "$RU_REPO/l.sh" should eq 'echo hi'
+    End
+
+    It 'annotates a file whose name holds .license and passes'
+      put my.licensed.sh 'echo hi\n'
+      When call annotate
+      The status should be success
+      The stderr should include 'added a header to my.licensed.sh'
+      The path "$RU_REPO/my.licensed.sh.license" should not be exist
+      The line 1 of contents of file "$RU_REPO/my.licensed.sh" should eq "# SPDX-FileCopyrightText: $YEAR Adam Moss"
     End
 
     It 'writes a licence file for a binary file, names it, and fails'
@@ -277,6 +353,16 @@ Describe 'reuse-lint'
     When call lint
     The status should be failure
     The stderr should include 'Apache-2.0'
+  End
+
+  It 'prints the same report whatever the language settings are'
+    put a.sh 'echo hi\n'
+    lint_french() {
+      (cd "$RU_REPO" && LANGUAGE=fr LC_ALL=fr_FR.UTF-8 LANG=fr_FR.UTF-8 run_hook -o errexit -c "$(cat "$RU_LINT")" </dev/null)
+    }
+    When call lint_french
+    The status should be failure
+    The stderr should include 'MISSING COPYRIGHT AND LICENSING INFORMATION'
   End
 
   It 'fails, naming the tool, when reuse is not installed'

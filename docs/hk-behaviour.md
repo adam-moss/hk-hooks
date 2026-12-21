@@ -1709,7 +1709,11 @@ git and real hk. All six examples passed, as part of the 644 examples that
 
 - A commit that adds `a.sh` and `b.pkl` with no header was made with the header
   in both committed files, and `git status --porcelain` printed nothing after
-  the commit. So hk staged the files that the fix changed.
+  the commit. So hk staged the files that the fix processed. Its `Config.pkl`
+  says for `Step.stage` that hk stages the files processed by the step, and
+  that is not limited to the files a fix changed: a covered file with an
+  unstaged line was committed with that line when the step did not refuse it
+  (reproduced by the final review, 2026-12-21, with real hk 2.18.0).
 - A commit of a file added in 2019, changed, and committed again carried the
   header year 2019.
 - A file that already stated its copyright and licence was committed
@@ -1724,16 +1728,19 @@ reuse-annotate stderr:
 reuse-annotate: notes.unknownext has a comment style that reuse does not know; name its suffix in the styles setting or cover it in REUSE.toml
 ```
 
-- hk did not hide unstaged changes from the step in that run: the step saw the
-  unstaged change and refused. Whether hk stashes them under other settings was
-  not examined.
+- With no `stash` setting, hk did not hide unstaged changes from the step: the
+  step saw the unstaged change and refused. With `stash = "git"` on the hook, a
+  covered file with one staged line and one unstaged line was committed with the
+  staged line only, and the unstaged line stayed in the working tree. Both are
+  examples in `spec/e2e_spec.sh`. Other `stash` values were not examined.
 
 ### Not proven for the REUSE steps
 
 - That `reuse-lint` always runs after `reuse-annotate`. The `exclusive` setting
   is documented to wait for the steps before it, and the examples passed, but
   output cannot prove that a race is absent.
-- Partly staged files, other than the unstaged change that was probed.
+- Partly staged files other than the two cases above, and a stash that
+  conflicts with the header the step wrote.
 - A repository with a `.gitattributes` filter, a submodule, or a sparse
   checkout.
 - A pre-commit run from a linked worktree.
