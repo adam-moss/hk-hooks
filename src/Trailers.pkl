@@ -1,5 +1,6 @@
 /// The commit-msg steps that add the Hooks-Config and Hooks-Skipped trailers,
-/// and the commit-msg step that checks for a Signed-off-by trailer.
+/// the commit-msg step that checks for a Signed-off-by trailer, and the
+/// commit-msg steps that add an agent trailer or block agent commits.
 module Trailers
 
 import "package://github.com/jdx/hk/releases/download/v2.15.0/hk@2.15.0#/Config.pkl" as hk
@@ -54,4 +55,39 @@ function checkSignoff(options: Options.SignoffOptions): hk.Step = new {
     ["HK_HOOKS_MESSAGE_FILE"] = "{{commit_msg_file}}"
     ["HK_HOOKS_MATCH_AUTHOR"] = options.matchAuthor.toString()
   }
+}
+
+/// The agent detection functions (`agent_detect` and its helpers), shared by
+/// the two agent steps. They use the process-tree functions, so they come
+/// after them in each command.
+local agents: String = Script.load("scripts/lib/agents.sh")
+
+/// The commit-msg step that adds a trailer naming a detected AI coding agent,
+/// for example `Assisted-by: Claude Code`, with the key from `options`.
+///
+/// The step rewrites the message file, so it is exclusive, like the other
+/// trailer steps. Both values reach the script as data in the step
+/// environment, the message file in `HK_HOOKS_MESSAGE_FILE` and the key in
+/// `HK_HOOKS_TRAILER_KEY`, which Pkl has validated as an `Options.Name`. The
+/// command is a title comment, the process-tree functions, the agent table,
+/// and the script text, and it holds neither value.
+function addAgentTrailer(options: Options.AgentTrailerOptions): hk.Step = new {
+  exclusive = true
+  check = "# add-agent-trailer: adds a trailer naming a detected AI coding agent\n"
+    + processTree + agents + Script.load("scripts/add-agent-trailer.sh")
+  env {
+    ["HK_HOOKS_MESSAGE_FILE"] = "{{commit_msg_file}}"
+    ["HK_HOOKS_TRAILER_KEY"] = options.key
+  }
+}
+
+/// The commit-msg step that fails a commit when an AI coding agent is
+/// detected, with the same detection as `addAgentTrailer`. Detection is best
+/// effort, so this is a convenience and not an access control.
+///
+/// The step only reads the message file, so it is not exclusive.
+blockAgentCommits: hk.Step = new {
+  check = "# block-agent-commits: fails a commit when an AI coding agent is detected\n"
+    + processTree + agents + Script.load("scripts/block-agent-commits.sh")
+  env { ["HK_HOOKS_MESSAGE_FILE"] = "{{commit_msg_file}}" }
 }

@@ -1,0 +1,61 @@
+amends "pkl:test"
+
+import "../../src/Trailers.pkl"
+import "../../src/Options.pkl"
+
+local function scriptText(path: String): String = read("../../src/scripts/\(path)").text
+
+local defaultStep = Trailers.addAgentTrailer(new Options.AgentTrailerOptions {})
+local customStep = Trailers.addAgentTrailer(new Options.AgentTrailerOptions { key = "X-Agent" })
+local blockStep = Trailers.blockAgentCommits
+
+// Template markers that hk's template engine would interpret, including the
+// comment opener, which Script.load does not refuse on its own.
+local function hasMarker(text: String): Boolean =
+  text.contains("{{") || text.contains("{%") || text.contains("{#")
+
+facts {
+  ["the default key is Assisted-by and reaches the script as data"] {
+    defaultStep.env.toMap() == Map(
+      "HK_HOOKS_MESSAGE_FILE", "{{commit_msg_file}}",
+      "HK_HOOKS_TRAILER_KEY", "Assisted-by"
+    )
+  }
+  ["a custom key reaches the script as data, and the command does not change"] {
+    customStep.env["HK_HOOKS_TRAILER_KEY"] == "X-Agent"
+    customStep.check == defaultStep.check
+    !(customStep.check as String).contains("X-Agent")
+  }
+  ["a key that is not a Name fails evaluation"] {
+    module.catch(() -> Trailers.addAgentTrailer(new Options.AgentTrailerOptions { key = "bad key" }).env).contains("bad key")
+    module.catch(() -> Trailers.addAgentTrailer(new Options.AgentTrailerOptions { key = "$(touch x)" }).env).contains("touch")
+  }
+  ["add-agent-trailer is a title line, the process-tree functions, the agent table, then the script"] {
+    defaultStep.check ==
+      "# add-agent-trailer: adds a trailer naming a detected AI coding agent\n"
+      + scriptText("lib/process-tree.sh") + scriptText("lib/agents.sh") + scriptText("add-agent-trailer.sh")
+  }
+  ["add-agent-trailer rewrites the message file, so it is exclusive"] {
+    defaultStep.exclusive == true
+  }
+  ["block-agent-commits is a title line, the process-tree functions, the agent table, then the script"] {
+    blockStep.check ==
+      "# block-agent-commits: fails a commit when an AI coding agent is detected\n"
+      + scriptText("lib/process-tree.sh") + scriptText("lib/agents.sh") + scriptText("block-agent-commits.sh")
+  }
+  ["block-agent-commits only reads the message file, so it is not exclusive"] {
+    blockStep.exclusive == false
+    blockStep.env.toMap() == Map("HK_HOOKS_MESSAGE_FILE", "{{commit_msg_file}}")
+  }
+  ["no template marker in the commands, the library, or the scripts"] {
+    !hasMarker(defaultStep.check as String)
+    !hasMarker(blockStep.check as String)
+    !hasMarker(scriptText("lib/agents.sh"))
+    !hasMarker(scriptText("add-agent-trailer.sh"))
+    !hasMarker(scriptText("block-agent-commits.sh"))
+  }
+  ["neither step is one of the steps in the steps mapping"] {
+    !Trailers.steps.containsKey("add-agent-trailer")
+    !Trailers.steps.containsKey("block-agent-commits")
+  }
+}
