@@ -5,10 +5,23 @@
 # HK_HOOKS_MATCH_AUTHOR is true or false. When it is true, a sign-off must
 # also name the commit author, as `Name <email>` exactly as git reports the
 # author identity (`git var GIT_AUTHOR_IDENT`, which honors GIT_AUTHOR_NAME,
-# GIT_AUTHOR_EMAIL, user.name, and user.email). The identity and the trailer
-# values are compared as data and are never evaluated. An amend that keeps
-# an earlier author is compared with the identity git reports now, not with
-# the earlier author.
+# GIT_AUTHOR_EMAIL, user.name, and user.email). git exports GIT_AUTHOR_NAME,
+# GIT_AUTHOR_EMAIL, and GIT_AUTHOR_DATE to the commit-msg hook, so
+# `git commit --author=...` and an amend that keeps an earlier author are both
+# honored. The identity and the trailer values are compared as data and are
+# never evaluated. Limit: git's own `git commit --signoff` signs as the
+# committer, so when author and committer differ, `git commit -s` alone does
+# not satisfy matchAuthor: the sign-off must be added by hand.
+#
+# Requirement: git 2.32 or later, for `git interpret-trailers --parse`. The
+# script tests that first and fails closed with a message when git is older.
+#
+# Known limits inherited from git_message_is_empty, which decides that git
+# would abort the commit and so lets the step exit 0: a commit made with
+# `--allow-empty-message` and an empty message, and a message of a commit whose
+# cleanup option or template the helper cannot read (an unknown or ambiguous
+# option, or a relative -t path with GIT_PREFIX unset), are treated as empty,
+# so they are not checked. These paths fail open.
 #
 # The trailers come from `git interpret-trailers --parse`, so only the
 # trailer block at the end of the message counts. A folded trailer is
@@ -33,6 +46,11 @@ case $match_author in
     exit 1
     ;;
 esac
+# Capability probe: fail closed on a git without `interpret-trailers --parse`.
+if ! git interpret-trailers --parse </dev/null >/dev/null 2>&1; then
+  echo "check-signoff: this step needs git 2.32 or later (git interpret-trailers --parse). Update git, or skip this step with HK_SKIP_STEPS=check-signoff." >&2
+  exit 1
+fi
 [ -f "$msg_file" ] || { echo "check-signoff: no such message file" >&2; exit 1; }
 
 if git_message_is_empty "$msg_file"; then exit 0; fi
@@ -78,7 +96,7 @@ EOF_TRAILERS
 if [ "$found" = yes ]; then exit 0; fi
 
 if [ "$match_author" = true ]; then
-  printf 'check-signoff: no Signed-off-by trailer names the commit author (%s). Add one with git commit --signoff, or skip this step with HK_SKIP_STEPS=check-signoff.\n' "$author" >&2
+  printf 'check-signoff: no Signed-off-by trailer names the commit author (%s). Add a Signed-off-by trailer with exactly that name and email. git commit --signoff signs as the committer, so it satisfies this check only when the committer is the author. Or skip this step with HK_SKIP_STEPS=check-signoff.\n' "$author" >&2
 else
   echo "check-signoff: the commit message has no Signed-off-by trailer. Add one with git commit --signoff (-s), or skip this step with HK_SKIP_STEPS=check-signoff." >&2
 fi

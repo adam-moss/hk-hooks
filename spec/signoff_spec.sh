@@ -171,6 +171,55 @@ Signed-off-by: Someone <s@example.invalid>" ]
       The status should be success
     End
 
+    It 'passes when a cherry-pick line follows the trailers'
+      When call check false "${BODY}\nSigned-off-by: Someone <s@example.invalid>\n(cherry picked from commit 0123456789abcdef0123456789abcdef01234567)\n"
+      The status should be success
+    End
+
+    It 'compares an author name with angle brackets as git writes it, without them'
+      brackets() {
+        git -C "$SO_REPO" config user.name 'a<b>c'
+        check true "${BODY}\nSigned-off-by: abc <hk-hooks-test@example.invalid>\n" || return 1
+        if check true "${BODY}\nSigned-off-by: a<b>c <hk-hooks-test@example.invalid>\n" 2>/dev/null; then
+          echo accepted-brackets
+        else
+          echo rejected-brackets
+        fi
+      }
+      When call brackets
+      The status should be success
+      The output should equal rejected-brackets
+    End
+
+    It 'matches an author name that starts with a dash'
+      dash() {
+        git -C "$SO_REPO" config user.name '-dash name'
+        check true "${BODY}\nSigned-off-by: -dash name <hk-hooks-test@example.invalid>\n"
+      }
+      When call dash
+      The status should be success
+    End
+
+    It 'fails closed when git is too old for interpret-trailers --parse'
+      old_git() {
+        mkdir "$SO_BASE/stub"
+        real=$(command -v git)
+        {
+          printf '%s\n' '#!/bin/sh'
+          printf '%s\n' 'if [ "$1" = interpret-trailers ]; then echo "error: unknown option: --parse" >&2; exit 129; fi'
+          printf 'exec "%s" "$@"\n' "$real"
+        } >"$SO_BASE/stub/git"
+        chmod +x "$SO_BASE/stub/git"
+        printf '%b' "${BODY}\nSigned-off-by: Someone <s@example.invalid>\n" >"$SO_BASE/msg file"
+        (cd "$SO_REPO" && PATH="$SO_BASE/stub:$PATH" HK_HOOKS_MESSAGE_FILE="$SO_BASE/msg file" \
+          HK_HOOKS_MATCH_AUTHOR=false run_hook -o errexit -c "$(cat "$SO_DIR/check-false.sh")" </dev/null)
+      }
+      When call old_git
+      The status should be failure
+      The stderr should include 'needs git 2.32 or later'
+      The stderr should include 'HK_SKIP_STEPS=check-signoff'
+    End
+
     It 'fails when the message file is missing'
       missing() {
         (cd "$SO_REPO" && HK_HOOKS_MESSAGE_FILE="$SO_BASE/none" HK_HOOKS_MATCH_AUTHOR=false \
@@ -206,6 +255,7 @@ Signed-off-by: Someone <s@example.invalid>
       The status should be failure
       The stderr should include 'no Signed-off-by trailer names the commit author'
       The stderr should include "$AUTHOR"
+      The stderr should include 'signs as the committer'
     End
 
     It 'fails a sign-off with a different email'
@@ -373,6 +423,68 @@ Signed-off-by: Someone <s@example.invalid>
       When call real_reword
       The line 1 of output should equal 'subject=reworded runs=1'
       The line 2 of output should equal 'subject=reworded'
+    End
+
+    Describe 'git commit --author with matchAuthor'
+      Describe 'the author identity'
+        BeforeEach 'install_hook true'
+        author_commit() {
+          echo a >"$SO_REPO/a.txt"; g add a.txt
+          if g commit --quiet --author='Other <o@example.invalid>' -m "first
+
+Signed-off-by: $1" 2>"$SO_BASE/err"; then echo accepted; else echo rejected; fi
+          echo "commits=$(count)"
+          grep -c 'names the commit author (Other <o@example.invalid>)' "$SO_BASE/err" || true
+        }
+        It 'rejects a sign-off by the committer when the author differs'
+          When call author_commit 'hk-hooks test <hk-hooks-test@example.invalid>'
+          The line 1 of output should equal rejected
+          The line 2 of output should equal 'commits=0'
+          The line 3 of output should equal 1
+        End
+        It 'accepts a sign-off that matches the --author identity'
+          When call author_commit 'Other <o@example.invalid>'
+          The line 1 of output should equal accepted
+          The line 2 of output should equal 'commits=1'
+        End
+        kept_author_amend() {
+          echo a >"$SO_REPO/a.txt"; g add a.txt
+          g commit --quiet --author='Other <o@example.invalid>' -m "first
+
+Signed-off-by: Other <o@example.invalid>" || return 1
+          g commit --quiet --amend --no-edit || return 1
+          echo "author=$(git -C "$SO_REPO" log -1 --format=%an) runs=$(runs)"
+        }
+        It 'accepts an amend that keeps an earlier author'
+          When call kept_author_amend
+          The output should equal 'author=Other runs=2'
+        End
+      End
+    End
+
+    It 'checks a git merge -m message'
+      merge_setup() {
+        echo base >"$SO_REPO/base.txt"; g add base.txt
+        g commit --quiet --no-verify -m base
+        g checkout --quiet -b side
+        echo s >"$SO_REPO/s.txt"; g add s.txt; g commit --quiet --no-verify -m side
+        g checkout --quiet -
+        echo m >"$SO_REPO/m.txt"; g add m.txt; g commit --quiet --no-verify -m main
+        : >"$SO_REPO/.git/hook-runs"
+      }
+      real_merge_m() {
+        merge_setup
+        if g merge --quiet --no-ff -m 'merge without sign-off' side >/dev/null 2>"$SO_BASE/err"; then echo accepted; return 0; fi
+        echo "rejected runs=$(runs) message=$(grep -c 'no Signed-off-by trailer' "$SO_BASE/err")"
+        g merge --abort 2>/dev/null || true
+        g merge --quiet --no-ff -m 'merge with sign-off
+
+Signed-off-by: Someone <s@example.invalid>' side >/dev/null 2>&1 || return 1
+        echo "merged=$(git -C "$SO_REPO" log -1 --format=%s) parents=$(git -C "$SO_REPO" log -1 --format=%p | wc -w | tr -d ' ')"
+      }
+      When call real_merge_m
+      The line 1 of output should equal 'rejected runs=1 message=1'
+      The line 2 of output should equal 'merged=merge with sign-off parents=2'
     End
 
     It 'passes a merge made by git merge when --signoff adds the trailer'
