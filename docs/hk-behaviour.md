@@ -870,3 +870,402 @@ None of the answers contradicts the design. These points need attention in the l
 - Whether hk verifies a downloaded package ZIP against the published metadata checksum.
 - The comment character that the trailer steps use when `core.commentChar` is `auto`.
 - Behaviour of `hk config get skip_steps` when `hk.local.pkl` or the user configuration also sets skips. The command help states that all sources are merged, and the union of Pkl, git config, and environment is proven above.
+
+
+## Further hooks: verified forge locations, environment visibility, pre-push input, and agent signals
+
+This part records the evidence that the 2026-12-21 additional hooks plan (`docs/superpowers/plans/2026-12-21-more-hooks.md`, Task 1) requires before any script depends on it. It was captured on 2026-12-21 with hk 2.15.0, pkl 0.33.1, and git 2.43.0, installed through `mise.toml`. The pinned package from the earlier sections was reused through the default hk cache. Pkl needed `HK_HOOKS_PKL_CA=/root/.ccr/ca-bundle.crt`, and TLS verification stayed on.
+
+### Summary of the further answers
+
+| Question | Answer | Proven |
+|---|---|---|
+| (a) Forge file locations | See the three tables under Forge file locations. GitLab documents no location for CONTRIBUTING, CODE_OF_CONDUCT, SECURITY, SUPPORT, GOVERNANCE, or FUNDING. Forgejo documents none for CONTRIBUTING, CODE_OF_CONDUCT, SECURITY, SUPPORT, or GOVERNANCE | Yes, from official documentation read on 2026-12-21. Absence from the pages read is not proof that a forge ignores a file |
+| (b) Environment visible in an hk commit-msg step | Yes. `CLAUDECODE=1` and a second variable set before `git commit` reached the step, for a new commit, an amend, a git alias, a shell alias, and a rebase reword. With the variables removed, the step saw both as unset | Yes, see the environment probe |
+| (c) Agent table | Only `CLAUDECODE=1` is vendor documented. Every other entry is community listed. No source read lists executable names for most agents | Partly, see the agent table |
+| (d) Pre-push input | `{{hook_stdin}}` reaches a step intact through a step `env` entry, including several lines, a deletion, a new branch, and a ref name full of shell metacharacters. `{{hook_args}}` arrives as one space-joined string, so a remote URL containing a space is ambiguous | Yes, see the pre-push probe |
+
+Gate result: both (b) and (d) passed, so the plan may continue. The limits are listed under Not proven in this part.
+
+### Forge file locations
+
+All pages were fetched on 2026-12-21 through the session fetch tool. That tool answers from the page text and, for some pages, reported that the text came from a stored copy dated earlier (the dates are given per row). Where a page does not state a location, the table says "not documented" and the script table must not include the entry. Descriptions are paraphrased.
+
+#### GitHub
+
+| Item | Location and file names | Source | Stored copy date reported |
+|---|---|---|---|
+| CODE_OF_CONDUCT, CONTRIBUTING, SECURITY, SUPPORT, ACCESSIBILITY | `CODE_OF_CONDUCT.md`, `CONTRIBUTING.md`, `SECURITY.md`, `SUPPORT.md`, `ACCESSIBILITY.md` in the repository root, `.github`, or `docs`. When several exist, `.github` wins, then the root, then `docs` | https://docs.github.com/en/communities/setting-up-your-project-for-healthy-contributions/creating-a-default-community-health-file | 2026-11-24 |
+| GOVERNANCE | not documented on that page | same page | 2026-11-24 |
+| LICENSE | The same page says a default licence file is not supported as a community health file. A repository `LICENSE` location is not stated on that page | same page | 2026-11-24 |
+| FUNDING | `.github/FUNDING.yml` on the default branch. An account can supply a default through a `.github` repository | https://docs.github.com/en/repositories/managing-your-repositorys-settings-and-features/customizing-your-repository/displaying-a-sponsor-button-in-your-repository | 2026-12-13 |
+| Issue templates | `.github/ISSUE_TEMPLATE`, with a `config.yml` in the same directory | the community health file page above | 2026-11-24 |
+| Pull request template, single | `pull_request_template.md` in the root, `docs/`, or `.github/`. The page uses lower case and `.md` only, and does not say whether other capitalisation or extensions work | https://docs.github.com/en/communities/using-templates-to-encourage-useful-issues-and-pull-requests/creating-a-pull-request-template-for-your-repository | 2026-11-23 |
+| Pull request template, several | A `PULL_REQUEST_TEMPLATE/` directory in `.github`, the root, or `docs`, with one file for each template, selected by a `template` query parameter | same page | 2026-11-23 |
+| CODEOWNERS | `.github/`, the root, or `docs/`. The first found wins, in that order | https://docs.github.com/en/repositories/managing-your-repositorys-settings-and-features/customizing-your-repository/about-code-owners | 2026-11-25 |
+| README | not asked of GitHub in this task | not read | not applicable |
+
+#### GitLab
+
+| Item | Location and file names | Source | Stored copy date reported |
+|---|---|---|---|
+| README | A file named `README`, `index`, or `_index` is rendered. A supported markup extension beats plain text, and ties go to the first in alphabetical order | https://docs.gitlab.com/user/project/repository/files/ | 2026-12-10 |
+| LICENSE | GitLab detects the licence from a file such as `LICENSE` or `COPYING` in the root of the default branch. It prefers `LICENSE`, `COPYING`, and their `.md` or `.txt` forms over names such as `LICENSE-3RD-PARTY.md` | https://docs.gitlab.com/user/project/repository/ | none reported |
+| CODEOWNERS | One file, checked in this order, first match used: `CODEOWNERS` in the root, `docs/CODEOWNERS`, then `.gitlab/CODEOWNERS`. The page does not state case sensitivity | https://docs.gitlab.com/user/project/codeowners/ | 2026-12-20 |
+| Issue templates | `.gitlab/issue_templates/*.md`. Only `.md` is documented. A `Default.md` (name matched without regard to case) in that directory is the default template | https://docs.gitlab.com/user/project/description_templates/ | none reported |
+| Merge request templates | `.gitlab/merge_request_templates/*.md`, with the same `Default.md` rule | same page | none reported |
+| Inherited templates | A project inherits from its group and from the instance. The group and instance template repositories are Premium or Ultimate features | same page | none reported |
+| CONTRIBUTING, CODE_OF_CONDUCT, SECURITY, SUPPORT, GOVERNANCE | not documented. The files page, the repository page, and the templates page do not mention them. A search of `docs.gitlab.com` for a security policy file returned only pages about security policy projects, which are a different feature | pages above, plus a web search on 2026-12-21 | not applicable |
+| FUNDING | not documented. A web search found a GitLab issue titled "Add support for Sponsor button" (https://gitlab.com/gitlab-org/gitlab/-/work_items/378701). The issue was not read, so no status is claimed | web search on 2026-12-21 | not applicable |
+
+#### Forgejo
+
+| Item | Location and file names | Source | Stored copy date reported |
+|---|---|---|---|
+| Issue templates | In one of the directories `.forgejo`, `.gitea`, `.github`, or `docs`, inside a subdirectory named `issue_template` or `ISSUE_TEMPLATE`, as `.md`, `.yaml`, or `.yml`. The configuration file is `config.yaml` or `config.yml` in the same subdirectory | https://forgejo.org/docs/latest/user/issue-pull-request-templates/ | none reported |
+| Pull request template | One file named `PULL_REQUEST_TEMPLATE` or `pull_request_template`, with an `.md`, `.yaml`, or `.yml` extension, placed directly in one of the four directories above | same page | none reported |
+| CODEOWNERS | `CODEOWNERS` in the root, `docs`, or `.forgejo`. Rules are regular expressions. The documented order of precedence between the locations is not stated in the text read | https://forgejo.org/docs/latest/user/collaboration/pull-requests-and-git-flow/ (the `v15.0` copy of the page agreed) | none reported |
+| FUNDING | A file with stem `FUNDING`, ending in `.yml` or `.yaml`, matched without regard to case, in `.forgejo`, then `.github`, then the root. The first match wins. No organisation-wide default is described | https://forgejo.org/docs/latest/user/repository/funding/ | 2026-12-18 |
+| README, LICENSE | The first-repository page shows `README.md` and a `LICENSE` file at the root as examples. It does not state a rule for other names or places | https://forgejo.org/docs/latest/user/first-repository/ | none reported |
+| CONTRIBUTING, CODE_OF_CONDUCT, SECURITY, SUPPORT, GOVERNANCE | not documented in the pages read (the first-repository page, the pull request and Git flow page, and the template page). A search of `forgejo.org` for these names returned only Forgejo project governance and code of conduct pages, which describe the Forgejo project and not a repository feature | pages above, plus a web search on 2026-12-21 | not applicable |
+
+#### Differences from the design table
+
+The design table in `docs/superpowers/specs/2026-12-21-more-hooks-design.md` says GitLab CODEOWNERS is `.gitlab/CODEOWNERS`. GitLab documents three locations (the root, `docs/`, and `.gitlab/`), so that single entry is incomplete. The design table also says Forgejo issue templates may be `.md`, `.yaml`, or `.yml` and that its pull request template is one file in the same four directories. Both statements agree with the fetch above. The Forgejo CODEOWNERS and FUNDING cells, which the design marked "not confirmed" and "location not read", are filled in by this section.
+
+Consequence for the file check: the superset rule in the design (accept the root, `docs`, `.github`, `.gitlab`, `.forgejo`, and `.gitea`) stays valid, but the set of directories proven for each forge is smaller. Only the entries in the tables above are documented. Extending the superset beyond them for CONTRIBUTING, CODE_OF_CONDUCT, SECURITY, SUPPORT, and GOVERNANCE on GitLab and Forgejo is an assumption, because those two forges document no place for them. The check can still accept those files in the GitHub locations, since many repositories on every forge keep them there.
+
+### Environment visibility in a commit-msg step
+
+Question: when a tool sets variables before it runs `git commit`, does a step that hk runs from the commit-msg hook see them. This matters because `add-agent-trailer` reads `CLAUDECODE`.
+
+The driver creates a throwaway repository with one commit-msg step (`p-env`) that writes the two variables to a log. The steps run, in order: a commit with neither variable set, a commit with `CLAUDECODE=1` and `PROBE_AGENT_VAR=xyz` set through `env`, an amend, a git alias (`alias.ci`), a bash alias expanded in a script, a rebase reword, and a control commit with the variables unset. The driver exports the variables after the second commit, so the later runs inherit them from the driver shell, as they would from an agent shell tool.
+
+Driver, kept outside the repository (`driver-env.sh`):
+
+```sh
+#!/bin/sh
+# Driver for the environment visibility probe. Usage: driver-env.sh WORKDIR (must exist, empty)
+# Requires hk and pkl on PATH (mise exec) and envprobe.sh in WORKDIR/tools.
+set -eu
+w=$1
+export PROBE_LOG="$w/probe.log"
+export GIT_CONFIG_GLOBAL="$w/gitconfig"
+printf '[user]\n\tname = t\n\temail = t@example.invalid\n[commit]\n\tgpgsign = false\n' > "$GIT_CONFIG_GLOBAL"
+export GIT_EDITOR=true
+unset CLAUDECODE PROBE_AGENT_VAR
+mkdir "$w/repo" && cd "$w/repo" && git init -q -b main .
+cat > hk.pkl <<'PKL'
+amends "package://github.com/jdx/hk/releases/download/v2.15.0/hk@2.15.0#/Config.pkl"
+hooks {
+  ["commit-msg"] { steps { ["p-env"] { check = "sh $PROBE_SH env-probe" } } }
+}
+PKL
+export PROBE_SH="$w/tools/envprobe.sh"
+git add hk.pkl
+hk install >/dev/null 2>&1
+show() { printf '\n$ %s\n' "$1"; : > "$PROBE_LOG"; }
+run() { show "$1"; shift; timeout 60 "$@" >/dev/null 2>&1 </dev/null || echo "(exit $?)"; cat "$PROBE_LOG"; }
+run 'git commit -m one   (no variables set)' git commit -m one
+run 'CLAUDECODE=1 PROBE_AGENT_VAR=xyz git commit --allow-empty -m two' env CLAUDECODE=1 PROBE_AGENT_VAR=xyz git commit --allow-empty -m two
+export CLAUDECODE=1 PROBE_AGENT_VAR=xyz
+run 'git commit --amend --no-edit --allow-empty' git commit --amend --no-edit --allow-empty
+# a bash alias, expanded inside a script file
+git config alias.ci 'commit --allow-empty'
+run 'git ci -m three   (git alias)' git ci -m three
+printf 'shopt -s expand_aliases\nalias gc="git commit --allow-empty -m four"\ngc\n' > "$w/alias.sh"
+run 'bash script: alias gc="git commit --allow-empty -m four"; gc' bash "$w/alias.sh"
+# rebase reword
+echo 5 > f5; git add f5; git commit -q --no-verify -m five; echo 6 > f6; git add f6; git commit -q --no-verify -m six
+show 'rebase reword of HEAD~1 (sequence editor sets reword; message editor true)'
+GIT_SEQUENCE_EDITOR="sed -i '1s/^pick/reword/'" timeout 60 git rebase -i HEAD~2 >/dev/null 2>&1 </dev/null || echo "(exit $?)"
+cat "$PROBE_LOG"
+show 'control: variables removed again, git commit'
+env -u CLAUDECODE -u PROBE_AGENT_VAR timeout 60 git commit --allow-empty -m seven >/dev/null 2>&1 </dev/null; cat "$PROBE_LOG"
+```
+
+The probe script (`envprobe.sh`):
+
+```sh
+#!/bin/sh
+# usage: envprobe.sh LABEL   (prints selected environment into $PROBE_LOG)
+{
+  printf 'step=%s CLAUDECODE=[%s] PROBE_AGENT_VAR=[%s]\n' "$1" "${CLAUDECODE-<unset>}" "${PROBE_AGENT_VAR-<unset>}"
+} >> "${PROBE_LOG:?}"
+```
+
+Invocation: `HK_HOOKS_PKL_CA=/root/.ccr/ca-bundle.crt mise exec -- sh driver-env.sh WORKDIR`, with `envprobe.sh` copied to `WORKDIR/tools`. Output:
+
+```text
+
+$ git commit -m one   (no variables set)
+step=env-probe CLAUDECODE=[<unset>] PROBE_AGENT_VAR=[<unset>]
+
+$ CLAUDECODE=1 PROBE_AGENT_VAR=xyz git commit --allow-empty -m two
+step=env-probe CLAUDECODE=[1] PROBE_AGENT_VAR=[xyz]
+
+$ git commit --amend --no-edit --allow-empty
+step=env-probe CLAUDECODE=[1] PROBE_AGENT_VAR=[xyz]
+
+$ git ci -m three   (git alias)
+step=env-probe CLAUDECODE=[1] PROBE_AGENT_VAR=[xyz]
+
+$ bash script: alias gc="git commit --allow-empty -m four"; gc
+step=env-probe CLAUDECODE=[1] PROBE_AGENT_VAR=[xyz]
+
+$ rebase reword of HEAD~1 (sequence editor sets reword; message editor true)
+step=env-probe CLAUDECODE=[1] PROBE_AGENT_VAR=[xyz]
+
+$ control: variables removed again, git commit
+step=env-probe CLAUDECODE=[<unset>] PROBE_AGENT_VAR=[<unset>]
+```
+
+Result: every commit that set the variables, by any of the five routes, showed `CLAUDECODE=[1]` and `PROBE_AGENT_VAR=[xyz]` inside the hk step. The first and last commits, with the variables absent, showed `<unset>`, so the step does not invent the values. The rebase reword fired the commit-msg step once, consistent with the matrix earlier in this document.
+
+Two corrections to my own first attempts, kept for honesty. The first driver run reported exit 1 for the amend because the commit was empty and needed `--allow-empty`, and the rebase stopped on an empty commit that the driver had made. Both were faults of the driver and not of hk, and the driver above is the corrected one. A bash alias defined and used in a single `bash -c` string is not expanded, because bash reads the whole string before the alias exists, so the alias case runs from a script file.
+
+Limits: the probe ran in a sandbox shell. It shows that git and hk pass the environment on, not that any particular agent sets any particular variable.
+
+### Pre-push input
+
+Question: does `{{hook_stdin}}` arrive intact for several ref lines, a deletion, and a new branch, and how can a step read it without shell injection. The step receives the two template values through the step `env` mapping, as the earlier section on the message file path did for `{{commit_msg_file}}`:
+
+```pkl
+env {
+  ["HK_HOOKS_PUSH_ARGS"] = "{{hook_args}}"
+  ["HK_HOOKS_PUSH_STDIN"] = "{{hook_stdin}}"
+}
+```
+
+The remote is a bare repository in a directory whose name contains a space (`remote dir.git`), to test the arguments too.
+
+Driver (`driver-push.sh`):
+
+```sh
+#!/bin/sh
+# Driver for the pre-push probe. Usage: driver-push.sh WORKDIR (must exist, empty)
+# Requires hk and pkl on PATH (mise exec) and pushprobe.sh in WORKDIR/tools.
+set -u
+w=$1
+export PROBE_LOG="$w/probe.log" PROBE_SH="$w/tools/pushprobe.sh"
+export GIT_CONFIG_GLOBAL="$w/gitconfig"
+printf '[user]\n\tname = t\n\temail = t@example.invalid\n[commit]\n\tgpgsign = false\n' > "$GIT_CONFIG_GLOBAL"
+cd "$w" && git init -q --bare "remote dir.git"
+git init -q -b main repo && cd repo
+cat > hk.pkl <<'PKL'
+amends "package://github.com/jdx/hk/releases/download/v2.15.0/hk@2.15.0#/Config.pkl"
+hooks {
+  ["pre-push"] {
+    steps {
+      ["p-push"] {
+        env {
+          ["HK_HOOKS_PUSH_ARGS"] = "{{hook_args}}"
+          ["HK_HOOKS_PUSH_STDIN"] = "{{hook_stdin}}"
+        }
+        check = "sh $PROBE_SH"
+      }
+    }
+  }
+}
+PKL
+git add hk.pkl && git commit -q -m base --no-verify
+hk install >/dev/null 2>&1
+git remote add origin "$w/remote dir.git"
+show() { printf '\n$ %s\n' "$1"; : > "$PROBE_LOG"; }
+run() { show "$1"; shift; timeout 60 "$@" >"$w/out.txt" 2>&1 </dev/null; echo "(push exit $?)"; cat "$PROBE_LOG"; }
+echo "--- does git allow a ref name with a space?"
+git branch "has space" 2>&1 | sed 's/^/  /'
+git check-ref-format --branch "has space"; echo "  check-ref-format exit $?"
+echo "--- does git allow a hostile name without spaces? (dollar, parentheses, brace, quotes, semicolon, ampersand, pipe, backtick)"
+hostile='x$(touch${IFS}PWNED)`touch${IFS}PWNED2`;a&b|c"d'"'"'e'
+git branch "$hostile" && echo "  git accepted it: $(git branch --list 'x*')"
+git remote add "bad name" /nowhere 2>&1 | sed 's/^/  remote add with a space: /'
+git branch topic
+run 'git push origin main topic   (two refs, new branches)' git push origin main topic
+git commit -q --allow-empty --no-verify -m two
+run 'git push origin main topic   (second push, main moves, topic unchanged)' git push origin main topic
+run 'git push origin :topic   (deletion)' git push origin :topic
+run 'git push origin main and the hostile branch name   (two refs, one hostile)' git push origin main "$hostile"
+git commit -q --allow-empty --no-verify -m three
+git push -q --no-verify origin HEAD:refs/heads/new1 >/dev/null 2>&1
+run 'git push origin main HEAD:refs/heads/new2 :refs/heads/new1   (update, new, delete in one push)' git push origin main HEAD:refs/heads/new2 :refs/heads/new1
+run 'git push origin main   (nothing new to push)' git push origin main
+echo; echo "--- PWNED present in repo or remote after the hostile name?"
+find "$w" -name 'PWNED*' | wc -l
+```
+
+Probe script (`pushprobe.sh`). It reads the values only from environment variables, in double quotes, and splits each line with `read -r` and `IFS=' '`:
+
+```sh
+#!/bin/sh
+# Reads hk pre-push data from step environment variables only. usage: pushprobe.sh
+# Prints the byte-level view and a safe line-by-line parse.
+{
+  echo "--- pre-push step"
+  printf 'args env  : [%s]\n' "$HK_HOOKS_PUSH_ARGS"
+  printf 'stdin env bytes (od -c):\n'
+  printf '%s' "$HK_HOOKS_PUSH_STDIN" | od -An -c | sed 's/^/  /'
+  n=0
+  printf '%s\n' "$HK_HOOKS_PUSH_STDIN" | while IFS=' ' read -r lref lsha rref rsha extra; do
+    [ -n "$lref$lsha$rref$rsha" ] || continue
+    n=$((n+1))
+    printf 'line %s: local_ref=[%s] local_sha=[%s] remote_ref=[%s] remote_sha=[%s] extra=[%s]\n' "$n" "$lref" "$lsha" "$rref" "$rsha" "$extra"
+  done
+} >> "${PROBE_LOG:?}"
+```
+
+Output, with the work directory shortened to `/tmp/WORK`. The byte dump (`od -c`) is shown for the last push only, because every dump has the same form:
+
+```text
+--- does git allow a ref name with a space?
+  fatal: 'has space' is not a valid branch name
+fatal: 'has space' is not a valid branch name
+  check-ref-format exit 128
+--- does git allow a hostile name without spaces? (dollar, parentheses, brace, quotes, semicolon, ampersand, pipe, backtick)
+  git accepted it:   x$(touch${IFS}PWNED)`touch${IFS}PWNED2`;a&b|c"d'e
+  remote add with a space: fatal: 'bad name' is not a valid remote name
+
+$ git push origin main topic   (two refs, new branches)
+(push exit 0)
+--- pre-push step
+args env  : [origin /tmp/WORK/remote dir.git]
+stdin env bytes (od -c): omitted here, same form as the last run below
+line 1: local_ref=[refs/heads/main] local_sha=[cba4939bff31be56b533560d9595985a5ac63bf2] remote_ref=[refs/heads/main] remote_sha=[0000000000000000000000000000000000000000] extra=[]
+line 2: local_ref=[refs/heads/topic] local_sha=[cba4939bff31be56b533560d9595985a5ac63bf2] remote_ref=[refs/heads/topic] remote_sha=[0000000000000000000000000000000000000000] extra=[]
+
+$ git push origin main topic   (second push, main moves, topic unchanged)
+(push exit 0)
+--- pre-push step
+args env  : [origin /tmp/WORK/remote dir.git]
+stdin env bytes (od -c): omitted here, same form as the last run below
+line 1: local_ref=[refs/heads/main] local_sha=[a10941a546cb20fb80f598adc7232fca3471fa4d] remote_ref=[refs/heads/main] remote_sha=[cba4939bff31be56b533560d9595985a5ac63bf2] extra=[]
+
+$ git push origin :topic   (deletion)
+(push exit 0)
+--- pre-push step
+args env  : [origin /tmp/WORK/remote dir.git]
+stdin env bytes (od -c): omitted here, same form as the last run below
+line 1: local_ref=[(delete)] local_sha=[0000000000000000000000000000000000000000] remote_ref=[refs/heads/topic] remote_sha=[cba4939bff31be56b533560d9595985a5ac63bf2] extra=[]
+
+$ git push origin main and the hostile branch name   (two refs, one hostile)
+(push exit 0)
+--- pre-push step
+args env  : [origin /tmp/WORK/remote dir.git]
+stdin env bytes (od -c): omitted here, same form as the last run below
+line 1: local_ref=[refs/heads/x$(touch${IFS}PWNED)`touch${IFS}PWNED2`;a&b|c"d'e] local_sha=[cba4939bff31be56b533560d9595985a5ac63bf2] remote_ref=[refs/heads/x$(touch${IFS}PWNED)`touch${IFS}PWNED2`;a&b|c"d'e] remote_sha=[0000000000000000000000000000000000000000] extra=[]
+
+$ git push origin main HEAD:refs/heads/new2 :refs/heads/new1   (update, new, delete in one push)
+(push exit 0)
+--- pre-push step
+args env  : [origin /tmp/WORK/remote dir.git]
+stdin env bytes (od -c):
+     r   e   f   s   /   h   e   a   d   s   /   m   a   i   n    
+     6   7   9   a   3   7   1   9   9   9   6   5   1   c   5   1
+     f   3   5   d   1   0   c   1   2   6   9   d   4   6   9   2
+     3   c   5   6   2   8   8   1       r   e   f   s   /   h   e
+     a   d   s   /   m   a   i   n       a   1   0   9   4   1   a
+     5   4   6   c   b   2   0   f   b   8   0   f   5   9   8   a
+     d   c   7   2   3   2   f   c   a   3   4   7   1   f   a   4
+     d  \n   (   d   e   l   e   t   e   )       0   0   0   0   0
+     0   0   0   0   0   0   0   0   0   0   0   0   0   0   0   0
+  *
+     0   0   0       r   e   f   s   /   h   e   a   d   s   /   n
+     e   w   1       6   7   9   a   3   7   1   9   9   9   6   5
+     1   c   5   1   f   3   5   d   1   0   c   1   2   6   9   d
+     4   6   9   2   3   c   5   6   2   8   8   1  \n   H   E   A
+     D       6   7   9   a   3   7   1   9   9   9   6   5   1   c
+     5   1   f   3   5   d   1   0   c   1   2   6   9   d   4   6
+     9   2   3   c   5   6   2   8   8   1       r   e   f   s   /
+     h   e   a   d   s   /   n   e   w   2       0   0   0   0   0
+     0   0   0   0   0   0   0   0   0   0   0   0   0   0   0   0
+  *
+     0   0   0  \n
+line 1: local_ref=[refs/heads/main] local_sha=[679a371999651c51f35d10c1269d46923c562881] remote_ref=[refs/heads/main] remote_sha=[a10941a546cb20fb80f598adc7232fca3471fa4d] extra=[]
+line 2: local_ref=[(delete)] local_sha=[0000000000000000000000000000000000000000] remote_ref=[refs/heads/new1] remote_sha=[679a371999651c51f35d10c1269d46923c562881] extra=[]
+line 3: local_ref=[HEAD] local_sha=[679a371999651c51f35d10c1269d46923c562881] remote_ref=[refs/heads/new2] remote_sha=[0000000000000000000000000000000000000000] extra=[]
+
+$ git push origin main   (nothing new to push)
+(push exit 0)
+--- pre-push step
+args env  : [origin /tmp/WORK/remote dir.git]
+stdin env bytes (od -c): omitted here, same form as the last run below
+
+--- PWNED present in repo or remote after the hostile name?
+0
+```
+
+Findings:
+
+1. **Git refuses a space in a ref name.** `git branch "has space"` and `git check-ref-format --branch` both fail, so the requested two-ref push with a space in a name cannot be built. A name that contains shell metacharacters but no space is allowed, and the probe pushed one: `x$(touch${IFS}PWNED)` followed by a backtick command, a semicolon, an ampersand, a pipe, a double quote, and a single quote. Git also refuses a remote name containing a space.
+2. **Multi-line stdin survives.** The byte dump shows lines separated by single newline characters and a final newline. The environment variable held all lines, so one `read` loop sees every ref.
+3. **Hostile names stay data.** The hostile ref name arrived byte for byte in both the local and the remote ref field. The final `find` found no file named `PWNED*`, so nothing ran. The values reach the step through the environment, never through the command string, so the shell never parses them.
+4. **Deletion.** `git push origin :topic` gives local ref `(delete)` and a local object name of 40 zeros. A step must test for that literal and for the all-zero name, and it must not treat `(delete)` as a branch.
+5. **New branch.** A push of a new branch gives a remote object name of 40 zeros.
+6. **Only changed refs appear.** The second push named `main` and `topic`, but only `main` appeared, because `topic` was up to date. The step cannot assume that every named ref is listed.
+7. **Nothing to push.** `git push origin main` with nothing new still ran the step, and stdin was empty. A step must accept an empty value and pass.
+8. **Arguments.** `{{hook_args}}` rendered as `origin /tmp/WORK/remote dir.git`: the remote name, one space, and the URL, with the URL space kept. A URL with a space cannot be told apart from a second argument, so a script that needs the URL must not split it on spaces. Because git refuses a space in a remote name, the first word is the remote name and the rest is the URL. The remote name is expected to be the only part the planned steps need, because the ref lines carry the rest.
+9. **HEAD as a source.** `git push origin HEAD:refs/heads/new2` shows the local ref as `HEAD`, not `refs/heads/...`. A branch guard must match the remote ref (the third field), not the local one.
+
+Safe reading pattern, as proven by the probe: put the value in a step `env` entry, then in the script run `printf '%s\n' "$HK_HOOKS_PUSH_STDIN" | while IFS=' ' read -r local_ref local_sha remote_ref remote_sha extra; do ...; done`, quote every use, and never use `eval`, `sh -c`, or an unquoted expansion on a field. The split on a single space is safe because git ref names cannot hold a space, as finding 1 shows. A pipe into `while` runs the loop in a subshell, so a variable set inside the loop is lost after it. Task 5 must test how a failing verdict leaves the loop, for example by reading the lines from a temporary file with `done < file`. That was not probed here.
+
+Limits: the probe used a local bare repository over a file path. It does not show the arguments for an SSH or HTTPS URL, though the form (`origin` followed by the URL string) is the git contract. Tera, hk's template engine, did not change any of the characters tested (`$`, parentheses, braces, a backtick, a semicolon, an ampersand, a pipe, and both quote characters). Other characters such as `<` and `>` were not tested.
+
+### Agent table
+
+Principle: a variable is called `vendor documented` only when the vendor publishes it. Everything else is `community listed`, with the third party that lists it. A third-party list can be wrong or stale. No entry is claimed correct for a vendor unless the vendor documents it.
+
+Sources read on 2026-12-21 (the tool reported stored copy dates for some):
+
+- S1. Anthropic, Claude Code environment variables: https://code.claude.com/docs/en/env-vars (vendor).
+- S2. `ergebnis/agent-detector` on Packagist, README at https://github.com/ergebnis/agent-detector (stored copy 2026-10-01).
+- S3. `is-ai-agent` 0.2.0 on docs.rs, source at https://docs.rs/crate/is-ai-agent/0.2.0/source/src/lib.rs (stored copy 2026-12-04). The crate documentation page https://docs.rs/is-ai-agent/latest/is_ai_agent/ also describes the generic variables.
+- S4. `gechr/x/agent` on pkg.go.dev: https://pkg.go.dev/github.com/gechr/x/agent.
+- S5. `detect-coding-agent` 0.1.0 on docs.rs, https://docs.rs/crate/detect-coding-agent/0.1.0/source/src/providers.rs (stored copy 2026-11-28). This list includes generic variables such as `HOME`, `PAGER`, and `TERM_PROGRAM` for some agents. Those are far too common to use, and this record does not carry them.
+- S6. `agenthint` on PyPI, https://pypi.org/project/agenthint/ (names `CODEX_CI` and `CODEX_THREAD_ID` as Codex signals, and the `AI_AGENT` convention).
+
+| Agent display name | Environment variables | Status | Sources | Executable name |
+|---|---|---|---|---|
+| Claude Code | `CLAUDECODE` (value `1`) | vendor documented | S1. Also listed by S2, S3, S4, S5 | `claude`, from the vendor quickstart https://code.claude.com/docs/en/quickstart |
+| Claude Code | `CLAUDE_CODE`, `CLAUDE_CODE_IS_COWORK` | community listed | S2 (both), S3 (`CLAUDE_CODE`) | not applicable |
+| Codex | `CODEX_SANDBOX`, `CODEX_CI`, `CODEX_THREAD_ID` | community listed | S2, S3, S4 (`CODEX_SANDBOX`), S5 (`CODEX_THREAD_ID`), S6 | not verified |
+| Cursor | `CURSOR_AGENT`, `CURSOR_TRACE_ID`, `CURSOR_EXTENSION_HOST_ROLE` (S3 uses it only when its value is `agent-exec`) | community listed | S2, S3, S4 (`CURSOR_AGENT`) | not verified |
+| Gemini CLI | `GEMINI_CLI` | community listed | S2, S3, S5 | not verified (the vendor page read gave the package `@google/gemini-cli` and no launch command) |
+| OpenCode | `OPENCODE`, `OPENCODE_CLIENT` | community listed | S2 (both), S3 (`OPENCODE_CLIENT`), S5 (`OPENCODE` and others) | `opencode`, from the vendor page https://opencode.ai/docs/ |
+| Antigravity | `ANTIGRAVITY_AGENT` | community listed | S2, S3, S5 | not verified |
+| Augment | `AUGMENT_AGENT` | community listed | S2, S3, S5 | not verified |
+| Amp | `AMP_CURRENT_THREAD_ID` | community listed | S2, S5 | not verified |
+| Cline | `CLINE_ACTIVE` | community listed | S3 | not verified |
+| Goose | `GOOSE_TERMINAL` | community listed | S3 | not verified |
+| GitHub Copilot | `COPILOT_MODEL`, `COPILOT_ALLOW_ALL`, `COPILOT_GITHUB_TOKEN`, `COPILOT_CLI` | community listed. `COPILOT_GITHUB_TOKEN` looks like a credential name and must never be printed | S2, S3 | not verified |
+| Replit | `REPL_ID` | community listed, and S6 calls it a weak signal because every Replit workspace has it, including human-driven ones | S2, S3, S4, S6 | not applicable |
+| Pi | `PI_CODING_AGENT` | community listed | S2 | not verified |
+| Qwen Code | `QWEN_CODE` | community listed | S5 | not verified |
+| Devin | none. S3 checks for the file `/opt/.devin` | community listed | S3 | not applicable |
+
+Executable names: none of the third-party sources lists process or executable names. S3 and S5 state or show that they check none. `claude` and `opencode` come from the vendors' own pages. For every other agent the process-tree fallback has no sourced name, so Task 6 should either carry only `claude` and `opencode` in its executable table, or record a source for each name it adds. One of the sources read lists executable names for harnesses that the plan does not use (for example `dsh`, `omp`, `dcode`), and those are not carried.
+
+The vendor statement for Claude Code, paraphrased from S1, section Variables: `CLAUDECODE` is set to `1` in subprocesses that Claude Code spawns, namely the Bash and PowerShell tools, tmux sessions, hook commands, status line commands, and stdio MCP server subprocesses, and IDE extensions also set it in their integrated terminals. The page tells scripts to use it to detect that they run inside a Claude Code subprocess. It names `CLAUDE_CODE_CHILD_SESSION` as the variable to use to tell a process spawned directly by a tool call or hook from one spawned by a stdio MCP server. The page was read to character 100000 of 201259, and the `CLAUDECODE` row was found within that range. The rest was not read.
+
+#### The generic AGENT and AI_AGENT convention
+
+| Source | How it is described |
+|---|---|
+| S4 | `AGENT` is the "proposed cross-tool convention" and `AI_AGENT` is the more specific variant used by Vercel detection tooling. Each is set to an agent name (for example `goose` or `amp`) or to a truthy token such as `1`. A named value is returned in lower case, and a bare truthy value means presence without identity. The values `0`, `false`, `no`, and `off` opt out |
+| S3 crate page | `AI_AGENT` is checked first and used when its value names a known agent. `AGENT` is checked next under the same condition. An unknown `AI_AGENT` name or a bare true value gives an unknown agent. An unknown `AGENT` name is ignored because it is too generic to trust. Blank and falsy values are ignored |
+| S3 source, version 0.2.0 | A different version: `AGENT` is checked first and takes priority over every other signal, and `AI_AGENT` is not referenced. The behaviour differs between versions of the same crate |
+| S5 | Lists `AGENT` and `AI_AGENT` for Crush, and `AGENT` for Amp, as agent specific markers |
+| S6 | Documents `AI_AGENT` with example values `codex` and `claude-code`, and does not mention `AGENT` |
+| S2 | Mentions `AI_AGENT` as a generic variable that can be set to indicate an agent, and does not mention `AGENT` |
+
+No vendor documentation for `AGENT` or `AI_AGENT` was found. The sources disagree on which of the two to read first and whether `AGENT` counts at all, so the convention is `community listed`. Design consequences for Task 6: read a generic value only when it matches a name in the table, treat `1` and other bare truthy values as "an agent, identity unknown" and do not name one in a trailer, treat `0`, `false`, `no`, and `off` as an explicit opt out, and never print the value. Whether an opt out should suppress detection from other signals is a policy choice that the sources split on (S4 says it does, S3 says it does not) and the owner should confirm.
+
+### Not proven in this part
+
+- That any agent other than Claude Code sets the variables listed. Only the third-party lists name them.
+- That an agent running a `git commit` keeps its marker variable in the commit-msg environment. The probe proves the pass-through only for variables set by the shell that runs git.
+- That Claude Code still sets `CLAUDECODE=1` in future releases. This is the vendor page as read on 2026-12-21.
+- The documented precedence among the three Forgejo CODEOWNERS locations.
+- Any GitLab or Forgejo location for CONTRIBUTING, CODE_OF_CONDUCT, SECURITY, SUPPORT, GOVERNANCE (GitLab and Forgejo), and FUNDING (GitLab). Absence from the pages read is not proof of absence in the product.
+- The pre-push arguments for a remote reached over SSH or HTTPS, and tera handling of characters that were not tested.
+- Whether the fetch tool's "stored copy" dates mean a page changed after those dates. The text of each page was read on 2026-12-21 through that tool and may lag the live page.
+- Executable names for every agent except `claude` and `opencode`.
