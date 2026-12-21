@@ -247,8 +247,10 @@ of the two messages.
 
 `Hooks.reusePreCommit` builds both steps from a typed options object. The hook
 needs `fix = true`, because `reuse-annotate` is a fix, and the `reuse` tool
-needs to be on `PATH`. List `reuse-annotate` first: `reuse-lint` is exclusive,
-so it waits for the steps before it.
+needs to be on `PATH`. It should also set `stash = "git"`, so that unstaged work
+is kept out of the step and so out of the commit: hk stages the files that the
+step processed, not only the files that it changed. List `reuse-annotate` first:
+`reuse-lint` is exclusive, so it waits for the steps before it.
 
 ```pkl
 amends "package://github.com/jdx/hk/releases/download/v2.18.0/hk@2.18.0#/Config.pkl"
@@ -259,6 +261,7 @@ import "package://example.invalid/hk-hooks@0.2.0#/src/Options.pkl"
 hooks {
   ["pre-commit"] {
     fix = true
+    stash = "git"
     steps = Hooks.reusePreCommit(new Options.ReuseOptions {
       copyright = "Adam Moss"
       license = "Apache-2.0"
@@ -281,9 +284,14 @@ The annotate step works on the staged files that are added, copied, modified, or
 renamed. Only the part that is missing is written, so a file with a copyright
 notice and no licence gets the licence line alone. The year is the year of the
 commit that added the file, followed across a rename, and the current year for a
-file that no commit holds. The step never stages anything, because hk stages the
-files that a fix changed. It fails, and says why, for a file with unstaged
-changes, for a file whose comment style is unknown, for a binary file (the tool
+file that no commit holds. The step never stages anything itself. hk stages the
+files that the step processed (`Step.stage` in the `Config.pkl` of hk 2.18.0),
+which are all the staged files, so a staged file with unstaged changes would be
+committed whole. The step therefore refuses every staged file with unstaged
+changes, covered or not, and without `stash = "git"` a partly staged file blocks
+the commit. With `stash = "git"` hk sets the unstaged changes aside first, and a
+partly staged file is committed as it is staged. The step also fails, and says
+why, for a file whose comment style is unknown, for a binary file (the tool
 writes a `.license` file that you add to the commit), and for a path that git
 quotes. The lint step reads the whole working tree, so a file that exists on
 disk but is not committed passes.

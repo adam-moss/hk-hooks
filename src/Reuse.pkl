@@ -15,7 +15,11 @@ import "Options.pkl"
 /// accept only characters that no shell reads as syntax, and the command holds
 /// none of the values. The step has only a `fix`, so it runs where hk runs
 /// fixes (`fix = true` on the hook) and does nothing in a check-only run. The
-/// script never stages a file: hk stages the files that a fix changed.
+/// script never stages a file itself. hk stages the files the step processed
+/// (`Step.stage` in the hk 2.18.0 `Config.pkl`), which are all the staged
+/// files, so a staged file with unstaged changes would be committed whole. The
+/// script refuses such a file, and the hook should set `stash = "git"`, which
+/// keeps unstaged work out of the step and so out of the commit.
 function annotate(options: Options.ReuseOptions): hk.Step = new {
   fix = "# reuse-annotate: adds an SPDX header to each staged file that states no copyright or licence\n"
     + Script.load("scripts/reuse-annotate.sh")

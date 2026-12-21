@@ -9,8 +9,10 @@
 #
 # Which files: the staged files that are added, copied, modified, or renamed
 # (git diff --cached --diff-filter=ACMR), asked of reuse one at a time with
-# reuse lint-file. A file that reuse already says is covered, by a header or
-# by REUSE.toml, is left as it is. Only the part that is missing is written:
+# reuse lint-file. The reuse tool runs with LC_ALL=C and no LANGUAGE, because
+# the script reads its English messages. A file that reuse already says is
+# covered, by a header or by REUSE.toml, is left as it is. Only the part that
+# is missing is written:
 # a file with a copyright notice and no licence gets only the licence line.
 # The files under LICENSES/ and REUSE.toml itself are never touched.
 #
@@ -21,16 +23,23 @@
 # year boundary.
 #
 # What the script will not do, and says so, failing the step:
-#   - a file with unstaged changes: writing the header would stage those
-#     changes with it
+#   - a staged file with unstaged changes, whether or not it needs a header:
+#     hk stages the files the step processed, so the unstaged changes would
+#     be committed with it. The check comes before the test of coverage and
+#     reads each path literally (git --literal-pathspecs). Setting
+#     stash = "git" on the hook keeps unstaged work out of the step, so that
+#     a partly staged file is committed as it is staged
 #   - a file whose comment style reuse does not know and the styles setting
 #     does not name: nothing is written, and the file belongs in REUSE.toml
 #   - a file that takes no comment, such as an image: reuse writes a file of
 #     the same name with .license added, which the script leaves unstaged and
 #     names, so the person adds it to the commit
 #   - a path that git writes in quoted form, such as one holding a newline
-#   - a tool that is not installed, or that fails
-# The script never stages anything. hk stages the files a fix changed.
+#   - a tool that is not installed, or that fails: lint-file must exit 0, or
+#     exit 1 with a message that the script recognises, and any other status
+#     is reported with its output
+# The script never stages anything. hk stages the files the step processed
+# (Step.stage in the hk 2.18.0 Config.pkl), not only the files it changed.
 #
 # Set HOOKS_DEBUG to a non-empty value to trace the script.
 set -eu
@@ -58,6 +67,13 @@ ra_root=$(git rev-parse --show-toplevel) || {
   exit 1
 }
 cd "$ra_root"
+
+# reuse_c <arguments>: run the reuse tool with its messages in English, the
+# language the script reads. gettext reads LANGUAGE before the locale, so both
+# are set.
+reuse_c() {
+  env LC_ALL=C LANGUAGE= reuse "$@"
+}
 
 # next_word <list>: print the first space-separated word of the list.
 next_word() {
@@ -120,27 +136,46 @@ while IFS= read -r ra_file; do
       ra_failed=1
       continue
       ;;
+  esac
+  # Every staged file, covered or not: hk stages what the step processed.
+  if [ -n "$(git --literal-pathspecs diff --name-only -- "$ra_file")" ]; then
+    complain "$ra_file has unstaged changes; stage or stash them, then commit again"
+    ra_failed=1
+    continue
+  fi
+  case $ra_file in
     REUSE.toml | LICENSES/* | */LICENSES/*) continue ;;
   esac
   ra_status=0
-  ra_report=$(reuse lint-file -- "$ra_file" 2>&1) || ra_status=$?
+  ra_report=$(reuse_c lint-file -- "$ra_file" 2>&1) || ra_status=$?
   [ "$ra_status" -ne 0 ] || continue
   ra_need_copyright=no
   ra_need_license=no
+  ra_known=no
   case $ra_report in
-    *': no copyright notice'*) ra_need_copyright=yes ;;
+    *': no copyright notice'*)
+      ra_need_copyright=yes
+      ra_known=yes
+      ;;
   esac
   case $ra_report in
-    *': no license identifier'*) ra_need_license=yes ;;
+    *': no license identifier'*)
+      ra_need_license=yes
+      ra_known=yes
+      ;;
   esac
+  case $ra_report in
+    *": missing license '"*) ra_known=yes ;;
+  esac
+  if [ "$ra_status" -ne 1 ] || [ "$ra_known" = no ]; then
+    complain "reuse could not check $ra_file (status $ra_status):"
+    printf '%s\n' "$ra_report" >&2
+    ra_failed=1
+    continue
+  fi
   if [ "$ra_need_copyright" = no ] && [ "$ra_need_license" = no ]; then
     # Covered, except for a licence text that is missing, which is for
     # reuse-lint to report.
-    continue
-  fi
-  if [ -n "$(git diff --name-only -- "$ra_file")" ]; then
-    complain "$ra_file has unstaged changes; stage or stash them, then commit again"
-    ra_failed=1
     continue
   fi
   ra_style=$(style_for "$ra_file")
@@ -154,18 +189,21 @@ while IFS= read -r ra_file; do
     set -- "$@" --skip-unrecognised
   fi
   ra_status=0
-  ra_out=$(reuse "$@" -- "$ra_file" 2>&1) || ra_status=$?
+  ra_had_license_file=no
+  if [ -e "$ra_file.license" ]; then ra_had_license_file=yes; fi
+  ra_out=$(reuse_c "$@" -- "$ra_file" 2>&1) || ra_status=$?
   if [ "$ra_status" -ne 0 ]; then
     complain "reuse could not annotate $ra_file:"
     printf '%s\n' "$ra_out" >&2
     ra_failed=1
     continue
   fi
+  if [ "$ra_had_license_file" = no ] && [ -e "$ra_file.license" ]; then
+    complain "$ra_file takes no comment, so reuse wrote ${ra_file}.license beside it; stage that file with git add, then commit again"
+    ra_failed=1
+    continue
+  fi
   case $ra_out in
-    *'.license'*)
-      complain "$ra_file takes no comment, so reuse wrote ${ra_file}.license beside it; stage that file with git add, then commit again"
-      ra_failed=1
-      ;;
     *'Skipped unrecognised'*)
       complain "$ra_file has a comment style that reuse does not know; name its suffix in the styles setting or cover it in REUSE.toml"
       ra_failed=1
