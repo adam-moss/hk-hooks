@@ -65,9 +65,9 @@ install_hook() {
   : >"$SO_REPO/.git/hook-runs"
 }
 
-g() { GIT_EDITOR=true GIT_SEQUENCE_EDITOR=true git -C "$SO_REPO" "$@"; }
+g() { require_scratch_repo "$SO_REPO"; GIT_EDITOR=true GIT_SEQUENCE_EDITOR=true git -C "$SO_REPO" "$@"; }
 runs() { wc -l <"$SO_REPO/.git/hook-runs" | tr -d ' '; }
-count() { git -C "$SO_REPO" rev-list --count HEAD 2>/dev/null || echo 0; }
+count() { require_scratch_repo "$SO_REPO"; git -C "$SO_REPO" rev-list --count HEAD 2>/dev/null || echo 0; }
 
 # editor <text>: an editor program that replaces the message with the text.
 editor() {

@@ -70,7 +70,7 @@ FAKE
 
 cleanup() { rm -rf "$P_ROOT" "$P_REPO"; }
 
-set_key() { git -C "$P_REPO" config user.signingKey "$1"; }
+set_key() { require_scratch_repo "$P_REPO"; git -C "$P_REPO" config user.signingKey "$1"; }
 use_ssh_key() { set_key "$KEY_BLOB"; }
 load_key() { cat "$P_HOME/.ssh/id_ed25519.pub" >"$P_ROOT/loaded"; }
 

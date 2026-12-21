@@ -77,7 +77,7 @@ g() {
   PATH="$P_PATH" GIT_EDITOR=true GIT_SEQUENCE_EDITOR=true git -C "$P_REPO" "$@"
 }
 
-msg_of() { : "${P_REPO:?prepare has not run}"; git -C "$P_REPO" log -1 --format=%B "$1"; }
+msg_of() { require_scratch_repo "$P_REPO"; git -C "$P_REPO" log -1 --format=%B "$1"; }
 
 runs() { wc -l <"$P_REPO/.git/hook-runs" | tr -d ' '; }
 
@@ -694,7 +694,7 @@ hash_commit() {
 
 with_file() { printf '%s\n' '#123 fix the parser' >"$P_ROOT/msg.txt"; hash_commit "$1" -F "$P_ROOT/msg.txt"; }
 with_editor() { k=$1; shift; GIT_EDITOR=$(text_editor) hash_commit "$k" "$@"; }
-with_config() { git -C "$P_REPO" config commit.cleanup "$2"; GIT_EDITOR=$(text_editor) hash_commit "$1"; }
+with_config() { require_scratch_repo "$P_REPO"; git -C "$P_REPO" config commit.cleanup "$2"; GIT_EDITOR=$(text_editor) hash_commit "$1"; }
 
 Describe 'a real commit whose every line starts with the comment character'
   AfterEach 'cleanup'
