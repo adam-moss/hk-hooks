@@ -6,7 +6,7 @@ package {
   // and fetch https://<host>/<path>@<version>.zip derived from baseUri, so
   // the real baseUri must serve the ZIP at exactly that URL.
   baseUri = "package://example.invalid/hk-hooks"
-  version = "0.1.0"
+  version = "0.2.0"
   // PLACEHOLDER: replace before any release. The pkl CLI reads this value,
   // but hk does not, so serve the ZIP at the URL derived from baseUri as well.
   packageZipUrl = "https://example.invalid/hk-hooks/\(version)/hk-hooks-\(version).zip"
@@ -20,6 +20,9 @@ package {
     "spec/**"
     "tests/**"
     "mise.toml"
+    "mise.lock"
+    "renovate.json"
+    "scripts/**"
     ".*/**"
   }
 }
