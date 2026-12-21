@@ -49,3 +49,37 @@ function checkCommunityFiles(options: Options.CommunityFilesOptions): hk.Step = 
     ["HK_HOOKS_INHERITED"] = Options.joinList(options.inherited)
   }
 }
+
+/// The pre-push step that fails when a push updates, force-updates, creates,
+/// or deletes a protected branch.
+///
+/// The ref lines reach the script as data in `HK_HOOKS_REFS`, which hk renders
+/// from its `hook_stdin` template value (proven in docs/hk-behaviour.md). The options travel
+/// in `HK_HOOKS_PROTECTED`, a space-separated list, and in
+/// `HK_HOOKS_ALLOW_FORCE` and `HK_HOOKS_ALLOW_DELETE`, each the word `true` or
+/// `false`. `Options.joinList` fails evaluation for a value that holds
+/// whitespace, and the option types refuse an empty pattern, so no element is
+/// empty and no value is an empty string. The command is a title comment and
+/// the script text, and it holds none of the option values or ref lines.
+function blockProtectedBranchPush(options: Options.ProtectedBranchOptions): hk.Step = new {
+  check = "# block-protected-branch-push: rejects a push that updates, deletes, or force-updates a protected branch\n"
+    + Script.load("scripts/block-protected-branch-push.sh")
+  env {
+    ["HK_HOOKS_REFS"] = "{{hook_stdin}}"
+    ["HK_HOOKS_PROTECTED"] = Options.joinList(options.`protected`)
+    ["HK_HOOKS_ALLOW_FORCE"] = options.allowForcePush.toString()
+    ["HK_HOOKS_ALLOW_DELETE"] = options.allowDelete.toString()
+  }
+}
+
+/// The pre-push step that fails when a push carries a commit whose subject
+/// starts with `fixup!`, `squash!`, `amend!`, or a work-in-progress marker.
+/// It has no options. The ref lines reach the script as data in
+/// `HK_HOOKS_REFS`.
+blockFixupPush: hk.Step = new {
+  check = "# block-fixup-push: rejects a push that carries a fixup!, squash!, amend!, or work-in-progress commit\n"
+    + Script.load("scripts/block-fixup-push.sh")
+  env {
+    ["HK_HOOKS_REFS"] = "{{hook_stdin}}"
+  }
+}
