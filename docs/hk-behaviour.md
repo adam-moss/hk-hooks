@@ -1704,8 +1704,9 @@ Successfully changed header of c.bin.license
 
 `spec/e2e_spec.sh`, "REUSE steps end to end through real hk", wires
 `Hooks.reusePreCommit` into a `pre-commit` hook with `fix = true` and runs real
-git and real hk. All six examples passed, as part of the 644 examples that
-`mise run test:shell` ran under each of `sh`, `bash`, and `zsh`.
+git and real hk, with `stash = "git"` for six examples and with no stash for
+two. All eight examples passed, as part of the 658 examples that
+`mise run test:shell` ran under each of `sh`, `bash`, and `zsh` on 2026-12-22.
 
 - A commit that adds `a.sh` and `b.pkl` with no header was made with the header
   in both committed files, and `git status --porcelain` printed nothing after

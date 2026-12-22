@@ -15,8 +15,8 @@ The owner approved the direction in conversation: build everything in one plan,
 accept a file from any supported forge location, and use `Assisted-by` as the
 agent trailer. The six steps are now implemented on the branch
 `feature/more-hooks`. The Revision section lists where the implementation
-differs from the text above. The version number of the release that carries them
-is awaiting the owner.
+differs from the text above. The owner set the version number of the release
+that carries them to 0.2.0.
 
 This document supersedes the non-goal "Adding hooks that do not exist upstream"
 in `2026-12-02-hk-hooks-design.md`. Every other part of that design still
