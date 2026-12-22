@@ -36,6 +36,28 @@
     "description": "Image references, including an ARG used in FROM, are pinned by digest.",
     "pinDigests": true
   },
+  "packageRules": [
+    {
+      "description": "The renovate workflow passes the Renovate release as a version input, which the built-in github-actions manager reads as this image. An input cannot hold a digest, so the release stays pinned by version.",
+      "matchManagers": [
+        "github-actions"
+      ],
+      "matchDepNames": [
+        "ghcr.io/renovatebot/renovate"
+      ],
+      "pinDigests": false
+    },
+    {
+      "description": "rumdl is pinned in mise.toml under an annotation that the custom manager reads. The built-in mise manager reads the same line, so each release would get two update branches, and it is turned off for this tool.",
+      "matchManagers": [
+        "mise"
+      ],
+      "matchDepNames": [
+        "rumdl"
+      ],
+      "enabled": false
+    }
+  ],
   "customManagers": [
     {
       "customType": "regex",
@@ -79,16 +101,6 @@
       ],
       "depNameTemplate": "jdx/mise",
       "datasourceTemplate": "github-releases"
-    },
-    {
-      "customType": "regex",
-      "description": "The Renovate release that the renovate workflow runs. The action takes it as an input, which no built-in manager reads, so the annotation above the input says where its releases come from.",
-      "managerFilePatterns": [
-        "/^\\.github/workflows/renovate\\.ya?ml$/"
-      ],
-      "matchStrings": [
-        "# renovate: datasource=(?<datasource>\\S+) depName=(?<depName>\\S+)\\s+renovate-version: (?<currentValue>\\S+)"
-      ]
     }
   ]
 }

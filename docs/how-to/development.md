@@ -125,8 +125,9 @@ Risks:
 - The `lint`, `test`, `docs`, and `devcontainer` workflows ran on GitHub and
   succeeded on 2026-12-22, for the pull request and for the push to `main`,
   and the `docs` workflow published the site. Only the conclusions of those
-  runs were read, not their logs. The `renovate` workflow is the fifth, and
-  it has never run, because it cannot run before it is on the default branch.
+  runs were read, not their logs. The `renovate` workflow is the fifth. It
+  ran once as a dry run on 2026-12-22 and its job succeeded; that run planned
+  seven update branches, and the log was read.
 - Three licences apply (see `REUSE.toml`). `README.md` ships in the package
   under CC-BY-4.0, while `license` in `PklProject` names Apache-2.0, the
   licence of the code, because the field takes one identifier.
@@ -174,10 +175,10 @@ Constraints:
   the editor extensions have no manager, the `reuse` annotation in `mise.toml`
   does not match the custom regex because its value is a table, and a tool that
   the built-in mise manager also reads may be extracted twice. The first three
-  were established by the final review, the third by running the regex, and the
-  last is unverified. The `renovate-version` pin in the `renovate` workflow has
-  its own custom manager, whose pattern was tested against that file with a
-  regular expression engine and not with Renovate.
+  were established by the final review and the third by running the regex. The
+  last was confirmed by the first Renovate dry run on 2026-12-22, which planned
+  two branches for `rumdl`; a package rule now turns the built-in manager off
+  for it, and no dry run has yet shown that the rule works.
 - That the development container sets its user as intended. The value
   `"${USER}"` in `.devcontainer/devcontainer.json` is not a Dev Container
   variable form (`${localEnv:USER}` is), so it is probably taken literally.

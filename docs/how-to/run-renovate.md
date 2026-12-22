@@ -28,9 +28,12 @@ The job has no checkout and `permissions: {}`, so the job's own token can do
 nothing. All writing happens with the App's token.
 
 The Renovate release is pinned in the workflow as `renovate-version`, because
-the action's own default is a major version number that moves. A custom manager
-in `renovate.json` proposes new releases of Renovate itself, as it does for the
-other pins.
+the action's own default is a major version number that moves. Renovate's
+built-in github-actions manager reads that input as the image
+`ghcr.io/renovatebot/renovate` and proposes new releases of it. A package rule
+in `renovate.json` stops it pinning that tag to a digest, because an input
+cannot hold one. The first dry run showed that a custom manager for the same
+line would only have produced a second, conflicting update.
 
 ## Before you start
 
@@ -145,8 +148,9 @@ commit author.
 - Every action is pinned by commit, and the Renovate release is pinned by
   version, as the rest of the repository is.
 - The workflow cannot be tested before it merges. The local checks prove that
-  it passes the workflow linters and that the custom manager extracts the pin,
-  and no more.
+  it passes the workflow linters, and no more. The first dry run showed how
+  Renovate reads the pins; a second dry run is needed to show that the package
+  rules in `renovate.json` take effect.
 
 ## Not proven
 
@@ -154,9 +158,8 @@ commit author.
   with the App as created, and that Renovate extracts every pin and opens pull
   requests.
 - That the commits Renovate makes show as verified on GitHub.
-- That the custom manager in `renovate.json` makes Renovate propose a new
-  Renovate release. Only the pattern was tested, against the workflow file, with
-  a regular expression engine and not with Renovate.
+- That the package rules in `renovate.json` remove the duplicate branches for
+  Renovate and rumdl. They have not been through a dry run.
 
 [renovate-app]: https://docs.renovatebot.com/modules/platform/github/
 [renovate-commit]: https://docs.renovatebot.com/configuration-options/
