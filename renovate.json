@@ -67,6 +67,17 @@
       "enabled": false
     },
     {
+      "description": "Open VSX does not carry ms-vscode-remote.remote-containers and holds an older ms-azuretools.vscode-containers than the pin, so Renovate could never propose an update for either. Both are raised by hand.",
+      "matchDatasources": [
+        "custom.open-vsx"
+      ],
+      "matchDepNames": [
+        "ms-vscode-remote.remote-containers",
+        "ms-azuretools.vscode-containers"
+      ],
+      "enabled": false
+    },
+    {
       "description": "The other tools in mise.toml move together. A new major release is reviewed on its own.",
       "matchFileNames": [
         "mise.toml"
@@ -225,12 +236,12 @@
     },
     {
       "customType": "regex",
-      "description": "The editor extensions that Open VSX serves accurately. The two Microsoft extensions are left out because Open VSX does not carry remote-containers and holds an older vscode-containers than the pin.",
+      "description": "The editor extensions in devcontainer.json. The two Microsoft extensions are turned off by a package rule, because Open VSX does not carry remote-containers and holds an older vscode-containers than the pin.",
       "managerFilePatterns": [
         "/^\\.devcontainer/devcontainer\\.json$/"
       ],
       "matchStrings": [
-        "\"(?!ms-vscode-remote\\.|ms-azuretools\\.)(?<publisher>[A-Za-z0-9-]+)\\.(?<extension>[A-Za-z0-9.-]+)@(?<currentValue>\\d+\\.\\d+\\.\\d+)\""
+        "\"(?<publisher>[A-Za-z0-9-]+)\\.(?<extension>[A-Za-z0-9.-]+)@(?<currentValue>\\d+\\.\\d+\\.\\d+)\""
       ],
       "depNameTemplate": "{{{publisher}}}.{{{extension}}}",
       "packageNameTemplate": "{{{publisher}}}/{{{extension}}}",

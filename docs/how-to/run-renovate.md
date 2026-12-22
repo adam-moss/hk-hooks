@@ -196,8 +196,11 @@ commit author.
 - That the new managers extract every hk URL, `min_version`, the ShellSpec pair,
   and the eight extensions, and that the groups form. The patterns were run
   against the files with a regular expression engine and matched 24 hk URLs, one
-  `min_version`, one ShellSpec pair, and eight extensions. Renovate has not run
-  them, so a dry run is the test.
+  `min_version`, one ShellSpec pair, and ten extensions, two of which a package
+  rule turns off. `renovate-config-validator --strict` from Renovate 45.49.2
+  accepted the file on 2026-12-22, after it rejected an earlier pattern that
+  used a lookahead. Renovate has not run the managers, so a dry run is the
+  test.
 - That the custom datasource for Open VSX returns the versions of an extension.
   The JSONata template was not run, and no extension has been proposed.
 - That Renovate rewrites both numbers in an hk URL, and both the tag and the
