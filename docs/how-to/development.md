@@ -122,10 +122,11 @@ Assumptions:
 
 Risks:
 
-- The development container and the four workflows, the `docs` workflow
-  included, were written and linted but never built or run on GitHub. A defect
-  in either appears only on the first real run. The site itself was built
-  locally with `mise run docs:build`.
+- The `lint`, `test`, `docs`, and `devcontainer` workflows ran on GitHub and
+  succeeded on 2026-12-22, for the pull request and for the push to `main`,
+  and the `docs` workflow published the site. Only the conclusions of those
+  runs were read, not their logs. The `renovate` workflow is the fifth, and
+  it has never run, because it cannot run before it is on the default branch.
 - Three licences apply (see `REUSE.toml`). `README.md` ships in the package
   under CC-BY-4.0, while `license` in `PklProject` names Apache-2.0, the
   licence of the code, because the field takes one identifier.
@@ -154,11 +155,11 @@ Constraints:
 
 ## Not proven
 
-- That the container image builds, that mise inside it verifies the pinned
-  release, or that `mise install` completes inside it.
-- That the workflows pass on a GitHub runner. That includes the `mise run
-  test:gates` step, which needs the tools of the project on `PATH` and has not
-  run there.
+- That mise inside the container verifies the pinned release, or that `mise
+  install` completes inside it. The `devcontainer` job built the image and
+  succeeded, but no container was started from it.
+- That the `renovate` workflow runs. The other four did, and their `test` job,
+  including the `mise run test:gates` step, succeeded on a GitHub runner.
 - That `rumdl`, `ryl`, and `betterleaks` are the latest releases. The versions
   are the ones that `golang-lambda` pins, and no reliable source for a newer
   one was reachable.
@@ -174,7 +175,9 @@ Constraints:
   does not match the custom regex because its value is a table, and a tool that
   the built-in mise manager also reads may be extracted twice. The first three
   were established by the final review, the third by running the regex, and the
-  last is unverified.
+  last is unverified. The `renovate-version` pin in the `renovate` workflow has
+  its own custom manager, whose pattern was tested against that file with a
+  regular expression engine and not with Renovate.
 - That the development container sets its user as intended. The value
   `"${USER}"` in `.devcontainer/devcontainer.json` is not a Dev Container
   variable form (`${localEnv:USER}` is), so it is probably taken literally.

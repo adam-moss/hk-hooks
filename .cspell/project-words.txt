@@ -74,6 +74,7 @@ rblfb
 reedit
 reflog
 reflow
+renovatebot
 replit
 rerere
 rlength

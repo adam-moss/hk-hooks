@@ -79,6 +79,16 @@
       ],
       "depNameTemplate": "jdx/mise",
       "datasourceTemplate": "github-releases"
+    },
+    {
+      "customType": "regex",
+      "description": "The Renovate release that the renovate workflow runs. The action takes it as an input, which no built-in manager reads, so the annotation above the input says where its releases come from.",
+      "managerFilePatterns": [
+        "/^\\.github/workflows/renovate\\.ya?ml$/"
+      ],
+      "matchStrings": [
+        "# renovate: datasource=(?<datasource>\\S+) depName=(?<depName>\\S+)\\s+renovate-version: (?<currentValue>\\S+)"
+      ]
     }
   ]
 }
