@@ -3,8 +3,8 @@
 
 #
 # Enforce the punctuation rules of this repository: no em-dashes, en-dashes,
-# arrows, smart quotes, ellipsis characters, or non-breaking spaces; and the
-# comment rule: sections are marked by `# region <title>` and `# endregion`
+# arrows, smart quotes, ellipsis characters, non-breaking spaces, or emoji; and
+# the comment rule: sections are marked by `# region <title>` and `# endregion`
 # pairs, which editors fold, never by a ruled divider such as `# ----` or
 # `# ====`.
 #
@@ -19,7 +19,13 @@ export LC_ALL=C.UTF-8
 
 # U+2010..U+2015 hyphens and dashes, U+2018/U+2019 and U+201C/U+201D smart
 # quotes, U+2026 ellipsis, U+2192 rightwards arrow, U+00A0 non-breaking space.
-PATTERN='[\x{2010}-\x{2015}\x{2018}\x{2019}\x{201C}\x{201D}\x{2026}\x{2192}\x{00A0}]'
+# Emoji: U+1F000..U+1FAFF (pictographs, emoticons, symbols), the dingbats and
+# symbols that are emoji (U+2705, U+2728, U+274C, U+274E, U+2753..U+2755,
+# U+2757, U+26A0, U+26D4, U+2B50, and U+2B55), and the variation selector
+# U+FE0F and joiner U+200D that build a sequence. The plain check mark U+2714
+# and cross U+2717 are not listed, because docs/hk-behaviour.md quotes the
+# output of hk, which prints them.
+PATTERN='[\x{2010}-\x{2015}\x{2018}\x{2019}\x{201C}\x{201D}\x{2026}\x{2192}\x{00A0}\x{1F000}-\x{1FAFF}\x{2705}\x{2728}\x{274C}\x{274E}\x{2753}-\x{2755}\x{2757}\x{26A0}\x{26D4}\x{2B50}\x{2B55}\x{FE0F}\x{200D}]'
 
 EXCLUDE=(':!node_modules/**')
 
@@ -39,7 +45,7 @@ if [ "${status}" -gt 1 ]; then
 fi
 
 if [ -s "${hits}" ]; then
-  echo "FAIL: disallowed Unicode punctuation (use - or -- instead)"
+  echo "FAIL: disallowed Unicode punctuation or emoji (use - or -- instead, and words for emoji)"
   sed 's/^/  /' "${hits}"
   exit 1
 fi
