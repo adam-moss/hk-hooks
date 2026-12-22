@@ -4,6 +4,7 @@ subtitle: Where a build behind a re-signing proxy places its certificate
 description: Explains the directory that the development container build mounts to trust a proxy certificate.
 owner: Adam Moss
 diataxis_type: how-to
+icon: lucide/key-round
 ---
 
 # Build-time certificate authorities

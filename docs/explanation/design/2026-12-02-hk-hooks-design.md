@@ -4,6 +4,7 @@ subtitle: A Pkl package of shell-based git hooks for hk
 description: Design for hk-hooks, a Pkl package that replaces three GitLab pre-commit hook repositories with hk steps whose shell scripts ship inside the package.
 owner: Adam Moss
 diataxis_type: explanation
+icon: lucide/drafting-compass
 ---
 
 # Hk-hooks design

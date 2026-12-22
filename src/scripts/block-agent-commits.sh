@@ -19,7 +19,7 @@
 #
 # Detection can also block a human:
 # - Anthropic documents that the Claude Code IDE extensions set CLAUDECODE
-#   in their integrated terminals (recorded in docs/hk-behaviour.md). A human
+#   in their integrated terminals (recorded in docs/reference/hk-behaviour.md). A human
 #   who runs `git commit` in such a terminal is detected as Claude Code and
 #   blocked. This was not tested in a real IDE.
 # - A community listed variable that a human sets in their own shell, for

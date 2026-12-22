@@ -5,7 +5,7 @@
 # SC2329: the helper functions are invoked by ShellSpec, not by name.
 
 # Specs for the commit-msg trailer scripts. Real git decides when the hook
-# fires, as recorded in docs/hk-behaviour.md: a new commit and an amend fire
+# fires, as recorded in docs/reference/hk-behaviour.md: a new commit and an amend fire
 # it, a rebase reword fires it (through a child amend), a rebase pick does
 # not, and an edit stop followed by an amend fires it.
 

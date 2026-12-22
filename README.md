@@ -4,6 +4,7 @@ subtitle: Shell-based git hooks for hk
 description: A Pkl package of fourteen shell-based git hooks for the hk git hook manager, eight of them optional, with every script shipped inside the package.
 owner: Adam Moss
 diataxis_type: reference
+icon: lucide/package
 ---
 
 # hk-hooks
@@ -15,10 +16,11 @@ inside the package, so a consuming repository needs no script files of its own.
 
 The package replaces three earlier pre-commit hook repositories:
 `pre-commit-trailer`, `pre-commit-ssh-git-signing-key`, and
-`pre-commit-community-health`. See [docs/migration.md](docs/migration.md) for
-the mapping from the old hook identifiers and trailer names. A consumer of the
-first release needs no change: the eight optional steps are opt-in, and the four
-mappings of the first release are unchanged.
+`pre-commit-community-health`. See
+[docs/how-to/migration.md](docs/how-to/migration.md) for the mapping from the
+old hook identifiers and trailer names. A consumer of the first release needs no
+change: the eight optional steps are opt-in, and the four mappings of the first
+release are unchanged.
 
 > **Warning:** The presence of a `Hooks-Config:` trailer does not prove that any
 > hook ran. A commit can carry the trailer when it was made with `--no-verify`,
@@ -49,7 +51,7 @@ hk does not resolve `@name` dependency imports, so the full URL is written in
 each module. Every change of the pinned hk version needs a new package release.
 The behaviour of hk that the hooks depend on is recorded for 2.15.0, and the
 re-run on 2.18.0 is recorded, with the command output that proves it, in
-[docs/hk-behaviour.md](docs/hk-behaviour.md).
+[docs/reference/hk-behaviour.md](docs/reference/hk-behaviour.md).
 
 ## Hooks of the first release
 
@@ -296,8 +298,8 @@ why, for a file whose comment style is unknown, for a binary file (the tool
 writes a `.license` file that you add to the commit), and for a path that git
 quotes. The lint step reads the whole working tree, so a file that exists on
 disk but is not committed passes.
-[docs/decisions/0004-reuse-steps.md](docs/decisions/0004-reuse-steps.md) records
-the decision, and `spec/reuse_spec.sh` and the REUSE examples of
+[docs/explanation/decisions/0004-reuse-steps.md](docs/explanation/decisions/0004-reuse-steps.md)
+records the decision, and `spec/reuse_spec.sh` and the REUSE examples of
 `spec/e2e_spec.sh` run the steps against real git and real hk 2.18.0.
 
 ### Requirements on the machine
@@ -410,7 +412,7 @@ unchanged. A rebase reword does run it.
   contain the key, and treat the file name without `.pub` as the private key.
   This narrowing to `*.pub` files is an intended change from the old hook, which
   searched every file under `~/.ssh` except `allowed_signers_file` and
-  `authorized_signatures` (see docs/migration.md).
+  `authorized_signatures` (see docs/how-to/migration.md).
 - A key is matched by its type and key data only. A comment in `user.signingKey`
   or in the `.pub` file that differs from the comment of the loaded key does not
   matter.
@@ -524,12 +526,12 @@ allowed, and a remote named `skip.ci-mirror` is allowed.
 - **Inherited names.** A name in `inherited` is skipped, for a repository whose
   organisation supplies the file. Any other missing name still fails.
 
-The tables below are copied from `docs/hk-behaviour.md`, where the evidence is
-recorded. Every page was read on 2026-12-21 through a fetch tool that answers
-from the page text. The column "Stored copy date reported" gives the date of the
-stored copy that the tool said it used, or "none reported". Absence from the
-pages read is not proof that a forge ignores a file. Descriptions are
-paraphrased.
+The tables below are copied from `docs/reference/hk-behaviour.md`, where the
+evidence is recorded. Every page was read on 2026-12-21 through a fetch tool
+that answers from the page text. The column "Stored copy date reported" gives
+the date of the stored copy that the tool said it used, or "none reported".
+Absence from the pages read is not proof that a forge ignores a file.
+Descriptions are paraphrased.
 
 #### GitHub
 
@@ -609,7 +611,7 @@ environment variable, which the script reads as data.
   local bare repository. No example in this repository tests it, and the exact
   threshold was not measured.
 - **Not proven.** Pushes over SSH or HTTPS were not probed. The pre-push input
-  was probed against a local bare repository (docs/hk-behaviour.md).
+  was probed against a local bare repository (docs/reference/hk-behaviour.md).
 
 ### Fixup and work-in-progress push check
 
@@ -709,9 +711,9 @@ run git outside its process tree, a user can pass `--no-verify`, skip a step
 with `HK_SKIP_STEPS`, or use a rebase pick, which runs no `commit-msg` hook. A
 server-side policy remains necessary wherever the rule matters.
 
-Agent table, copied from `docs/hk-behaviour.md`. A variable is labelled vendor
-documented only when the vendor publishes it. The sources S1 to S6 are listed
-there.
+Agent table, copied from `docs/reference/hk-behaviour.md`. A variable is
+labelled vendor documented only when the vendor publishes it. The sources S1 to
+S6 are listed there.
 
 | Agent display name | Environment variables                                                                                            | Status                                                                                                             | Sources                                                       | Executable name and its label                                                                        |
 | ------------------ | ---------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------- |
@@ -755,11 +757,12 @@ there.
   `git shortlog` on 2026-12-02 and shows one author in all three.
 - hk passes the commit message file to commit-msg steps as the `commit_msg_file`
   template variable. This is proven for hk 2.15.0 by the probes and for hk
-  2.18.0 by the end-to-end spec (docs/hk-behaviour.md). In the main worktree it
-  renders as `.git/COMMIT_EDITMSG`, relative to the repository root. In a linked
-  worktree it renders as an absolute path under `.git/worktrees/<name>/`, and
-  `spec/e2e_spec.sh` proves that a commit in a linked worktree gets one
-  `Hooks-Config` trailer holding the digest of the worktree's `hk.pkl`.
+  2.18.0 by the end-to-end spec (docs/reference/hk-behaviour.md). In the main
+  worktree it renders as `.git/COMMIT_EDITMSG`, relative to the repository root.
+  In a linked worktree it renders as an absolute path under
+  `.git/worktrees/<name>/`, and `spec/e2e_spec.sh` proves that a commit in a
+  linked worktree gets one `Hooks-Config` trailer holding the digest of the
+  worktree's `hk.pkl`.
 - hk supports `post-commit`. This is proven for hk 2.15.0 by the probes and for
   hk 2.18.0 by the end-to-end spec.
 - A running step learns the skipped steps by running `hk config get skip_steps`.
@@ -774,36 +777,36 @@ there.
 - The package is evaluated by the hk version that matches the pinned
   `package://` URL.
 - The forge locations and the agent variables are as recorded in
-  docs/hk-behaviour.md on 2026-12-21. Forge conventions and agent variables
-  change, and each entry can become stale. GitLab and Forgejo document no
-  location for `CONTRIBUTING`, `CODE_OF_CONDUCT`, or `SECURITY`, so the step
+  docs/reference/hk-behaviour.md on 2026-12-21. Forge conventions and agent
+  variables change, and each entry can become stale. GitLab and Forgejo document
+  no location for `CONTRIBUTING`, `CODE_OF_CONDUCT`, or `SECURITY`, so the step
   applies a stated assumption for them.
 - Anthropic documents `CLAUDECODE=1` as of 2026-12-21. It may change between
   releases.
 - Environment variables set by a tool before `git commit` reach an hk step. This
-  is proven for variables set by the shell that runs git (docs/hk-behaviour.md),
-  and not for any particular agent.
+  is proven for variables set by the shell that runs git
+  (docs/reference/hk-behaviour.md), and not for any particular agent.
 
 ## Risks
 
-| Risk                                                                                                                            | Impact                                                                                                     | Mitigation                                                                                                                |
-| ------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------- |
-| The package is pinned to one hk version.                                                                                        | A new hk release may require a new package release.                                                        | The pinned version is recorded here, and the tests run against it.                                                        |
-| Old commits carry `Pre-Commit-Config` and `Pre-Commit-User-Skipped`.                                                            | Tooling that searches history sees two names.                                                              | Both names are documented in docs/migration.md.                                                                           |
-| The process-tree walk in the two blocking hooks depends on `/proc` or `ps` output.                                              | A different parent chain under hk could break detection.                                                   | The walk is isolated in `src/scripts/lib/process-tree.sh` and tested. The limits are listed under Blocking steps.         |
-| `--no-verify` and push options can be bypassed by a user who removes the hooks.                                                 | The blocking hooks are advisory, not enforcement.                                                          | Server-side checks remain necessary.                                                                                      |
-| The `Hooks-Config` trailer does not prove any hook ran.                                                                         | Misuse in a threat model.                                                                                  | The warning at the top of this document.                                                                                  |
-| `ssh-add` can prompt for a passphrase.                                                                                          | A hook may block in a non-interactive session.                                                             | Documented. The prompt is not suppressed.                                                                                 |
-| A key that was loaded before the commit is removed after it.                                                                    | The user must load the key again.                                                                          | Documented. This matches the upstream behaviour.                                                                          |
-| Inlined script text could contain hk template markers.                                                                          | hk would alter or fail the command.                                                                        | `Script.load` fails evaluation on `{{`, `{%`, or `{#`, and `tests/pkl/Script.test.pkl` covers it.                         |
-| hk ignores `packageZipUrl` and derives the ZIP URL from `baseUri`.                                                              | A release whose `baseUri` does not serve the ZIP at the derived URL fails in hk, and works in the pkl CLI. | See the Release checklist.                                                                                                |
-| The package placeholders are not released values.                                                                               | A consumer cannot use the package until the owner publishes it.                                            | See the Release checklist.                                                                                                |
-| A push URL with credentials is printed by a block message.                                                                      | Credentials appear in the hook output.                                                                     | Not mitigated. Avoid credentials in push URLs.                                                                            |
-| Agent detection is spoofable, incomplete, and can name a human.                                                                 | A commit can lack an `Assisted-by:` trailer, carry one wrongly, or be blocked wrongly.                     | The warning at the top of this document, and the limits under Agent detection. Never use it as an access control.         |
-| The community file check accepts a location that a forge ignores, for every required name, and reads the working tree.          | A false pass. The owner has not yet confirmed reading the working tree.                                    | Documented. Narrow `forges`. A server-side check remains necessary.                                                       |
-| `block-protected-branch-push` blocks the first push of `main` to an empty remote, and every other update of a protected branch. | A new repository cannot be pushed with the default options. The owner has not yet confirmed this rule.     | Documented. Set `allowForcePush = true` for that push, or skip the step with `HK_SKIP_STEPS`.                             |
-| Forge conventions or agent variable names change.                                                                               | A false pass, a false block, or silent loss of detection.                                                  | The sources and dates are recorded in docs/hk-behaviour.md, the tables are in one place each, and every entry has a test. |
-| `Script.load` does not reject `{#`.                                                                                             | If hk treated it as a template marker, a script containing it would be altered.                            | No script contains it. Not tested in hk.                                                                                  |
+| Risk                                                                                                                            | Impact                                                                                                     | Mitigation                                                                                                                          |
+| ------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
+| The package is pinned to one hk version.                                                                                        | A new hk release may require a new package release.                                                        | The pinned version is recorded here, and the tests run against it.                                                                  |
+| Old commits carry `Pre-Commit-Config` and `Pre-Commit-User-Skipped`.                                                            | Tooling that searches history sees two names.                                                              | Both names are documented in docs/how-to/migration.md.                                                                              |
+| The process-tree walk in the two blocking hooks depends on `/proc` or `ps` output.                                              | A different parent chain under hk could break detection.                                                   | The walk is isolated in `src/scripts/lib/process-tree.sh` and tested. The limits are listed under Blocking steps.                   |
+| `--no-verify` and push options can be bypassed by a user who removes the hooks.                                                 | The blocking hooks are advisory, not enforcement.                                                          | Server-side checks remain necessary.                                                                                                |
+| The `Hooks-Config` trailer does not prove any hook ran.                                                                         | Misuse in a threat model.                                                                                  | The warning at the top of this document.                                                                                            |
+| `ssh-add` can prompt for a passphrase.                                                                                          | A hook may block in a non-interactive session.                                                             | Documented. The prompt is not suppressed.                                                                                           |
+| A key that was loaded before the commit is removed after it.                                                                    | The user must load the key again.                                                                          | Documented. This matches the upstream behaviour.                                                                                    |
+| Inlined script text could contain hk template markers.                                                                          | hk would alter or fail the command.                                                                        | `Script.load` fails evaluation on `{{`, `{%`, or `{#`, and `tests/pkl/Script.test.pkl` covers it.                                   |
+| hk ignores `packageZipUrl` and derives the ZIP URL from `baseUri`.                                                              | A release whose `baseUri` does not serve the ZIP at the derived URL fails in hk, and works in the pkl CLI. | See the Release checklist.                                                                                                          |
+| The package placeholders are not released values.                                                                               | A consumer cannot use the package until the owner publishes it.                                            | See the Release checklist.                                                                                                          |
+| A push URL with credentials is printed by a block message.                                                                      | Credentials appear in the hook output.                                                                     | Not mitigated. Avoid credentials in push URLs.                                                                                      |
+| Agent detection is spoofable, incomplete, and can name a human.                                                                 | A commit can lack an `Assisted-by:` trailer, carry one wrongly, or be blocked wrongly.                     | The warning at the top of this document, and the limits under Agent detection. Never use it as an access control.                   |
+| The community file check accepts a location that a forge ignores, for every required name, and reads the working tree.          | A false pass. The owner has not yet confirmed reading the working tree.                                    | Documented. Narrow `forges`. A server-side check remains necessary.                                                                 |
+| `block-protected-branch-push` blocks the first push of `main` to an empty remote, and every other update of a protected branch. | A new repository cannot be pushed with the default options. The owner has not yet confirmed this rule.     | Documented. Set `allowForcePush = true` for that push, or skip the step with `HK_SKIP_STEPS`.                                       |
+| Forge conventions or agent variable names change.                                                                               | A false pass, a false block, or silent loss of detection.                                                  | The sources and dates are recorded in docs/reference/hk-behaviour.md, the tables are in one place each, and every entry has a test. |
+| `Script.load` does not reject `{#`.                                                                                             | If hk treated it as a template marker, a script containing it would be altered.                            | No script contains it. Not tested in hk.                                                                                            |
 
 ## Constraints
 
@@ -880,11 +883,12 @@ in this document to change with it.
 
 ## Gates and development container
 
-Install the pinned tools with `mise install --locked`, then run
-`mise run lint` and `mise run test`. [docs/development.md](docs/development.md)
+Install the pinned tools with `mise install --locked`, then run `mise run lint`
+and `mise run test`. [docs/how-to/development.md](docs/how-to/development.md)
 lists the gates, the development container, and what was not proven.
 
 ## Licence
 
 Apache-2.0. See `LICENSE` and `NOTICE`. The standards that the package meets are
-listed, with evidence, in [docs/standards.md](docs/standards.md).
+listed, with evidence, in
+[docs/reference/standards.md](docs/reference/standards.md).

@@ -6,7 +6,7 @@
 # that the push changes:
 #   <local ref> <local object name> <remote ref> <remote object name>
 # An up-to-date push gives no line, and the script passes. Evidence for these
-# shapes is in docs/hk-behaviour.md (Pre-push input). The step has no
+# shapes is in docs/reference/hk-behaviour.md (Pre-push input). The step has no
 # settings.
 #
 # Which subjects are blocked, as the case patterns of is_unwanted_subject.

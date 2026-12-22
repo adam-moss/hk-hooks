@@ -6,7 +6,7 @@
 
 # Specs for block-no-verify and block-skip-ci-push. Real git decides when each
 # hook fires and which git process owns it, as recorded in
-# docs/hk-behaviour.md: a new commit and an amend fire prepare-commit-msg
+# docs/reference/hk-behaviour.md: a new commit and an amend fire prepare-commit-msg
 # (owner git commit), a rebase pick fires it with owner git rebase, a rebase
 # reword fires it through a child git commit --amend, and git push fires
 # pre-push (owner git push). The scripts under test are the generated step

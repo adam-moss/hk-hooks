@@ -4,6 +4,7 @@ subtitle: Verified behaviour of hk 2.15.0 and 2.18.0 and the pinned package URL
 description: Reference record of the hk behaviour that the hk-hooks package depends on, with the command output that proves each answer.
 owner: Adam Moss
 diataxis_type: reference
+icon: lucide/microscope
 ---
 
 # Hk behaviour record
@@ -30,7 +31,7 @@ the quoted output was changed.
 | Hook firing on amend and rebase               | See the matrix under Hooks on amend and rebase                                                                                                                                                                                                    | Yes                                                 |
 
 None of these answers contradicts the design at
-`docs/superpowers/specs/2026-12-02-hk-hooks-design.md`. Four points need a
+`docs/explanation/design/2026-12-02-hk-hooks-design.md`. Four points need a
 design adjustment or a note, and they are listed under Consequences for the
 design.
 
@@ -1060,7 +1061,7 @@ later tasks:
 ## Further hooks: forge, environment, pre-push, and agent evidence
 
 This part records the evidence that the 2026-12-21 additional hooks plan
-(`docs/superpowers/plans/2026-12-21-more-hooks.md`, Task 1) requires before any
+(`plans/2026-12-21-more-hooks.md`, Task 1) requires before any
 script depends on it. It was captured on 2026-12-21 with hk 2.15.0, pkl 0.33.1,
 and git 2.43.0, installed through `mise.toml`. The pinned package from the
 earlier sections was reused through the default hk cache. Pkl needed
@@ -1129,7 +1130,7 @@ the entry. Descriptions are paraphrased.
 
 #### Differences from the design table
 
-The design table in `docs/superpowers/specs/2026-12-21-more-hooks-design.md`
+The design table in `docs/explanation/design/2026-12-21-more-hooks-design.md`
 says GitLab CODEOWNERS is `.gitlab/CODEOWNERS`. GitLab documents three locations
 (the root, `docs/`, and `.gitlab/`), so that single entry is incomplete. The
 design table also says Forgejo issue templates may be `.md`, `.yaml`, or `.yml`

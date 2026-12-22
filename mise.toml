@@ -29,7 +29,7 @@ npm.provenance = false
 # renovate: datasource=github-releases depName=apple/pkl
 pkl = "0.33.2"
 # hk is pinned to the release that the package URL in README.md names. The
-# behaviour of this version is recorded in docs/hk-behaviour.md.
+# behaviour of this version is recorded in docs/reference/hk-behaviour.md.
 # renovate: datasource=github-releases depName=jdx/hk
 hk = "2.18.0"
 shellcheck = "0.12.0"
@@ -71,6 +71,9 @@ zizmor = "1.33.1"
 # expressions, and shell steps.
 # renovate: datasource=github-releases depName=jdx/arbitre
 arbitre = "3.1.0"
+# The documentation site generator that the docs workflow and docs:build run.
+# renovate: datasource=pypi depName=zensical
+"pipx:zensical" = "0.1.7"
 
 # Evaluating the pinned hk package needs a CA bundle in some environments.
 # Set HK_HOOKS_PKL_CA to the bundle path to use one. When it is unset and the
@@ -81,7 +84,7 @@ description = "Run the ShellSpec suite under sh, bash, and zsh"
 run = '''
 spec="${HK_HOOKS_SHELLSPEC:-/home/claude/shellspec/shellspec/shellspec}"
 if [ ! -x "$spec" ]; then
-  echo "ShellSpec was not found at $spec. Set HK_HOOKS_SHELLSPEC to the path of the shellspec executable (see docs/development.md)." >&2
+  echo "ShellSpec was not found at $spec. Set HK_HOOKS_SHELLSPEC to the path of the shellspec executable (see docs/how-to/development.md)." >&2
   exit 1
 fi
 status=0
@@ -126,12 +129,16 @@ if [ -z "$ca" ] && [ -f /root/.ccr/ca-bundle.crt ]; then ca=/root/.ccr/ca-bundle
 pkl project package . --skip-publish-check ${ca:+--ca-certificates "$ca"} --output-path .pkl-package
 '''
 
+[tasks."docs:build"]
+description = "Build the documentation site into site/, failing on any warning"
+run = "zensical build --clean --strict"
+
 [tasks."test:gates"]
 description = "Run the tests of the gates under .mise/tasks/lint, which plant the defect each gate exists to catch"
 run = '''
 spec="${HK_HOOKS_SHELLSPEC:-/home/claude/shellspec/shellspec/shellspec}"
 if [ ! -x "$spec" ]; then
-  echo "ShellSpec was not found at $spec. Set HK_HOOKS_SHELLSPEC to the path of the shellspec executable (see docs/development.md)." >&2
+  echo "ShellSpec was not found at $spec. Set HK_HOOKS_SHELLSPEC to the path of the shellspec executable (see docs/how-to/development.md)." >&2
   exit 1
 fi
 "$spec" --shell bash tests/gates/gates_spec.sh

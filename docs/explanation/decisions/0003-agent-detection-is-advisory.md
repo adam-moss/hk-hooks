@@ -4,6 +4,7 @@ subtitle: What the AI coding agent steps claim, and what they do not
 description: Architecture decision record for best-effort detection of AI coding agents in add-agent-trailer and block-agent-commits, with the context, the decision, the consequences, the assumptions, the risks, the constraints, and the alternatives that were rejected.
 owner: Adam Moss
 diataxis_type: explanation
+icon: lucide/bot
 ---
 
 # ADR 0003: agent detection is advisory
@@ -26,8 +27,8 @@ agent.
   Anthropic documents one variable: `CLAUDECODE` is set to `1` in the
   subprocesses that Claude Code spawns, and its IDE extensions also set it in
   their integrated terminals. Every other signal comes from third-party
-  detection libraries, which can be wrong or stale (`docs/hk-behaviour.md`,
-  "Agent table").
+  detection libraries, which can be wrong or stale
+  (`docs/reference/hk-behaviour.md`, "Agent table").
 - The generic variables `AGENT` and `AI_AGENT` are documented by no vendor, and
   the sources disagree on which comes first, whether `AGENT` counts, and which
   values opt out.
@@ -44,9 +45,9 @@ Detection is best effort, and the package says so wherever it matters.
 in `src/scripts/lib/agents.sh`, with three signals tried in order, and the first
 match wins: the environment, the process tree, and an existing trailer.
 
-- The environment table is the one in `docs/hk-behaviour.md`, and each entry is
-  labelled vendor documented or community listed. Only `CLAUDECODE=1` is vendor
-  documented.
+- The environment table is the one in `docs/reference/hk-behaviour.md`, and each
+  entry is labelled vendor documented or community listed. Only `CLAUDECODE=1`
+  is vendor documented.
 - The step prints only a display name that is fixed in the script. It never
   prints an environment value, a command line, a path, or a trailer value, and
   it never evaluates one. A presence test uses `${VAR:+x}`, so a credential-like
@@ -72,7 +73,7 @@ match wins: the environment, the process tree, and an existing trailer.
 - The trailer value is the agent display name only. No model is named, because
   no source read exposes it.
 - The README and the step headers state that detection is advisory, and
-  `docs/standards.md` claims no control for it.
+  `docs/reference/standards.md` claims no control for it.
 - A separate `require-agent-disclosure` step was dropped from the design: when
   `add-agent-trailer` is present the trailer is always added, so a check that it
   exists can never fail.

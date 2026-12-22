@@ -4,6 +4,7 @@ subtitle: Task-by-task plan for six further hk-hooks steps
 description: Implementation plan for community file checks, sign-off checks, push guards, and AI agent disclosure steps in hk-hooks, derived from the draft design.
 owner: Adam Moss
 diataxis_type: how-to
+icon: lucide/list-checks
 ---
 
 # Hk-hooks additional hooks implementation plan
@@ -26,7 +27,7 @@ aggregates the new steps by git hook.
 **Tech Stack:** Pkl, hk 2.15.0 (the existing pinned import), POSIX `sh`, `git`,
 `shellcheck`, ShellSpec, mise.
 
-**Spec:** `docs/superpowers/specs/2026-12-21-more-hooks-design.md`
+**Spec:** `docs/explanation/design/2026-12-21-more-hooks-design.md`
 
 ## Global constraints
 
@@ -85,18 +86,19 @@ aggregates the new steps by git hook.
 
 **Files:**
 
-- Modify: `docs/hk-behaviour.md`
+- Modify: `docs/reference/hk-behaviour.md`
 
 **Interfaces:**
 
-- Produces: written, evidenced answers recorded in `docs/hk-behaviour.md`, which
-  Tasks 3 to 7 rely on: (a) the confirmed file locations for GitLab and Forgejo
-  community files, CODEOWNERS, and FUNDING, each with a source and date; (b)
-  whether an environment variable set before `git commit` is visible inside an
-  hk 2.15.0 commit-msg step; (c) the table of agent names, variables, and
-  executable names, each marked `vendor documented` or `community listed`; (d)
-  whether `{{hook_stdin}}` is intact for multi-line stdin in a pre-push step,
-  and how an hk step receives it safely in an environment variable.
+- Produces: written, evidenced answers recorded in
+  `docs/reference/hk-behaviour.md`, which Tasks 3 to 7 rely on: (a) the
+  confirmed file locations for GitLab and Forgejo community files, CODEOWNERS,
+  and FUNDING, each with a source and date; (b) whether an environment variable
+  set before `git commit` is visible inside an hk 2.15.0 commit-msg step; (c)
+  the table of agent names, variables, and executable names, each marked
+  `vendor documented` or `community listed`; (d) whether `{{hook_stdin}}` is
+  intact for multi-line stdin in a pre-push step, and how an hk step receives it
+  safely in an environment variable.
 - [ ] **Step 1: Confirm the "not confirmed" rows of the design table** from
       forge documentation for GitLab and Forgejo. Record the source URL, the
       date, and the exact file names. Where documentation does not state a
@@ -326,10 +328,11 @@ aggregates the new steps by git hook.
 
 **Files:**
 
-- Modify: `README.md`, `docs/migration.md`, `docs/standards.md`,
-  `docs/hk-behaviour.md`, `PklProject` (version only after the owner confirms)
-- Create: `docs/decisions/0002-options-through-environment.md`,
-  `docs/decisions/0003-agent-detection-is-advisory.md`
+- Modify: `README.md`, `docs/how-to/migration.md`,
+  `docs/reference/standards.md`, `docs/reference/hk-behaviour.md`, `PklProject`
+  (version only after the owner confirms)
+- Create: `docs/explanation/decisions/0002-options-through-environment.md`,
+  `docs/explanation/decisions/0003-agent-detection-is-advisory.md`
 
 **Interfaces:**
 
@@ -339,13 +342,14 @@ aggregates the new steps by git hook.
       with its sources and dates, the agent table with the vendor or community
       label for each entry, and the warnings that agent detection is advisory
       and that a file check can pass a file one forge ignores.
-- [ ] **Step 2: Update `docs/standards.md`** with only the OWASP and NIST SSDF
-      controls that a test or file shows for the new steps, each tied to one.
+- [ ] **Step 2: Update `docs/reference/standards.md`** with only the OWASP and
+      NIST SSDF controls that a test or file shows for the new steps, each tied
+      to one.
 - [ ] **Step 3: Write the two decision records** (options through environment
       variables; detection is advisory) with context, decision, consequences,
       and alternatives.
-- [ ] **Step 4: Update `docs/migration.md`** to say that existing consumers need
-      no change, and that the new steps are opt-in.
+- [ ] **Step 4: Update `docs/how-to/migration.md`** to say that existing
+      consumers need no change, and that the new steps are opt-in.
 - [ ] **Step 5: Ask the owner for the next version number**, and set it only
       after the answer. Do not publish. Do not push without approval.
 - [ ] **Step 6: Run `mise run check`, both test suites, and

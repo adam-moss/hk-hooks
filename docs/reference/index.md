@@ -1,0 +1,18 @@
+---
+title: Reference
+subtitle: Verified facts about hk-hooks and the hk behaviour it relies on
+description: Index of the hk-hooks reference pages, which record verified behaviour and the controls the package meets.
+owner: Adam Moss
+diataxis_type: reference
+icon: lucide/book-open
+---
+
+# Reference
+
+| Page                        | Records                                                |
+| --------------------------- | ------------------------------------------------------ |
+| [hk behaviour][behaviour]   | What hk does, with the command output that proves it   |
+| [Standards][standards]      | The OWASP and NIST SSDF controls met, with evidence    |
+
+[behaviour]: hk-behaviour.md
+[standards]: standards.md

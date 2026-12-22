@@ -1,0 +1,43 @@
+# Configuration for the documentation site. The pages live under docs/ and are
+# organised by Diataxis; the nav below is explicit so that a page is published
+# only when it is listed here.
+[project]
+site_name = "hk-hooks"
+site_description = "Shell-based git hooks for hk, packaged as Pkl."
+site_author = "Adam Moss"
+site_url = "https://adam-moss.github.io/hk-hooks/"
+copyright = "Copyright 2026 Adam Moss."
+docs_dir = "docs"
+site_dir = "site"
+use_directory_urls = true
+nav = [
+  { "Home" = "index.md" },
+  { "Tutorials" = [
+    "tutorials/index.md",
+  ] },
+  { "How-to guides" = [
+    "how-to/index.md",
+    "how-to/migration.md",
+    "how-to/development.md",
+  ] },
+  { "Reference" = [
+    "reference/index.md",
+    "reference/hk-behaviour.md",
+    "reference/standards.md",
+  ] },
+  { "Explanation" = [
+    "explanation/index.md",
+    { "Design documents" = [
+      "explanation/design/index.md",
+      "explanation/design/2026-12-02-hk-hooks-design.md",
+      "explanation/design/2026-12-21-more-hooks-design.md",
+    ] },
+    { "Decision records" = [
+      "explanation/decisions/index.md",
+      "explanation/decisions/0001-inline-scripts.md",
+      "explanation/decisions/0002-options-through-environment.md",
+      "explanation/decisions/0003-agent-detection-is-advisory.md",
+      "explanation/decisions/0004-reuse-steps.md",
+    ] },
+  ] },
+]
