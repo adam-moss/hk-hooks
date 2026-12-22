@@ -125,7 +125,7 @@ while IFS= read -r ref; do
   if [[ ! "${ref}" =~ @[0-9a-f]{40}([[:space:]]|$) ]]; then
     problem "a workflow step is not pinned to a full commit: ${ref}"
   fi
-done < <(grep -h 'uses:' .github/workflows/*.yml | sed 's/^[[:space:]-]*uses:[[:space:]]*//')
+done < <(grep -h -E '^[[:space:]-]*uses:' .github/workflows/*.yml | sed 's/^[[:space:]-]*uses:[[:space:]]*//')
 if [ "${actions}" -eq 0 ]; then
   problem "no workflow uses an action, so this check would measure nothing"
 fi

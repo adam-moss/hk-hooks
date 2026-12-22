@@ -263,6 +263,12 @@ print(" ".join(e["value"] for f in files if f["path"] == wanted for e in f["spdx
       The status should be failure
       The output should include 'not pinned to a full commit'
     End
+    It 'does not read a key that ends in uses as a step'
+      printf '      permission-statuses: write\n' >> "$SCRATCH/.github/workflows/lint.yml"
+      When call gate pins
+      The status should be success
+      The output should include 'OK:'
+    End
     It 'rejects a mise step that sets no version'
       sed -i '0,/^ *version: 2026.12.14$/{/^ *version: 2026.12.14$/d}' "$SCRATCH/.github/workflows/lint.yml"
       When call gate pins
