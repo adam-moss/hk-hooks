@@ -76,14 +76,14 @@ existing `hk.pkl` behaves as before. The defaults of each step are in
 entries it wants by key. The mappings `Trailers.steps` and
 `CommunityHealth.steps` are unchanged.
 
-| Step id                       | Git hook   | Behaviour                                                                                                         |
-| ----------------------------- | ---------- | ----------------------------------------------------------------------------------------------------------------- |
-| `check-community-files`       | pre-push   | Fails when a required community file is missing or empty, accepting the locations of GitHub, GitLab, and Forgejo. |
-| `block-protected-branch-push` | pre-push   | Blocks every update, creation, and force update of a protected branch, and blocks its deletion.                   |
-| `block-fixup-push`            | pre-push   | Blocks a push that carries a `fixup!`, `squash!`, `amend!`, or work-in-progress commit.                           |
-| `check-signoff`               | commit-msg | Fails a message with no `Signed-off-by:` trailer, and optionally one that does not name the commit author.        |
-| `add-agent-trailer`           | commit-msg | Adds an `Assisted-by:` trailer naming a detected AI coding agent.                                                 |
-| `block-agent-commits`         | commit-msg | Fails a commit when an AI coding agent is detected.                                                               |
+| Step id                       | Git hook   | Behaviour                                                                                                                |
+| ----------------------------- | ---------- | ------------------------------------------------------------------------------------------------------------------------ |
+| `check-community-files`       | pre-push   | Fails when a required community file is missing or empty, accepting the locations of GitHub, GitLab, and Forgejo.        |
+| `block-protected-branch-push` | pre-push   | Blocks every update and force update of a protected branch, and blocks its deletion. It allows the push that creates it. |
+| `block-fixup-push`            | pre-push   | Blocks a push that carries a `fixup!`, `squash!`, `amend!`, or work-in-progress commit.                                  |
+| `check-signoff`               | commit-msg | Fails a message with no `Signed-off-by:` trailer, and optionally one that does not name the commit author.               |
+| `add-agent-trailer`           | commit-msg | Adds an `Assisted-by:` trailer naming a detected AI coding agent.                                                        |
+| `block-agent-commits`         | commit-msg | Fails a commit when an AI coding agent is detected.                                                                      |
 
 The defaults are these.
 
@@ -578,16 +578,17 @@ hook. hk renders them from its `hook_stdin` template value into a step
 environment variable, which the script reads as data.
 
 - **Every update is blocked, not only a force update. The owner has not yet
-  confirmed this rule.** An update, a creation, and a force update of a
-  protected branch are all blocked unless `allowForcePush` is true. A deletion
-  is blocked unless `allowDelete` is true. The two switches do not cross:
+  confirmed this rule.** An update and a force update of an existing protected
+  branch are both blocked unless `allowForcePush` is true. A deletion is
+  blocked unless `allowDelete` is true. The two switches do not cross:
   `allowForcePush` does not allow a deletion, and `allowDelete` does not allow
   an update. The option name `allowForcePush` is narrower than its effect, which
   is to lift every update of a protected branch, and the owner has not yet
   confirmed the name.
-- **First push.** A first push of `main` to an empty remote creates a protected
-  branch and is blocked by default. The owner has not yet confirmed that
-  default.
+- **First push.** A push that creates a protected branch, such as the first
+  push of `main` to an empty remote, is always allowed, because the remote has
+  nothing yet to protect. The owner chose this on 2026-12-22. Every later push
+  of that branch is an update and is blocked unless `allowForcePush` is true.
 - **Patterns.** A pattern is matched against the whole branch name, without
   `refs/heads/`. `*` matches any run of characters, including `/`, so
   `release/*` matches `release/1.0/hotfix`. The pattern `*` alone is valid and
@@ -804,7 +805,7 @@ S6 are listed there.
 | A push URL with credentials is printed by a block message.                                                                      | Credentials appear in the hook output.                                                                     | Not mitigated. Avoid credentials in push URLs.                                                                                      |
 | Agent detection is spoofable, incomplete, and can name a human.                                                                 | A commit can lack an `Assisted-by:` trailer, carry one wrongly, or be blocked wrongly.                     | The warning at the top of this document, and the limits under Agent detection. Never use it as an access control.                   |
 | The community file check accepts a location that a forge ignores, for every required name, and reads the working tree.          | A false pass. The owner has not yet confirmed reading the working tree.                                    | Documented. Narrow `forges`. A server-side check remains necessary.                                                                 |
-| `block-protected-branch-push` blocks the first push of `main` to an empty remote, and every other update of a protected branch. | A new repository cannot be pushed with the default options. The owner has not yet confirmed this rule.     | Documented. Set `allowForcePush = true` for that push, or skip the step with `HK_SKIP_STEPS`.                                       |
+| `block-protected-branch-push` blocks every update of an existing protected branch, a plain fast-forward included.               | A routine push to `main` is refused with the default options. The owner has not yet confirmed this rule.   | Documented. Set `allowForcePush = true`, or skip the step with `HK_SKIP_STEPS`. The first push that creates the branch is allowed.  |
 | Forge conventions or agent variable names change.                                                                               | A false pass, a false block, or silent loss of detection.                                                  | The sources and dates are recorded in docs/reference/hk-behaviour.md, the tables are in one place each, and every entry has a test. |
 | `Script.load` does not reject `{#`.                                                                                             | If hk treated it as a template marker, a script containing it would be altered.                            | No script contains it. Not tested in hk.                                                                                            |
 

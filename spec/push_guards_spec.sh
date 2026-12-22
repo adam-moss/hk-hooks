@@ -280,20 +280,25 @@ Describe 'block-protected-branch-push'
       When call run
       The output should equal pass
     End
-    It 'blocks the creation of a protected branch, which is an update of it'
+    It 'allows the creation of a protected branch, which is the first push to an empty remote'
       run() { history; REFS=$(ref_line refs/heads/main "$C2" refs/heads/main "$Z40"); verdict "$PROT"; }
       When call run
-      The output should equal block
+      The output should equal pass
     End
-    It 'blocks the creation of a protected branch, with 64 character names'
+    It 'allows the creation of a protected branch, with 64 character names'
       run() { history; REFS=$(ref_line refs/heads/main "$C2" refs/heads/main "$Z64"); verdict "$PROT"; }
       When call run
-      The output should equal block
+      The output should equal pass
     End
     It 'allows the creation of a protected branch when allowForcePush is true'
       run() { history; ALLOW_FORCE=true; REFS=$(ref_line refs/heads/main "$C2" refs/heads/main "$Z40"); verdict "$PROT"; }
       When call run
       The output should equal pass
+    End
+    It 'still blocks an update of a protected branch after it was created'
+      run() { history; REFS=$(ref_line refs/heads/main "$C2" refs/heads/main "$C1"); verdict "$PROT"; }
+      When call run
+      The output should equal block
     End
   End
 
@@ -530,7 +535,7 @@ Describe 'block-protected-branch-push'
       run() {
         history
         PROTECTED='x*'
-        REFS=$(ref_line "refs/heads/$HOSTILE" "$C2" "refs/heads/$HOSTILE" "$Z40")
+        REFS=$(ref_line "refs/heads/$HOSTILE" "$C2" "refs/heads/$HOSTILE" "$C1")
         echo "$(verdict "$PROT") $(said "$PROT" "refs/heads/$HOSTILE") $([ -e "$P_REPO/PWNED" ] || [ -e "$P_REPO/PWNED2" ] && echo ran || echo clean)"
       }
       When call run
@@ -1083,6 +1088,7 @@ Describe 'real git push through a hook that passes the ref lines in the environm
   It 'blocks a hostile branch name when a pattern matches it, and runs nothing'
     run() {
       seed; g switch --quiet -c "$HOSTILE"; commit one
+      g push --quiet --no-verify origin "$HOSTILE"; commit two
       HK_HOOKS_PROTECTED='x*' outcome "refs/heads/$HOSTILE" origin "$HOSTILE"
       find "$P_REPO" "$P_BARE" "$P_WORK" -name 'PWNED*' | wc -l | tr -d ' '
     }
@@ -1228,6 +1234,7 @@ HKPKL
   It 'blocks a hostile branch name that a pattern matches, and runs nothing'
     run() {
       hk_seed '`protected` = List("x*")'; g switch --quiet -c "$HOSTILE"; commit one
+      g push --quiet --no-verify origin "$HOSTILE"; commit two
       outcome "refs/heads/$HOSTILE" origin "$HOSTILE"
       find "$P_REPO" "$P_BARE" "$P_WORK" -name 'PWNED*' | wc -l | tr -d ' '
     }

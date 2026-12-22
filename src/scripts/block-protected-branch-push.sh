@@ -1,6 +1,7 @@
 #!/bin/sh
-# Blocks a push that updates, force-updates, creates, or deletes a protected
-# branch. Meant for pre-push. The ref lines that git writes to a pre-push
+# Blocks a push that updates, force-updates, or deletes a protected branch.
+# A push that creates it, which is the first push of the branch to a remote
+# that does not have it, is allowed. Meant for pre-push. The ref lines that git writes to a pre-push
 # hook reach the script as data in HK_HOOKS_REFS (hk renders its hook_stdin
 # template value into it), one line for each ref that the push changes:
 #   <local ref> <local object name> <remote ref> <remote object name>
@@ -31,12 +32,16 @@
 # What is blocked on a protected branch:
 #   deletion       (the new object name is all zeros, 40 or 64 characters)
 #                  unless allowDelete is true
-#   creation       (the old object name is all zeros) and every other update,
-#                  force or not, unless allowForcePush is true. A direct push
-#                  is the thing that a protected branch refuses, so
-#                  allowForcePush is the one switch that lifts it: allowing a
-#                  force update while refusing a plain fast-forward would
-#                  protect nothing.
+#   update         (every push that moves an existing branch, force or not)
+#                  unless allowForcePush is true. A direct push is the thing
+#                  that a protected branch refuses, so allowForcePush is the
+#                  one switch that lifts it: allowing a force update while
+#                  refusing a plain fast-forward would protect nothing.
+# What is allowed without a switch:
+#   creation       (the old object name is all zeros and the new one is not).
+#                  A branch that the remote does not have yet has nothing to
+#                  protect, and refusing it would stop the first push of a new
+#                  repository.
 # The message says which kind it was. A force update is a non-fast-forward:
 # the old tip exists in this repository and is not an ancestor of the new tip
 # (git merge-base --is-ancestor). When the old tip is not in this repository,
@@ -152,12 +157,9 @@ while IFS=' ' read -r _ pb_new pb_ref pb_old _; do
     pb_blocked=1
     continue
   fi
+  # A creation: the remote has no such branch, so there is nothing to protect.
+  if is_zero_oid "$pb_old"; then continue; fi
   if [ "$pb_allow_force" = yes ]; then continue; fi
-  if is_zero_oid "$pb_old"; then
-    refuse "$pb_ref is protected and may not be created by a direct push"
-    pb_blocked=1
-    continue
-  fi
   case $(update_kind "$pb_old" "$pb_new") in
     ff) refuse "$pb_ref is protected and may not be updated by a direct push" ;;
     force) refuse "$pb_ref is protected and may not be force-updated (the old tip $pb_old is not an ancestor of the new tip $pb_new)" ;;
