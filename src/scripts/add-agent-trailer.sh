@@ -36,7 +36,7 @@
 # A message file with no final newline, which is how git writes MERGE_MSG,
 # gets one first, so that the trailer starts its own block.
 #
-# Requirement: git 2.32 or later, for `git interpret-trailers --parse`, which
+# Requirement: git 2.15 or later, for `git interpret-trailers --parse`, which
 # lib/agents.sh uses to read the existing trailers. With an older git the
 # existing trailers are not read, so the step can add a trailer next to a
 # Co-Authored-By trailer for the same agent. addIfDifferent still prevents a
@@ -64,5 +64,5 @@ if agent_trailer_names "$msg_file" "$key" | grep -q -x -F -- "$name"; then exit 
 
 if [ -n "$(tail -c 1 "$msg_file")" ]; then printf '\n' >>"$msg_file"; fi
 
-git interpret-trailers --in-place --if-exists addIfDifferent \
+git_trailers --in-place --if-exists addIfDifferent \
   --trailer "$key: $name" "$msg_file"

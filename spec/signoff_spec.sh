@@ -171,6 +171,33 @@ Signed-off-by: Someone <s@example.invalid>" ]
       The status should be success
     End
 
+    It 'reads the trailer block of a message whose body holds a --- line'
+      When call check false 'subject\n\nbody\n---\nmore body\n\nSigned-off-by: Someone <s@example.invalid>\n'
+      The status should be success
+    End
+
+    It 'reads that message with a git that does not know --no-divider'
+      # git before 2.19 has no --no-divider, so the helper must leave it out
+      # and the message with no --- line must still pass.
+      old_divider() {
+        mkdir "$SO_BASE/stub"
+        # The spec defines git as a function, so the program is looked up
+        # without it, or the stub would run itself.
+        real=$(unset -f git; command -v git)
+        {
+          printf '%s\n' '#!/bin/sh'
+          printf '%s\n' 'case " $* " in *" --no-divider "*) echo "error: unknown option: --no-divider" >&2; exit 129 ;; esac'
+          printf 'exec "%s" "$@"\n' "$real"
+        } >"$SO_BASE/stub/git"
+        chmod +x "$SO_BASE/stub/git"
+        printf '%b' "${BODY}\nSigned-off-by: Someone <s@example.invalid>\n" >"$SO_BASE/msg file"
+        (cd "$SO_REPO" && PATH="$SO_BASE/stub:$PATH" HK_HOOKS_MESSAGE_FILE="$SO_BASE/msg file" \
+          HK_HOOKS_MATCH_AUTHOR=false run_hook -o errexit -c "$(cat "$SO_DIR/check-false.sh")" </dev/null)
+      }
+      When call old_divider
+      The status should be success
+    End
+
     It 'passes when a cherry-pick line follows the trailers'
       When call check false "${BODY}\nSigned-off-by: Someone <s@example.invalid>\n(cherry picked from commit 0123456789abcdef0123456789abcdef01234567)\n"
       The status should be success
@@ -216,7 +243,7 @@ Signed-off-by: Someone <s@example.invalid>" ]
       }
       When call old_git
       The status should be failure
-      The stderr should include 'needs git 2.32 or later'
+      The stderr should include 'needs git 2.15 or later'
       The stderr should include 'HK_SKIP_STEPS=check-signoff'
     End
 

@@ -41,5 +41,5 @@ digest=${digest%% *}
 
 if [ -n "$(tail -c 1 "$msg_file")" ]; then printf '\n' >>"$msg_file"; fi
 
-git interpret-trailers --in-place --if-exists replace \
+git_trailers --in-place --if-exists replace \
   --trailer "Hooks-Config: $digest" "$msg_file"

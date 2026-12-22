@@ -13,8 +13,12 @@
 # committer, so when author and committer differ, `git commit -s` alone does
 # not satisfy matchAuthor: the sign-off must be added by hand.
 #
-# Requirement: git 2.32 or later, for `git interpret-trailers --parse`. The
+# Requirement: git 2.15 or later, for `git interpret-trailers --parse`. The
 # script tests that first and fails closed with a message when git is older.
+# The release notes of git 2.15.0 introduce the option. A git before 2.19 has
+# no --no-divider, which git_trailers (lib/process-tree.sh) uses so that a ---
+# line in the body does not end the message, and reads a body with such a line
+# as it did before.
 #
 # Known limits inherited from git_message_is_empty, which decides that git
 # would abort the commit and so lets the step exit 0: a commit made with
@@ -48,7 +52,7 @@ case $match_author in
 esac
 # Capability probe: fail closed on a git without `interpret-trailers --parse`.
 if ! git interpret-trailers --parse </dev/null >/dev/null 2>&1; then
-  echo "check-signoff: this step needs git 2.32 or later (git interpret-trailers --parse). Update git, or skip this step with HK_SKIP_STEPS=check-signoff." >&2
+  echo "check-signoff: this step needs git 2.15 or later (git interpret-trailers --parse). Update git, or skip this step with HK_SKIP_STEPS=check-signoff." >&2
   exit 1
 fi
 [ -f "$msg_file" ] || { echo "check-signoff: no such message file" >&2; exit 1; }
@@ -71,7 +75,7 @@ fi
 trailers=$({
   cat "$msg_file"
   if [ -n "$(tail -c 1 "$msg_file")" ]; then printf '\n'; fi
-} | git interpret-trailers --parse)
+} | git_trailers --parse)
 
 found=no
 while IFS= read -r line; do

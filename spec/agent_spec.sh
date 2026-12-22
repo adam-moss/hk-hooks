@@ -261,6 +261,14 @@ Describe 'agent_detect'
     End
   End
 
+  Describe 'from a message whose body holds a --- line'
+    It 'reads the trailer block that follows it'
+      When call detect_msg 'subject\n\nbody\n---\nmore body\n\nAssisted-by: Gemini CLI\n'
+      The status should be success
+      The output should equal 'Gemini CLI'
+    End
+  End
+
   Describe 'from trailers that name no agent'
     Parameters
       'subject\n\nCo-authored-by: Jane Doe <jane@example.invalid>\n'
@@ -661,6 +669,19 @@ Describe 'add-agent-trailer generated command'
       When call merge_with
       The line 1 of output should equal "subject=Merge branch 'topic' line2=[]"
       The line 2 of output should equal 'Assisted-by: Claude Code'
+    End
+
+    It 'adds the trailer to the final block of a message that holds a --- line'
+      divider() {
+        (clear_agents; CLAUDECODE=1; export CLAUDECODE; run_step add-notree 'subject\n\nbody\n---\nmore body\n') || return 1
+        cat "$AG_BASE/msg file"
+      }
+      When call divider
+      The line 4 of output should equal '---'
+      The line 5 of output should equal 'more body'
+      The line 6 of output should equal ''
+      The line 7 of output should equal 'Assisted-by: Claude Code'
+      The lines of output should equal 7
     End
 
     It 'starts its own block when the message file has no final newline'

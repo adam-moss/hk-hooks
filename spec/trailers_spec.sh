@@ -220,6 +220,20 @@ Describe 'add-config-trailer.sh'
     The output should equal ok
   End
 
+  It 'adds the trailer to the final block of a message that holds a --- line'
+    divider() {
+      printf 'subject\n\nbody\n---\nmore body\n' >"$P_ROOT/msg file.txt"
+      (cd "$P_REPO" && PATH="$P_PATH" run_hook "$P_SCRIPT" "$P_ROOT/msg file.txt") || return 1
+      cat "$P_ROOT/msg file.txt"
+    }
+    When call divider
+    The line 4 of output should equal '---'
+    The line 5 of output should equal 'more body'
+    The line 6 of output should equal ''
+    The line 7 of output should match pattern 'Hooks-Config: ????????????????????????????????????????????????????????????????'
+    The lines of output should equal 7
+  End
+
   It 'keeps only the hex digest, 64 characters'
     digest_shape() {
       scenario_direct_twice | grep '^Hooks-Config: ' | grep -c -E '^Hooks-Config: [0-9a-f]{64}$'
