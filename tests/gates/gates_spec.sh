@@ -281,6 +281,18 @@ print(" ".join(e["value"] for f in files if f["path"] == wanted for e in f["spdx
       The status should be failure
       The output should include 'an hk package URL names'
     End
+    It 'rejects a ShellSpec tag that is not an exact version'
+      sed -i 's/^  SHELLSPEC_TAG: .*/  SHELLSPEC_TAG: latest/' "$SCRATCH/.github/workflows/test.yml"
+      When call gate pins
+      The status should be failure
+      The output should include 'SHELLSPEC_TAG'
+    End
+    It 'rejects a ShellSpec commit that is not a full commit hash'
+      sed -i 's/^  SHELLSPEC_COMMIT: .*/  SHELLSPEC_COMMIT: 0.28.1/' "$SCRATCH/.github/workflows/test.yml"
+      When call gate pins
+      The status should be failure
+      The output should include 'SHELLSPEC_COMMIT'
+    End
     It 'rejects an extension with no version'
       sed -i 's/"EditorConfig.EditorConfig@0.18.2"/"EditorConfig.EditorConfig"/' "$SCRATCH/.devcontainer/devcontainer.json"
       When call gate pins

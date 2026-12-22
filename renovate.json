@@ -11,7 +11,7 @@
     "in mise.toml that it knows, and the custom managers below read the ones",
     "that carry a 'renovate:' annotation and the build arguments that are not",
     "images. The hk release also appears in the package URL of every module,",
-    "spec, and example; Renovate does not rewrite those, and mise run lint:pins",
+    "spec, and example, which a custom manager reads, and mise run lint:pins",
     "fails until each one names the release that mise.toml pins.",
     "",
     "Two pins have a second record that Renovate does not write: mise.lock",
@@ -48,14 +48,95 @@
       "pinDigests": false
     },
     {
-      "description": "rumdl is pinned in mise.toml under an annotation that the custom manager reads. The built-in mise manager reads the same line, so each release would get two update branches, and it is turned off for this tool.",
+      "description": "Every tool with an annotation in mise.toml is read by the custom manager that reads the annotation, which names it by its release source. The built-in mise manager reads the same line under another name, so each release would get two update branches, and it is turned off for these tools.",
       "matchManagers": [
         "mise"
       ],
       "matchDepNames": [
-        "rumdl"
+        "arbitre",
+        "betterleaks",
+        "cspell",
+        "hk",
+        "pipx:zensical",
+        "pkl",
+        "python",
+        "rumdl",
+        "uv",
+        "zizmor"
       ],
       "enabled": false
+    },
+    {
+      "description": "The other tools in mise.toml move together. A new major release is reviewed on its own.",
+      "matchFileNames": [
+        "mise.toml"
+      ],
+      "matchUpdateTypes": [
+        "minor",
+        "patch"
+      ],
+      "groupName": "mise tools"
+    },
+    {
+      "description": "Actions move together. A new major release is reviewed on its own.",
+      "matchManagers": [
+        "github-actions"
+      ],
+      "matchUpdateTypes": [
+        "minor",
+        "patch",
+        "pin",
+        "pinDigest",
+        "digest"
+      ],
+      "groupName": "github actions"
+    },
+    {
+      "description": "The development container image and its packages move together.",
+      "matchManagers": [
+        "dockerfile"
+      ],
+      "matchUpdateTypes": [
+        "minor",
+        "patch",
+        "pin",
+        "pinDigest",
+        "digest"
+      ],
+      "groupName": "devcontainer image"
+    },
+    {
+      "description": "The editor extensions move together.",
+      "matchDatasources": [
+        "custom.open-vsx"
+      ],
+      "matchUpdateTypes": [
+        "minor",
+        "patch"
+      ],
+      "groupName": "editor extensions"
+    },
+    {
+      "description": "The renovate workflow's action and the Renovate release it runs move together. These rules come after the actions group, so they take precedence.",
+      "matchDepNames": [
+        "renovatebot/github-action",
+        "ghcr.io/renovatebot/renovate"
+      ],
+      "groupName": "renovate"
+    },
+    {
+      "description": "One mise release is named in mise.toml, the workflows, and the Dockerfile, and lint:pins holds them equal, so a release is one update whatever its type.",
+      "matchDepNames": [
+        "jdx/mise"
+      ],
+      "groupName": "mise release"
+    },
+    {
+      "description": "One hk release is named in mise.toml and in every package URL, and lint:pins holds them equal, so a release is one update whatever its type.",
+      "matchDepNames": [
+        "jdx/hk"
+      ],
+      "groupName": "hk release"
     }
   ],
   "customManagers": [
@@ -101,6 +182,69 @@
       ],
       "depNameTemplate": "jdx/mise",
       "datasourceTemplate": "github-releases"
+    },
+    {
+      "customType": "regex",
+      "description": "The hk release in every Pkl package URL of the modules, the specs, and the README, which must name the release that mise.toml pins. The URL names the release twice, so the replacement writes both.",
+      "managerFilePatterns": [
+        "/^src/.+\\.pkl$/",
+        "/^spec/.+\\.sh$/",
+        "/^README\\.md$/"
+      ],
+      "matchStrings": [
+        "releases/download/v(?<currentValue>\\d+\\.\\d+\\.\\d+)/hk@\\d+\\.\\d+\\.\\d+"
+      ],
+      "depNameTemplate": "jdx/hk",
+      "datasourceTemplate": "github-releases",
+      "autoReplaceStringTemplate": "releases/download/v{{{newValue}}}/hk@{{{newValue}}}"
+    },
+    {
+      "customType": "regex",
+      "description": "min_version in mise.toml, which lint:pins holds equal to the mise release that the workflows install and the Dockerfile builds in.",
+      "managerFilePatterns": [
+        "/^mise\\.toml$/"
+      ],
+      "matchStrings": [
+        "min_version = \"(?<currentValue>\\d+\\.\\d+\\.\\d+)\""
+      ],
+      "depNameTemplate": "jdx/mise",
+      "datasourceTemplate": "github-releases"
+    },
+    {
+      "customType": "regex",
+      "description": "The ShellSpec tag and the commit it names in the test workflow, raised together.",
+      "managerFilePatterns": [
+        "/^\\.github/workflows/test\\.yml$/"
+      ],
+      "matchStrings": [
+        "SHELLSPEC_TAG: (?<currentValue>\\d+\\.\\d+\\.\\d+)\\n\\s+SHELLSPEC_COMMIT: (?<currentDigest>[0-9a-f]{40})"
+      ],
+      "depNameTemplate": "shellspec/shellspec",
+      "datasourceTemplate": "github-tags",
+      "autoReplaceStringTemplate": "SHELLSPEC_TAG: {{{newValue}}}\n  SHELLSPEC_COMMIT: {{{newDigest}}}"
+    },
+    {
+      "customType": "regex",
+      "description": "The editor extensions that Open VSX serves accurately. The two Microsoft extensions are left out because Open VSX does not carry remote-containers and holds an older vscode-containers than the pin.",
+      "managerFilePatterns": [
+        "/^\\.devcontainer/devcontainer\\.json$/"
+      ],
+      "matchStrings": [
+        "\"(?!ms-vscode-remote\\.|ms-azuretools\\.)(?<publisher>[A-Za-z0-9-]+)\\.(?<extension>[A-Za-z0-9.-]+)@(?<currentValue>\\d+\\.\\d+\\.\\d+)\""
+      ],
+      "depNameTemplate": "{{{publisher}}}.{{{extension}}}",
+      "packageNameTemplate": "{{{publisher}}}/{{{extension}}}",
+      "datasourceTemplate": "custom.open-vsx",
+      "versioningTemplate": "semver"
     }
-  ]
+  ],
+  "customDatasources": {
+    "open-vsx": {
+      "defaultRegistryUrlTemplate": "https://open-vsx.org/api/{{{packageName}}}",
+      "format": "json",
+      "transformTemplates": [
+        "{ \"releases\": $each(allVersions, function($v, $k) { $k != \"latest\" ? { \"version\": $k } }) }"
+      ]
+    }
+  }
 }
