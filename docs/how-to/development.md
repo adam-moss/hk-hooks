@@ -122,8 +122,20 @@ Assumptions:
 
 Risks:
 
-- The development container and the three workflows were written and linted but
-  never built or run. A defect in either appears only on the first real run.
+- The development container and the four workflows, the `docs` workflow
+  included, were written and linted but never built or run on GitHub. A defect
+  in either appears only on the first real run. The site itself was built
+  locally with `mise run docs:build`.
+- Three licences apply (see `REUSE.toml`). `README.md` ships in the package
+  under CC-BY-4.0, while `license` in `PklProject` names Apache-2.0, the
+  licence of the code, because the field takes one identifier.
+- A code sample copied out of a documentation page carries that page's
+  CC-BY-4.0 licence, not Apache-2.0, unless the person copying relies on a
+  separate grant.
+- Third-party material quoted in the documentation (an excerpt of the hk
+  changelog in `docs/reference/hk-behaviour.md`, and the forge and agent
+  tables in the README, which are derived from vendor documentation) was not
+  checked for a licence that is compatible with CC-BY-4.0.
 - Renovate configuration passes the schema validator. Whether its custom
   managers extract the pins they name was not exercised.
 - `locked_verify_provenance` makes an install fail when a runner cannot reach

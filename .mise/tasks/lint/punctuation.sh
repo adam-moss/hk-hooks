@@ -27,7 +27,10 @@ export LC_ALL=C.UTF-8
 # output of hk, which prints them.
 PATTERN='[\x{2010}-\x{2015}\x{2018}\x{2019}\x{201C}\x{201D}\x{2026}\x{2192}\x{00A0}\x{1F000}-\x{1FAFF}\x{2705}\x{2728}\x{274C}\x{274E}\x{2753}-\x{2755}\x{2757}\x{26A0}\x{26D4}\x{2B50}\x{2B55}\x{FE0F}\x{200D}]'
 
-EXCLUDE=(':!node_modules/**')
+# The licence texts under LICENSES/ are published verbatim, and the Creative
+# Commons texts use typographic quotes. Changing a legal text to satisfy a
+# style rule would change what the licence says.
+EXCLUDE=(':!node_modules/**' ':!LICENSES/**')
 
 hits="$(mktemp)"
 trap 'rm -f "${hits}"' EXIT
