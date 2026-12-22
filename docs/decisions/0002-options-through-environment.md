@@ -75,6 +75,13 @@ takes a typed options object from `src/Options.pkl`.
   a space is not supported.
 - `protected` is a reserved word in Pkl, so the option is written with
   backticks.
+- All ref lines of a push travel in one environment string, so a push of several
+  hundred to a thousand refs can exceed the limit for one string on Linux
+  (128 KiB) and fail with "Argument list too long" before the script runs. The
+  step fails closed, and the way out is `HK_SKIP_STEPS` for that push. The final
+  review reproduced it with 1,200 tags pushed to a local bare repository. It is
+  not otherwise tested, the threshold was not measured, and reading the refs
+  from standard input was not examined.
 
 ## Assumptions
 

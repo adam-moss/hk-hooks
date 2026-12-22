@@ -597,6 +597,16 @@ environment variable, which the script reads as data.
   not in the local repository, which happens after someone else moved the remote
   branch, the step cannot rule out a force update, so it blocks (unless
   `allowForcePush` is true) and says so.
+- **Many refs.** Every ref line of a push travels in one environment string,
+  `HK_HOOKS_REFS`, for this step and for the fixup push check. A push of several
+  hundred to a thousand refs, such as `git push --tags` or `--mirror` in a
+  repository with many tags, can exceed the limit that Linux sets for one string
+  (128 KiB) and fail with "Argument list too long" before the script runs. The
+  push is then blocked, so the failure is safe, and hk prints the whole script.
+  The way out is `HK_SKIP_STEPS` with the step names, for that push. The final
+  review reproduced this with 1,200 tags (about 144 KB of ref lines) pushed to a
+  local bare repository. No example in this repository tests it, and the exact
+  threshold was not measured.
 - **Not proven.** Pushes over SSH or HTTPS were not probed. The pre-push input
   was probed against a local bare repository (docs/hk-behaviour.md).
 
