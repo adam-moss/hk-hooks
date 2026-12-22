@@ -166,7 +166,7 @@ agent_name_of() {
 agent_trailer_names() {
   [ -f "$1" ] || return 0
   atn_key=$(printf '%s\n' "${2:-}" | tr '[:upper:]' '[:lower:]')
-  atn_parsed=$(git interpret-trailers --parse "$1" 2>/dev/null) || return 0
+  atn_parsed=$(git_trailers --parse "$1" 2>/dev/null) || return 0
   while IFS= read -r atn_line; do
     case $atn_line in
       *:*) ;;

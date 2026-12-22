@@ -306,12 +306,20 @@ not all of them are strictly POSIX: the signing key steps use
 `grep -r --include`, and the `ps` fallback of the blocking steps uses `ps -ww`.
 They also need the following tools.
 
-- `git`, for every step. `check-signoff` needs git 2.32 or later
+- `git`, for every step. `check-signoff` needs git 2.15 or later
   (`git interpret-trailers --parse`) and fails closed with a message on an older
   git. `add-agent-trailer` and `block-agent-commits` use the same command to
   read existing trailers. With an older git they do not read them, so
   `add-agent-trailer` can add a trailer next to a `Co-Authored-By:` trailer for
-  the same agent.
+  the same agent. The four trailer scripts also pass `--no-divider`, so that a
+  line of three dashes in a message body is text, and a git that rejects the
+  option is run without it. Checked on 2026-12-22 against the git
+  documentation: the release notes of git 2.15.0 introduce `--parse`, and the
+  manual of git 2.19.2 documents `--no-divider` where the manual of git 2.18.0
+  does not. The release that added `--no-divider` is not established, because
+  the 2.19.0 release notes do not mention it. The scripts probe the capability
+  and do not depend on the version number. A git before 2.19 reads a body that
+  holds a line of three dashes as a patch, which the option exists to prevent.
 - `hk` on `PATH`, for `add-skipped-trailer`, which runs
   `hk config get skip_steps`.
 - `sha256sum` or `shasum`, for `add-config-trailer`.
@@ -618,7 +626,7 @@ environment variable, which the script reads as data.
 
 `check-signoff` fails a commit message that has no `Signed-off-by:` trailer.
 
-- **Git version.** It needs git 2.32 or later and fails closed with a clear
+- **Git version.** It needs git 2.15 or later and fails closed with a clear
   message on an older git.
 - **Trailer block only.** The trailers come from
   `git interpret-trailers --parse`, so a `Signed-off-by:` line in the body or in

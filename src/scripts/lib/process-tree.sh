@@ -27,6 +27,20 @@
 # -m takes the empty argument and -n blocks, while the fallback reads -n as
 # the value of -m and allows.
 
+# git_trailers <arguments>: run git interpret-trailers with --no-divider, so
+# that a line of three dashes in the body of a message is text and not the
+# start of a patch. git documents --no-divider from release 2.19 (the 2.18.0
+# manual has no such option, and the 2.19.2 manual has it), and --parse from
+# 2.15. A git that rejects the option is run without it, so that it reads the
+# message as it always did.
+git_trailers() {
+  if git interpret-trailers --no-divider </dev/null >/dev/null 2>&1; then
+    git interpret-trailers --no-divider "$@"
+  else
+    git interpret-trailers "$@"
+  fi
+}
+
 # pt_have_proc <pid>: succeed when /proc describes the process.
 pt_have_proc() {
   [ -r "/proc/$1/cmdline" ] && [ -r "/proc/$1/status" ]

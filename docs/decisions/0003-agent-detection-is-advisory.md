@@ -118,7 +118,7 @@ match wins: the environment, the process tree, and an existing trailer.
 
 - The scripts are written for `sh` and run under `sh`, `bash`, and `zsh`. They
   are not strictly POSIX, because the process tree code uses `ps -ww` (see the
-  README). They need git 2.32 or later to read existing trailers.
+  README). They need git 2.15 or later to read existing trailers.
 - The process tree needs `/proc` or `ps`, and under `ps` the executable name can
   be truncated.
 - The scripts call no network service and read no file chosen by the
