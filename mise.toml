@@ -1,7 +1,9 @@
-# ShellSpec 0.28.1 is not installable through mise in this environment (the
-# GitHub API tarball fetch is refused). It is supplied from a checkout of tag
-# 0.28.1 (commit 90e48c950239f3b8a9fdfa3e869592872c77b981). Override the
-# location with HK_HOOKS_SHELLSPEC, the path to the `shellspec` executable.
+# ShellSpec 0.28.1 was not installable through mise when this repository was
+# written (the GitHub API tarball fetch was refused). It is supplied from a
+# checkout of tag 0.28.1 (commit 90e48c950239f3b8a9fdfa3e869592872c77b981). Set
+# HK_HOOKS_SHELLSPEC to the path of the `shellspec` executable. The default
+# path is that of the machine that wrote this file, so elsewhere the variable
+# must be set.
 
 # The oldest mise that may read this repository. The lockfile format and the
 # provenance setting below need it. lint:pins fails when this value and the
@@ -78,6 +80,10 @@ arbitre = "3.1.0"
 description = "Run the ShellSpec suite under sh, bash, and zsh"
 run = '''
 spec="${HK_HOOKS_SHELLSPEC:-/home/claude/shellspec/shellspec/shellspec}"
+if [ ! -x "$spec" ]; then
+  echo "ShellSpec was not found at $spec. Set HK_HOOKS_SHELLSPEC to the path of the shellspec executable (see docs/development.md)." >&2
+  exit 1
+fi
 status=0
 for shell in sh bash zsh; do
   echo "== shellspec --shell $shell"
@@ -124,6 +130,10 @@ pkl project package . --skip-publish-check ${ca:+--ca-certificates "$ca"} --outp
 description = "Run the tests of the gates under .mise/tasks/lint, which plant the defect each gate exists to catch"
 run = '''
 spec="${HK_HOOKS_SHELLSPEC:-/home/claude/shellspec/shellspec/shellspec}"
+if [ ! -x "$spec" ]; then
+  echo "ShellSpec was not found at $spec. Set HK_HOOKS_SHELLSPEC to the path of the shellspec executable (see docs/development.md)." >&2
+  exit 1
+fi
 "$spec" --shell bash tests/gates/gates_spec.sh
 '''
 
