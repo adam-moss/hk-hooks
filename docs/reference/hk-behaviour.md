@@ -14,16 +14,17 @@ This document records what hk does, as shown by real command output. Tasks 4 to
 the command and output that prove it. Where something is not proven, the text
 says "not proven" and gives the reason.
 
-The package was named hk-hooks when these experiments ran, so the quoted
-commands, URLs, and environment variable names use that name and the
-`HK_HOOKS_` prefix. They stay as run, because they are the evidence. The package
-is now named repo-policy-pack, and its variables use the `REPO_POLICY_PACK_`
-prefix.
+The package was named hk-hooks when these experiments ran, so the original
+commands, URLs, and variables used that name and the `HK_HOOKS_` prefix. They
+are quoted here with the current name, repo-policy-pack, and the
+`REPO_POLICY_PACK_` prefix, so that they match the repository. A path that
+names the directory the experiments ran in keeps its original name, because
+that directory still exists.
 
 hk prints an en-dash between the fields of its progress lines. The output is
 quoted here with each en-dash replaced by a hyphen, because the repository
-allows no Unicode punctuation (`mise run lint:punctuation`). Nothing else in
-the quoted output was changed.
+allows no Unicode punctuation (`mise run lint:punctuation`). Apart from those
+hyphens and the package name, nothing in the quoted output was changed.
 
 ## Summary of answers
 
@@ -887,9 +888,9 @@ Interpolating the path inside single quotes is unsafe, because a path holding a
 single quote ends the quotation. The step `env` mapping is templated and reaches
 the process as an environment variable, so the path never passes through the
 shell parser. The step sets
-`env { ["HK_HOOKS_MESSAGE_FILE"] = "{{commit_msg_file}}" }` and the command
-begins with `set -- "$HK_HOOKS_MESSAGE_FILE"`. Real hk, given a message file
-named `it's $(touch PWNED) file`:
+`env { ["REPO_POLICY_PACK_MESSAGE_FILE"] = "{{commit_msg_file}}" }` and the
+command begins with `set -- "$REPO_POLICY_PACK_MESSAGE_FILE"`. Real hk, given a
+message file named `it's $(touch PWNED) file`:
 
 ```text
 $ hk run commit-msg --from-hook "it's \$(touch PWNED) file"
@@ -937,9 +938,9 @@ the metadata JSON, so the `packageZipUrl` in the package metadata is ignored.
 With no cached ZIP, `hk install` failed on the placeholder host:
 
 ```text
-$ XDG_CACHE_HOME=$(mktemp -d) hk install   (hk.pkl imports package://example.invalid/hk-hooks@0.1.0#/src/Hooks.pkl)
+$ XDG_CACHE_HOME=$(mktemp -d) hk install   (hk.pkl imports package://example.invalid/repo-policy-pack@0.1.0#/src/Hooks.pkl)
       Error output:
-      Eval error: HTTP fetch failed for https://example.invalid/hk-hooks@0.1.0.zip: error sending request for url (https://example.invalid/hk-hooks@0.1.0.zip)
+      Eval error: HTTP fetch failed for https://example.invalid/repo-policy-pack@0.1.0.zip: error sending request for url (https://example.invalid/repo-policy-pack@0.1.0.zip)
 ```
 
 Consequence for Task 8: the real `baseUri` must serve the ZIP at exactly
@@ -988,7 +989,7 @@ set to a pre-seeded cache and no `--cache-dir`, pkl went to the network for the
 package metadata:
 
 ```text
-Exception when making request `GET https://example.invalid/hk-hooks@0.1.0`:
+Exception when making request `GET https://example.invalid/repo-policy-pack@0.1.0`:
 Tunnel failed, got: 502
 ```
 
@@ -999,9 +1000,10 @@ evaluator read a pkl-layout cache.
 ### The packaged relative read works
 
 With the built ZIP in both caches, `hk install` accepted `hk.pkl` importing
-`package://example.invalid/hk-hooks@0.1.0#/src/Hooks.pkl`, and real commits ran
-the packaged scripts (one `Hooks-Config` trailer per commit). So a relative
-`read()` inside a package ZIP resolves correctly in pkl and in hk's evaluator.
+`package://example.invalid/repo-policy-pack@0.1.0#/src/Hooks.pkl`, and real
+commits ran the packaged scripts (one `Hooks-Config` trailer per commit). So a
+relative `read()` inside a package ZIP resolves correctly in pkl and in hk's
+evaluator.
 
 ### The ZIP contents
 
@@ -1011,12 +1013,12 @@ the licence files, and the README, 15 entries in all:
 
 ```text
 $ pkl project package . --skip-publish-check --output-path "$out"
-$ unzip -Z1 "$out/hk-hooks@0.1.0.zip" | cut -d/ -f1 | sort | uniq -c
+$ unzip -Z1 "$out/repo-policy-pack@0.1.0.zip" | cut -d/ -f1 | sort | uniq -c
       1 LICENSE
       1 NOTICE
       1 README.md
      12 src
-$ unzip -Z1 "$out/hk-hooks@0.1.0.zip" | wc -l
+$ unzip -Z1 "$out/repo-policy-pack@0.1.0.zip" | wc -l
 15
 ```
 
@@ -1067,11 +1069,12 @@ later tasks:
 ## Further hooks: forge, environment, pre-push, and agent evidence
 
 This part records the evidence that the 2026-12-21 additional hooks plan
-(`plans/2026-12-21-more-hooks.md`, Task 1) requires before any
-script depends on it. It was captured on 2026-12-21 with hk 2.15.0, pkl 0.33.1,
-and git 2.43.0, installed through `mise.toml`. The pinned package from the
-earlier sections was reused through the default hk cache. Pkl needed
-`HK_HOOKS_PKL_CA=/root/.ccr/ca-bundle.crt`, and TLS verification stayed on.
+(`plans/2026-12-21-more-hooks.md`, Task 1) requires before any script depends on
+it. It was captured on 2026-12-21 with hk 2.15.0, pkl 0.33.1, and git 2.43.0,
+installed through `mise.toml`. The pinned package from the earlier sections was
+reused through the default hk cache. Pkl needed
+`REPO_POLICY_PACK_PKL_CA=/root/.ccr/ca-bundle.crt`, and TLS verification stayed
+on.
 
 ### Summary of the further answers
 
@@ -1222,7 +1225,8 @@ The probe script (`envprobe.sh`):
 ```
 
 Invocation:
-`HK_HOOKS_PKL_CA=/root/.ccr/ca-bundle.crt mise exec -- sh driver-env.sh WORKDIR`,
+`REPO_POLICY_PACK_PKL_CA=/root/.ccr/ca-bundle.crt mise exec -- sh
+driver-env.sh WORKDIR`,
 with `envprobe.sh` copied to `WORKDIR/tools`. Output:
 
 ```text
@@ -1275,8 +1279,8 @@ section on the message file path did for `{{commit_msg_file}}`:
 
 ```pkl
 env {
-  ["HK_HOOKS_PUSH_ARGS"] = "{{hook_args}}"
-  ["HK_HOOKS_PUSH_STDIN"] = "{{hook_stdin}}"
+  ["REPO_POLICY_PACK_PUSH_ARGS"] = "{{hook_args}}"
+  ["REPO_POLICY_PACK_PUSH_STDIN"] = "{{hook_stdin}}"
 }
 ```
 
@@ -1303,8 +1307,8 @@ hooks {
     steps {
       ["p-push"] {
         env {
-          ["HK_HOOKS_PUSH_ARGS"] = "{{hook_args}}"
-          ["HK_HOOKS_PUSH_STDIN"] = "{{hook_stdin}}"
+          ["REPO_POLICY_PACK_PUSH_ARGS"] = "{{hook_args}}"
+          ["REPO_POLICY_PACK_PUSH_STDIN"] = "{{hook_stdin}}"
         }
         check = "sh $PROBE_SH"
       }
@@ -1347,11 +1351,11 @@ variables, in double quotes, and splits each line with `read -r` and `IFS=' '`:
 # Prints the byte-level view and a safe line-by-line parse.
 {
   echo "--- pre-push step"
-  printf 'args env  : [%s]\n' "$HK_HOOKS_PUSH_ARGS"
+  printf 'args env  : [%s]\n' "$REPO_POLICY_PACK_PUSH_ARGS"
   printf 'stdin env bytes (od -c):\n'
-  printf '%s' "$HK_HOOKS_PUSH_STDIN" | od -An -c | sed 's/^/  /'
+  printf '%s' "$REPO_POLICY_PACK_PUSH_STDIN" | od -An -c | sed 's/^/  /'
   n=0
-  printf '%s\n' "$HK_HOOKS_PUSH_STDIN" | while IFS=' ' read -r lref lsha rref rsha extra; do
+  printf '%s\n' "$REPO_POLICY_PACK_PUSH_STDIN" | while IFS=' ' read -r lref lsha rref rsha extra; do
     [ -n "$lref$lsha$rref$rsha" ] || continue
     n=$((n+1))
     printf 'line %s: local_ref=[%s] local_sha=[%s] remote_ref=[%s] remote_sha=[%s] extra=[%s]\n' "$n" "$lref" "$lsha" "$rref" "$rsha" "$extra"
@@ -1481,7 +1485,7 @@ entry, then in the script read it as follows, quote every use, and never use
 `eval`, `sh -c`, or an unquoted expansion on a field.
 
 ```sh
-printf '%s\n' "$HK_HOOKS_PUSH_STDIN" |
+printf '%s\n' "$REPO_POLICY_PACK_PUSH_STDIN" |
   while IFS=' ' read -r local_ref local_sha remote_ref remote_sha extra; do
     :
   done
