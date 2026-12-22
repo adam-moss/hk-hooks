@@ -1,8 +1,8 @@
 #!/bin/sh
 # Fails a commit message that has no Signed-off-by trailer. The message file
-# is named by HK_HOOKS_MESSAGE_FILE and is only read, never changed.
+# is named by REPO_POLICY_PACK_MESSAGE_FILE and is only read, never changed.
 #
-# HK_HOOKS_MATCH_AUTHOR is true or false. When it is true, a sign-off must
+# REPO_POLICY_PACK_MATCH_AUTHOR is true or false. When it is true, a sign-off must
 # also name the commit author, as `Name <email>` exactly as git reports the
 # author identity (`git var GIT_AUTHOR_IDENT`, which honours GIT_AUTHOR_NAME,
 # GIT_AUTHOR_EMAIL, user.name, and user.email). git exports GIT_AUTHOR_NAME,
@@ -41,12 +41,12 @@
 # message holding nothing but Signed-off-by: lines is empty.
 set -eu
 
-msg_file=${HK_HOOKS_MESSAGE_FILE:?check-signoff: HK_HOOKS_MESSAGE_FILE is not set}
-match_author=${HK_HOOKS_MATCH_AUTHOR:-false}
+msg_file=${REPO_POLICY_PACK_MESSAGE_FILE:?check-signoff: REPO_POLICY_PACK_MESSAGE_FILE is not set}
+match_author=${REPO_POLICY_PACK_MATCH_AUTHOR:-false}
 case $match_author in
   true | false) ;;
   *)
-    echo "check-signoff: HK_HOOKS_MATCH_AUTHOR must be true or false" >&2
+    echo "check-signoff: REPO_POLICY_PACK_MATCH_AUTHOR must be true or false" >&2
     exit 1
     ;;
 esac

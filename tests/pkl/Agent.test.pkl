@@ -17,12 +17,12 @@ local function hasMarker(text: String): Boolean =
 facts {
   ["the default key is Assisted-by and reaches the script as data"] {
     defaultStep.env.toMap() == Map(
-      "HK_HOOKS_MESSAGE_FILE", "{{commit_msg_file}}",
-      "HK_HOOKS_TRAILER_KEY", "Assisted-by"
+      "REPO_POLICY_PACK_MESSAGE_FILE", "{{commit_msg_file}}",
+      "REPO_POLICY_PACK_TRAILER_KEY", "Assisted-by"
     )
   }
   ["a custom key reaches the script as data, and the command does not change"] {
-    customStep.env["HK_HOOKS_TRAILER_KEY"] == "X-Agent"
+    customStep.env["REPO_POLICY_PACK_TRAILER_KEY"] == "X-Agent"
     customStep.check == defaultStep.check
     !(customStep.check as String).contains("X-Agent")
   }
@@ -47,7 +47,7 @@ facts {
   }
   ["block-agent-commits only reads the message file, so it is not exclusive"] {
     blockStep.exclusive == false
-    blockStep.env.toMap() == Map("HK_HOOKS_MESSAGE_FILE", "{{commit_msg_file}}")
+    blockStep.env.toMap() == Map("REPO_POLICY_PACK_MESSAGE_FILE", "{{commit_msg_file}}")
   }
   ["no template marker in the commands, the library, or the scripts"] {
     !hasMarker(defaultStep.check as String)

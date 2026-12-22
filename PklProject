@@ -1,15 +1,15 @@
 amends "pkl:Project"
 
 package {
-  name = "hk-hooks"
+  name = "repo-policy-pack"
   // PLACEHOLDER: replace before any release. hk 2.15.0 and 2.18.0 ignore packageZipUrl
   // and fetch https://<host>/<path>@<version>.zip derived from baseUri, so
   // the real baseUri must serve the ZIP at exactly that URL.
-  baseUri = "package://example.invalid/hk-hooks"
+  baseUri = "package://example.invalid/repo-policy-pack"
   version = "0.2.0"
   // PLACEHOLDER: replace before any release. The pkl CLI reads this value,
   // but hk does not, so serve the ZIP at the URL derived from baseUri as well.
-  packageZipUrl = "https://example.invalid/hk-hooks/\(version)/hk-hooks-\(version).zip"
+  packageZipUrl = "https://example.invalid/repo-policy-pack/\(version)/repo-policy-pack-\(version).zip"
   authors { "Adam Moss <178271-adam-moss@users.noreply.gitlab.com>" }
   license = "Apache-2.0"
   // Keep only what consumers need in the ZIP: src/, the licence files, and

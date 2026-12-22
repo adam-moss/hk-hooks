@@ -1,7 +1,7 @@
 #!/bin/sh
 # Adds a trailer naming a detected AI coding agent, for example
 # `Assisted-by: Claude Code`, to the commit message file named by
-# HK_HOOKS_MESSAGE_FILE. The trailer key comes from HK_HOOKS_TRAILER_KEY
+# REPO_POLICY_PACK_MESSAGE_FILE. The trailer key comes from REPO_POLICY_PACK_TRAILER_KEY
 # (AgentTrailerOptions.key in src/Options.pkl, Assisted-by by default). Both
 # are data in the step environment and are never evaluated.
 #
@@ -43,8 +43,8 @@
 # duplicate under the same key.
 set -eu
 
-msg_file=${HK_HOOKS_MESSAGE_FILE:?add-agent-trailer: HK_HOOKS_MESSAGE_FILE is not set}
-key=${HK_HOOKS_TRAILER_KEY-Assisted-by}
+msg_file=${REPO_POLICY_PACK_MESSAGE_FILE:?add-agent-trailer: REPO_POLICY_PACK_MESSAGE_FILE is not set}
+key=${REPO_POLICY_PACK_TRAILER_KEY-Assisted-by}
 
 case $key in
   '' | -* | *[!A-Za-z0-9-]*)

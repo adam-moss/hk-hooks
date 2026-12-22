@@ -1,5 +1,5 @@
 {
-  "name": "hk-hooks (Debian, nonroot)",
+  "name": "repo-policy-pack (Debian, nonroot)",
   "build": {
     "context": ".",
     "dockerfile": "Dockerfile"
@@ -44,8 +44,8 @@
   ],
   // The pair, not just the folder: `workspaceFolder` alone names a path inside
   // the container without saying what is mounted there.
-  "workspaceMount": "source=${localWorkspaceFolder},target=/workspaces/hk-hooks,type=bind,consistency=cached",
-  "workspaceFolder": "/workspaces/hk-hooks",
+  "workspaceMount": "source=${localWorkspaceFolder},target=/workspaces/repo-policy-pack,type=bind,consistency=cached",
+  "workspaceFolder": "/workspaces/repo-policy-pack",
   // `--cap-drop ALL` leaves the container with no Linux capabilities and
   // `no-new-privileges` stops a setuid binary from raising privilege;
   // lint:pins fails if either is removed.

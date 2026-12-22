@@ -1,6 +1,6 @@
 ---
 title: "ADR 0001: inline the hook scripts into the step commands"
-subtitle: How the shell scripts travel inside the hk-hooks package
+subtitle: How the shell scripts travel inside the repo-policy-pack package
 description: Architecture decision record for shipping each hook script as readable text inside the Pkl package, with the context, the decision, the consequences, and the alternatives that were rejected.
 owner: Adam Moss
 diataxis_type: explanation
@@ -15,8 +15,8 @@ Accepted by the owner on 2026-12-02, as part of the approved design.
 
 ## Context
 
-hk-hooks must give a consuming repository six hooks with a single import of the
-package. Each hook is a POSIX shell script.
+repo-policy-pack must give a consuming repository six hooks with a single import
+of the package. Each hook is a POSIX shell script.
 
 - hk has no feature for running a script file from a package. A step has a
   command string.

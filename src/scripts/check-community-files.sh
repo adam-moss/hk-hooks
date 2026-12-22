@@ -10,9 +10,9 @@
 #
 # Settings arrive as data in the environment, as space-separated lists that
 # Pkl has already validated:
-#   HK_HOOKS_REQUIRED   names of the files that must exist and not be empty
-#   HK_HOOKS_FORGES     forges whose locations are searched
-#   HK_HOOKS_INHERITED  names that are skipped because an organization
+#   REPO_POLICY_PACK_REQUIRED   names of the files that must exist and not be empty
+#   REPO_POLICY_PACK_FORGES     forges whose locations are searched
+#   REPO_POLICY_PACK_INHERITED  names that are skipped because an organization
 #                       supplies them
 # A list is split by hand, never evaluated, and globbing is switched off, so
 # a value cannot run as code or expand as a pattern.
@@ -75,12 +75,12 @@ LIST
   return 1
 }
 
-cc_required=${HK_HOOKS_REQUIRED:-}
-cc_forges=${HK_HOOKS_FORGES:-}
-cc_inherited=${HK_HOOKS_INHERITED:-}
+cc_required=${REPO_POLICY_PACK_REQUIRED:-}
+cc_forges=${REPO_POLICY_PACK_FORGES:-}
+cc_inherited=${REPO_POLICY_PACK_INHERITED:-}
 
 if [ -z "$cc_required" ] || [ -z "$cc_forges" ]; then
-  echo 'check-community-files: HK_HOOKS_REQUIRED and HK_HOOKS_FORGES must not be empty' >&2
+  echo 'check-community-files: REPO_POLICY_PACK_REQUIRED and REPO_POLICY_PACK_FORGES must not be empty' >&2
   exit 2
 fi
 

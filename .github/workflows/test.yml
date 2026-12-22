@@ -50,9 +50,9 @@ jobs:
         run: mise run test:pkl
       - name: ShellSpec under sh, bash, and zsh
         env:
-          HK_HOOKS_SHELLSPEC: ${{ runner.temp }}/shellspec/shellspec
+          REPO_POLICY_PACK_SHELLSPEC: ${{ runner.temp }}/shellspec/shellspec
         run: mise run test:shell
       - name: Gate tests, which plant the defect of each gate
         env:
-          HK_HOOKS_SHELLSPEC: ${{ runner.temp }}/shellspec/shellspec
+          REPO_POLICY_PACK_SHELLSPEC: ${{ runner.temp }}/shellspec/shellspec
         run: mise run test:gates

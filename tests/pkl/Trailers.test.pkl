@@ -2,7 +2,7 @@ amends "pkl:test"
 
 import "../../src/Trailers.pkl"
 
-local argument = "set -- \"$HK_HOOKS_MESSAGE_FILE\"\n"
+local argument = "set -- \"$REPO_POLICY_PACK_MESSAGE_FILE\"\n"
 
 local function scriptText(path: String): String = read("../../src/scripts/\(path)").text
 
@@ -31,7 +31,7 @@ facts {
     Trailers.steps.toMap().values.every((s) -> !(s.check as String).contains("{{"))
   }
   ["the message file reaches the step only through its environment"] {
-    Trailers.steps.toMap().values.every((s) -> s.env["HK_HOOKS_MESSAGE_FILE"] == "{{commit_msg_file}}")
+    Trailers.steps.toMap().values.every((s) -> s.env["REPO_POLICY_PACK_MESSAGE_FILE"] == "{{commit_msg_file}}")
   }
   ["both steps are exclusive, so they never rewrite the message file in parallel"] {
     Trailers.steps.toMap().values.every((s) -> s.exclusive)

@@ -10,12 +10,12 @@
 # only through the step environment. The real-git examples install that same
 # command as a commit-msg hook, so git decides when it fires.
 
-AUTHOR='hk-hooks test <hk-hooks-test@example.invalid>'
+AUTHOR='repo-policy-pack test <repo-policy-pack-test@example.invalid>'
 
 # build_checks: write the generated step command for each matchAuthor value.
 build_checks() {
   SO_DIR=$(mktemp -d)
-  so_ca="${HK_HOOKS_PKL_CA:-}"
+  so_ca="${REPO_POLICY_PACK_PKL_CA:-}"
   if [ -z "$so_ca" ] && [ -f /root/.ccr/ca-bundle.crt ]; then so_ca=/root/.ccr/ca-bundle.crt; fi
   for so_value in false true; do
     if [ -n "$so_ca" ]; then
@@ -36,8 +36,8 @@ prepare() {
   SO_REPO="$SO_BASE/repo with space"
   mkdir "$SO_REPO"
   git init --quiet "$SO_REPO"
-  git -C "$SO_REPO" config user.name 'hk-hooks test'
-  git -C "$SO_REPO" config user.email 'hk-hooks-test@example.invalid'
+  git -C "$SO_REPO" config user.name 'repo-policy-pack test'
+  git -C "$SO_REPO" config user.email 'repo-policy-pack-test@example.invalid'
   git -C "$SO_REPO" config commit.gpgsign false
 }
 cleanup() { rm -rf "$SO_BASE"; }
@@ -48,7 +48,7 @@ cleanup() { rm -rf "$SO_BASE"; }
 # one line with \n escapes because ShellSpec rewrites multi-line arguments.
 check() {
   printf '%b' "$2" >"$SO_BASE/msg file"
-  (cd "$SO_REPO" && HK_HOOKS_MESSAGE_FILE="$SO_BASE/msg file" HK_HOOKS_MATCH_AUTHOR=$1 \
+  (cd "$SO_REPO" && REPO_POLICY_PACK_MESSAGE_FILE="$SO_BASE/msg file" REPO_POLICY_PACK_MATCH_AUTHOR=$1 \
     run_hook -o errexit -c "$(cat "$SO_DIR/check-$1.sh")" </dev/null)
 }
 
@@ -58,7 +58,7 @@ install_hook() {
   {
     printf '%s\n' '#!/bin/sh'
     printf '%s\n' 'echo run >>"$(git rev-parse --git-dir)/hook-runs"'
-    printf 'HK_HOOKS_MESSAGE_FILE="$1" HK_HOOKS_MATCH_AUTHOR=%s "%s" -o errexit -c "$(cat "%s")"\n' \
+    printf 'REPO_POLICY_PACK_MESSAGE_FILE="$1" REPO_POLICY_PACK_MATCH_AUTHOR=%s "%s" -o errexit -c "$(cat "%s")"\n' \
       "$1" "$SHELLSPEC_SHELL" "$SO_BASE/check.sh"
   } >"$SO_REPO/.git/hooks/commit-msg"
   chmod +x "$SO_REPO/.git/hooks/commit-msg"
@@ -191,8 +191,8 @@ Signed-off-by: Someone <s@example.invalid>" ]
         } >"$SO_BASE/stub/git"
         chmod +x "$SO_BASE/stub/git"
         printf '%b' "${BODY}\nSigned-off-by: Someone <s@example.invalid>\n" >"$SO_BASE/msg file"
-        (cd "$SO_REPO" && PATH="$SO_BASE/stub:$PATH" HK_HOOKS_MESSAGE_FILE="$SO_BASE/msg file" \
-          HK_HOOKS_MATCH_AUTHOR=false run_hook -o errexit -c "$(cat "$SO_DIR/check-false.sh")" </dev/null)
+        (cd "$SO_REPO" && PATH="$SO_BASE/stub:$PATH" REPO_POLICY_PACK_MESSAGE_FILE="$SO_BASE/msg file" \
+          REPO_POLICY_PACK_MATCH_AUTHOR=false run_hook -o errexit -c "$(cat "$SO_DIR/check-false.sh")" </dev/null)
       }
       When call old_divider
       The status should be success
@@ -206,8 +206,8 @@ Signed-off-by: Someone <s@example.invalid>" ]
     It 'compares an author name with angle brackets as git writes it, without them'
       brackets() {
         git -C "$SO_REPO" config user.name 'a<b>c'
-        check true "${BODY}\nSigned-off-by: abc <hk-hooks-test@example.invalid>\n" || return 1
-        if check true "${BODY}\nSigned-off-by: a<b>c <hk-hooks-test@example.invalid>\n" 2>/dev/null; then
+        check true "${BODY}\nSigned-off-by: abc <repo-policy-pack-test@example.invalid>\n" || return 1
+        if check true "${BODY}\nSigned-off-by: a<b>c <repo-policy-pack-test@example.invalid>\n" 2>/dev/null; then
           echo accepted-brackets
         else
           echo rejected-brackets
@@ -221,7 +221,7 @@ Signed-off-by: Someone <s@example.invalid>" ]
     It 'matches an author name that starts with a dash'
       dash() {
         git -C "$SO_REPO" config user.name '-dash name'
-        check true "${BODY}\nSigned-off-by: -dash name <hk-hooks-test@example.invalid>\n"
+        check true "${BODY}\nSigned-off-by: -dash name <repo-policy-pack-test@example.invalid>\n"
       }
       When call dash
       The status should be success
@@ -238,8 +238,8 @@ Signed-off-by: Someone <s@example.invalid>" ]
         } >"$SO_BASE/stub/git"
         chmod +x "$SO_BASE/stub/git"
         printf '%b' "${BODY}\nSigned-off-by: Someone <s@example.invalid>\n" >"$SO_BASE/msg file"
-        (cd "$SO_REPO" && PATH="$SO_BASE/stub:$PATH" HK_HOOKS_MESSAGE_FILE="$SO_BASE/msg file" \
-          HK_HOOKS_MATCH_AUTHOR=false run_hook -o errexit -c "$(cat "$SO_DIR/check-false.sh")" </dev/null)
+        (cd "$SO_REPO" && PATH="$SO_BASE/stub:$PATH" REPO_POLICY_PACK_MESSAGE_FILE="$SO_BASE/msg file" \
+          REPO_POLICY_PACK_MATCH_AUTHOR=false run_hook -o errexit -c "$(cat "$SO_DIR/check-false.sh")" </dev/null)
       }
       When call old_git
       The status should be failure
@@ -249,7 +249,7 @@ Signed-off-by: Someone <s@example.invalid>" ]
 
     It 'fails when the message file is missing'
       missing() {
-        (cd "$SO_REPO" && HK_HOOKS_MESSAGE_FILE="$SO_BASE/none" HK_HOOKS_MATCH_AUTHOR=false \
+        (cd "$SO_REPO" && REPO_POLICY_PACK_MESSAGE_FILE="$SO_BASE/none" REPO_POLICY_PACK_MATCH_AUTHOR=false \
           run_hook -o errexit -c "$(cat "$SO_DIR/check-false.sh")" </dev/null)
       }
       When call missing
@@ -262,12 +262,12 @@ Signed-off-by: Someone <s@example.invalid>" ]
         printf '%s' "${BODY}
 Signed-off-by: Someone <s@example.invalid>
 " >"$SO_BASE/msg file"
-        (cd "$SO_REPO" && HK_HOOKS_MESSAGE_FILE="$SO_BASE/msg file" HK_HOOKS_MATCH_AUTHOR=maybe \
+        (cd "$SO_REPO" && REPO_POLICY_PACK_MESSAGE_FILE="$SO_BASE/msg file" REPO_POLICY_PACK_MATCH_AUTHOR=maybe \
           run_hook -o errexit -c "$(cat "$SO_DIR/check-false.sh")" </dev/null)
       }
       When call bad
       The status should be failure
-      The stderr should include 'HK_HOOKS_MATCH_AUTHOR'
+      The stderr should include 'REPO_POLICY_PACK_MATCH_AUTHOR'
     End
   End
 
@@ -278,7 +278,7 @@ Signed-off-by: Someone <s@example.invalid>
     End
 
     It 'fails a sign-off with a different name'
-      When call check true "${BODY}\nSigned-off-by: Other Name <hk-hooks-test@example.invalid>\n"
+      When call check true "${BODY}\nSigned-off-by: Other Name <repo-policy-pack-test@example.invalid>\n"
       The status should be failure
       The stderr should include 'no Signed-off-by trailer names the commit author'
       The stderr should include "$AUTHOR"
@@ -286,7 +286,7 @@ Signed-off-by: Someone <s@example.invalid>
     End
 
     It 'fails a sign-off with a different email'
-      When call check true "${BODY}\nSigned-off-by: hk-hooks test <other@example.invalid>\n"
+      When call check true "${BODY}\nSigned-off-by: repo-policy-pack test <other@example.invalid>\n"
       The status should be failure
       The stderr should include 'names the commit author'
     End
@@ -308,7 +308,7 @@ Signed-off-by: Someone <s@example.invalid>
     End
 
     It 'passes a sign-off folded over two lines'
-      When call check true "${BODY}\nSigned-off-by: hk-hooks test\n <hk-hooks-test@example.invalid>\n"
+      When call check true "${BODY}\nSigned-off-by: repo-policy-pack test\n <repo-policy-pack-test@example.invalid>\n"
       The status should be success
     End
 
@@ -329,7 +329,7 @@ Signed-off-by: Someone <s@example.invalid>
 Signed-off-by: Env Person <env@example.invalid>
 " >"$SO_BASE/msg file"
         (cd "$SO_REPO" && GIT_AUTHOR_NAME='Env Person' GIT_AUTHOR_EMAIL=env@example.invalid \
-          HK_HOOKS_MESSAGE_FILE="$SO_BASE/msg file" HK_HOOKS_MATCH_AUTHOR=true \
+          REPO_POLICY_PACK_MESSAGE_FILE="$SO_BASE/msg file" REPO_POLICY_PACK_MATCH_AUTHOR=true \
           run_hook -o errexit -c "$(cat "$SO_DIR/check-true.sh")" </dev/null)
       }
       When call envauthor
@@ -340,9 +340,9 @@ Signed-off-by: Env Person <env@example.invalid>
       data() {
         git -C "$SO_REPO" config user.name '$(touch pwned) `touch pwned2` "q" x'
         printf '%s' "${BODY}
-Signed-off-by: \$(touch pwned) \`touch pwned2\` \"q\" x <hk-hooks-test@example.invalid>
+Signed-off-by: \$(touch pwned) \`touch pwned2\` \"q\" x <repo-policy-pack-test@example.invalid>
 " >"$SO_BASE/msg file"
-        (cd "$SO_REPO" && HK_HOOKS_MESSAGE_FILE="$SO_BASE/msg file" HK_HOOKS_MATCH_AUTHOR=true \
+        (cd "$SO_REPO" && REPO_POLICY_PACK_MESSAGE_FILE="$SO_BASE/msg file" REPO_POLICY_PACK_MATCH_AUTHOR=true \
           run_hook -o errexit -c "$(cat "$SO_DIR/check-true.sh")" </dev/null) || return 1
         [ ! -e "$SO_REPO/pwned" ] && [ ! -e "$SO_REPO/pwned2" ] && echo clean
       }
@@ -464,7 +464,7 @@ Signed-off-by: $1" 2>"$SO_BASE/err"; then echo accepted; else echo rejected; fi
           grep -c 'names the commit author (Other <o@example.invalid>)' "$SO_BASE/err" || true
         }
         It 'rejects a sign-off by the committer when the author differs'
-          When call author_commit 'hk-hooks test <hk-hooks-test@example.invalid>'
+          When call author_commit 'repo-policy-pack test <repo-policy-pack-test@example.invalid>'
           The line 1 of output should equal rejected
           The line 2 of output should equal 'commits=0'
           The line 3 of output should equal 1

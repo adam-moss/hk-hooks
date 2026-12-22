@@ -1,13 +1,13 @@
 ---
-title: Develop hk-hooks
+title: Develop repo-policy-pack
 subtitle: Set up the tools, run the gates, and use the development container
-description: How to install the pinned tools, run the lint gates and the tests, and open the development container for the hk-hooks repository, with the limits of what was proven.
+description: How to install the pinned tools, run the lint gates and the tests, and open the development container for the repo-policy-pack repository, with the limits of what was proven.
 owner: Adam Moss
 diataxis_type: how-to
 icon: lucide/wrench
 ---
 
-# Develop hk-hooks
+# Develop repo-policy-pack
 
 This page shows how to set up a working copy, run every check, and use the
 development container. The pins and gates follow the pattern of the sibling
@@ -25,11 +25,11 @@ needs.
    three, and a sub-lock for the two that mise installs through npm and uv.
    `docs/reference/standards.md`, control PO.3, lists which.
 3. Supply ShellSpec. It is not a mise tool here. Check out tag 0.28.1, which is
-   commit `90e48c950239f3b8a9fdfa3e869592872c77b981`, and set
-   `HK_HOOKS_SHELLSPEC` to the `shellspec` executable in that checkout. The
-   `test:shell` and `test:gates` tasks stop with a message that names the
-   variable when the file is missing. Its default value is a path on the
-   machine that wrote the task, so set it on any other machine.
+    commit `90e48c950239f3b8a9fdfa3e869592872c77b981`, and set
+    `REPO_POLICY_PACK_SHELLSPEC` to the `shellspec` executable in that checkout.
+    The `test:shell` and `test:gates` tasks stop with a message that names the
+    variable when the file is missing. Its default value is a path on the
+    machine that wrote the task, so set it on any other machine.
 
 ## Run the checks
 

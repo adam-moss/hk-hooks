@@ -2,7 +2,7 @@
 ///
 /// Each class holds the settings of one step. Pkl checks every value when the
 /// options object is evaluated, before hk sees the step. The settings reach
-/// scripts as data, in `HK_HOOKS_*` environment variables, never as code. The
+/// scripts as data, in `REPO_POLICY_PACK_*` environment variables, never as code. The
 /// validation here is defence in depth against injection.
 module Options
 

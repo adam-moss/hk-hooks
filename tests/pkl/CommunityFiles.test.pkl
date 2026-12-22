@@ -23,16 +23,16 @@ local customStep = CommunityHealth.checkCommunityFiles(new Options.CommunityFile
 facts {
   ["the default step carries the three environment variables"] {
     defaultStep.env.toMap() == Map(
-      "HK_HOOKS_REQUIRED", "README LICENSE CODE_OF_CONDUCT CONTRIBUTING SECURITY",
-      "HK_HOOKS_FORGES", "github gitlab forgejo",
-      "HK_HOOKS_INHERITED", ""
+      "REPO_POLICY_PACK_REQUIRED", "README LICENSE CODE_OF_CONDUCT CONTRIBUTING SECURITY",
+      "REPO_POLICY_PACK_FORGES", "github gitlab forgejo",
+      "REPO_POLICY_PACK_INHERITED", ""
     )
   }
   ["a custom step carries its options as space-separated data"] {
     customStep.env.toMap() == Map(
-      "HK_HOOKS_REQUIRED", "README LICENSE.md",
-      "HK_HOOKS_FORGES", "gitlab",
-      "HK_HOOKS_INHERITED", "SECURITY SUPPORT"
+      "REPO_POLICY_PACK_REQUIRED", "README LICENSE.md",
+      "REPO_POLICY_PACK_FORGES", "gitlab",
+      "REPO_POLICY_PACK_INHERITED", "SECURITY SUPPORT"
     )
   }
   ["the step names no glob, so it is not limited to changed files"] {

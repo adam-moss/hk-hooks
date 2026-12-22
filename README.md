@@ -1,5 +1,5 @@
 ---
-title: hk-hooks
+title: repo-policy-pack
 subtitle: Shell-based git hooks for hk
 description: A Pkl package of fourteen shell-based git hooks for the hk git hook manager, eight of them optional, with every script shipped inside the package.
 owner: Adam Moss
@@ -7,9 +7,9 @@ diataxis_type: reference
 icon: lucide/package
 ---
 
-# hk-hooks
+# repo-policy-pack
 
-hk-hooks is a Pkl package that provides fourteen git hooks as steps for
+repo-policy-pack is a Pkl package that provides fourteen git hooks as steps for
 [hk](https://hk.jdx.dev): six that the first release shipped, and eight optional
 ones. Each step runs a shell script written for `sh`, and every script is stored
 inside the package, so a consuming repository needs no script files of its own.
@@ -117,7 +117,7 @@ URI once the owner has published the package (see Release checklist).
 ```pkl
 amends "package://github.com/jdx/hk/releases/download/v2.18.0/hk@2.18.0#/Config.pkl"
 
-import "package://example.invalid/hk-hooks@0.2.0#/src/Hooks.pkl"
+import "package://example.invalid/repo-policy-pack@0.2.0#/src/Hooks.pkl"
 
 hooks {
   ["commit-msg"] { steps = Hooks.commitMsg }
@@ -146,7 +146,7 @@ options.
 ```pkl
 amends "package://github.com/jdx/hk/releases/download/v2.18.0/hk@2.18.0#/Config.pkl"
 
-import "package://example.invalid/hk-hooks@0.2.0#/src/Hooks.pkl"
+import "package://example.invalid/repo-policy-pack@0.2.0#/src/Hooks.pkl"
 
 hooks {
   ["commit-msg"] {
@@ -168,14 +168,14 @@ hooks {
 To change an option, build the step with the function of its family module and a
 typed options object from `Options.pkl`. Pkl checks every value when `hk.pkl` is
 evaluated, before hk sees the step. The options reach the scripts as data in
-`HK_HOOKS_*` environment variables, never as code.
+`REPO_POLICY_PACK_*` environment variables, never as code.
 
 ```pkl
 amends "package://github.com/jdx/hk/releases/download/v2.18.0/hk@2.18.0#/Config.pkl"
 
-import "package://example.invalid/hk-hooks@0.2.0#/src/CommunityHealth.pkl"
-import "package://example.invalid/hk-hooks@0.2.0#/src/Trailers.pkl"
-import "package://example.invalid/hk-hooks@0.2.0#/src/Options.pkl"
+import "package://example.invalid/repo-policy-pack@0.2.0#/src/CommunityHealth.pkl"
+import "package://example.invalid/repo-policy-pack@0.2.0#/src/Trailers.pkl"
+import "package://example.invalid/repo-policy-pack@0.2.0#/src/Options.pkl"
 
 hooks {
   ["pre-push"] {
@@ -209,7 +209,7 @@ function. Use it instead of `add-agent-trailer`, never next to it.
 ```pkl
 amends "package://github.com/jdx/hk/releases/download/v2.18.0/hk@2.18.0#/Config.pkl"
 
-import "package://example.invalid/hk-hooks@0.2.0#/src/Trailers.pkl"
+import "package://example.invalid/repo-policy-pack@0.2.0#/src/Trailers.pkl"
 
 hooks {
   ["commit-msg"] {
@@ -258,8 +258,8 @@ step processed, not only the files that it changed. List `reuse-annotate` first:
 ```pkl
 amends "package://github.com/jdx/hk/releases/download/v2.18.0/hk@2.18.0#/Config.pkl"
 
-import "package://example.invalid/hk-hooks@0.2.0#/src/Hooks.pkl"
-import "package://example.invalid/hk-hooks@0.2.0#/src/Options.pkl"
+import "package://example.invalid/repo-policy-pack@0.2.0#/src/Hooks.pkl"
+import "package://example.invalid/repo-policy-pack@0.2.0#/src/Options.pkl"
 
 hooks {
   ["pre-commit"] {
@@ -602,15 +602,15 @@ environment variable, which the script reads as data.
   branch, the step cannot rule out a force update, so it blocks (unless
   `allowForcePush` is true) and says so.
 - **Many refs.** Every ref line of a push travels in one environment string,
-  `HK_HOOKS_REFS`, for this step and for the fixup push check. A push of several
-  hundred to a thousand refs, such as `git push --tags` or `--mirror` in a
-  repository with many tags, can exceed the limit that Linux sets for one string
-  (128 KiB) and fail with "Argument list too long" before the script runs. The
-  push is then blocked, so the failure is safe, and hk prints the whole script.
-  The way out is `HK_SKIP_STEPS` with the step names, for that push. The final
-  review reproduced this with 1,200 tags (about 144 KB of ref lines) pushed to a
-  local bare repository. No example in this repository tests it, and the exact
-  threshold was not measured.
+  `REPO_POLICY_PACK_REFS`, for this step and for the fixup push check. A push of
+  several hundred to a thousand refs, such as `git push --tags` or `--mirror` in
+  a repository with many tags, can exceed the limit that Linux sets for one
+  string (128 KiB) and fail with "Argument list too long" before the script
+  runs. The push is then blocked, so the failure is safe, and hk prints the
+  whole script. The way out is `HK_SKIP_STEPS` with the step names, for that
+  push. The final review reproduced this with 1,200 tags (about 144 KB of ref
+  lines) pushed to a local bare repository. No example in this repository tests
+  it, and the exact threshold was not measured.
 - **Not proven.** Pushes over SSH or HTTPS were not probed. The pre-push input
   was probed against a local bare repository (docs/reference/hk-behaviour.md).
 
@@ -826,9 +826,9 @@ S6 are listed there.
 ## Development
 
 Install the tools with mise, then run the tasks. ShellSpec 0.28.1 is not
-installed by mise in every environment. Set `HK_HOOKS_SHELLSPEC` to the path of
-the `shellspec` executable. Set `HK_HOOKS_PKL_CA` to a CA bundle path when Pkl
-needs one to fetch the hk package. TLS verification stays on.
+installed by mise in every environment. Set `REPO_POLICY_PACK_SHELLSPEC` to the
+path of the `shellspec` executable. Set `REPO_POLICY_PACK_PKL_CA` to a CA bundle
+path when Pkl needs one to fetch the hk package. TLS verification stays on.
 
 ```text
 mise run check        # evaluates every Pkl module and runs shellcheck
@@ -848,11 +848,11 @@ argument, such as `--git-dir X`.
 
 The package ZIP holds `src/`, `LICENSE`, `LICENSES/`, `NOTICE`, `REUSE.toml`,
 and this README. It does not hold `PklProject`, because `pkl project package`
-writes the project metadata to a separate file (`hk-hooks@0.2.0`) next to the
-ZIP. The `exclude` list in `PklProject` leaves out tests, specs, documentation,
-the helper scripts, `renovate.json`, `mise.toml`, and `mise.lock`. The scripts
-are read with relative `read()` calls, so all of `src/`, including
-`src/scripts/lib/`, stays in the ZIP.
+writes the project metadata to a separate file (`repo-policy-pack@0.2.0`) next
+to the ZIP. The `exclude` list in `PklProject` leaves out tests, specs,
+documentation, the helper scripts, `renovate.json`, `mise.toml`, and
+`mise.lock`. The scripts are read with relative `read()` calls, so all of
+`src/`, including `src/scripts/lib/`, stays in the ZIP.
 
 ## Release checklist
 

@@ -130,10 +130,11 @@ match wins: the environment, the process tree, and an existing trailer.
 
 ### Detect nothing and require an explicit setting
 
-A variable such as `HK_HOOKS_AGENT` would be the only signal. It is predictable
-and cannot be spoofed by accident, but it records nothing when a user forgets to
-set it, which is the case the step exists for. The design notes that an explicit
-setting may still be honoured as the first signal. Rejected as the only signal.
+A variable such as `REPO_POLICY_PACK_AGENT` would be the only signal. It is
+predictable and cannot be spoofed by accident, but it records nothing when a
+user forgets to set it, which is the case the step exists for. The design notes
+that an explicit setting may still be honoured as the first signal. Rejected as
+the only signal.
 
 ### Read `AGENT` and `AI_AGENT`
 

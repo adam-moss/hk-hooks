@@ -1,6 +1,6 @@
 ---
 title: "ADR 0002: pass step options through environment variables"
-subtitle: How the settings of a configurable hk-hooks step reach its script
+subtitle: How the settings of a configurable repo-policy-pack step reach its script
 description: Architecture decision record for typed, validated Pkl option objects whose values travel to the shell scripts as data in step environment variables, with the context, the decision, the consequences, the assumptions, the risks, the constraints, and the alternatives that were rejected.
 owner: Adam Moss
 diataxis_type: explanation
@@ -46,16 +46,17 @@ takes a typed options object from `src/Options.pkl`.
   match `[A-Za-z0-9][A-Za-z0-9-]*`, because git accepts nothing else in a
   trailer key. A list that a step needs must not be empty, and `forges` holds
   only `github`, `gitlab`, and `forgejo`.
-- The function returns an hk step whose settings travel in `HK_HOOKS_*` entries
-  of the step `env`. A list travels as one string with single spaces, built by
-  `Options.joinList`, which fails evaluation for a value that holds whitespace.
-  A boolean travels as the word `true` or `false`.
+- The function returns an hk step whose settings travel in
+    `REPO_POLICY_PACK_*` entries of the step `env`. A list travels as one string
+    with single spaces, built by `Options.joinList`, which fails evaluation for
+    a value that holds whitespace. A boolean travels as the word `true` or
+    `false`.
 - The scripts treat every such value as data. They split a list by hand with
   globbing switched off, quote every expansion, and use a value only as text to
   compare. The trailer key is checked again in the script, so that a step built
   outside Pkl cannot pass a bad key.
 - The values that hk must render, `commit_msg_file` and `hook_stdin`, travel the
-  same way, in `HK_HOOKS_MESSAGE_FILE` and `HK_HOOKS_REFS`.
+  same way, in `REPO_POLICY_PACK_MESSAGE_FILE` and `REPO_POLICY_PACK_REFS`.
 - The defaults live only in `Hooks.optionalCommitMsg` and
   `Hooks.optionalPrePush`. The `steps` mappings of the family modules are
   unchanged, so a consumer of the first release sees no change.

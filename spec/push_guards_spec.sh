@@ -6,7 +6,7 @@
 
 # Specs for block-protected-branch-push and block-fixup-push. The scripts
 # under test are the generated step commands, as hk runs them. The ref lines
-# arrive in HK_HOOKS_REFS and the settings in the other HK_HOOKS_* variables,
+# arrive in REPO_POLICY_PACK_REFS and the settings in the other REPO_POLICY_PACK_* variables,
 # as in the real step.
 #
 # Three layers:
@@ -21,10 +21,10 @@
 # here goes to a bare repository under a temporary directory.
 
 # pkl_expr <expression>: print the value of the expression in
-# src/CommunityHealth.pkl. A CA bundle is used when HK_HOOKS_PKL_CA is set or
+# src/CommunityHealth.pkl. A CA bundle is used when REPO_POLICY_PACK_PKL_CA is set or
 # the agent proxy bundle exists; TLS verification stays on.
 pkl_expr() {
-  pe_ca="${HK_HOOKS_PKL_CA:-}"
+  pe_ca="${REPO_POLICY_PACK_PKL_CA:-}"
   if [ -z "$pe_ca" ] && [ -f /root/.ccr/ca-bundle.crt ]; then pe_ca=/root/.ccr/ca-bundle.crt; fi
   if [ -n "$pe_ca" ]; then
     pkl eval --ca-certificates "$pe_ca" -f plain -x "$1" "$SHELLSPEC_PROJECT_ROOT/src/CommunityHealth.pkl"
@@ -75,17 +75,17 @@ history() {
 # ref_line <local ref> <local sha> <remote ref> <remote sha>
 ref_line() { printf '%s %s %s %s\n' "$1" "$2" "$3" "$4"; }
 
-# run_in_repo <script> with the settings in the environment: HK_HOOKS_REFS is
+# run_in_repo <script> with the settings in the environment: REPO_POLICY_PACK_REFS is
 # $REFS, and the others default to the step defaults. Output and the status
 # word follow: pass or block.
 run_script() {
   rs_script=$1
   (
     cd "$P_REPO" || exit 9
-    HK_HOOKS_REFS=$REFS \
-      HK_HOOKS_PROTECTED="${PROTECTED-main master}" \
-      HK_HOOKS_ALLOW_FORCE="${ALLOW_FORCE-false}" \
-      HK_HOOKS_ALLOW_DELETE="${ALLOW_DELETE-false}" \
+    REPO_POLICY_PACK_REFS=$REFS \
+      REPO_POLICY_PACK_PROTECTED="${PROTECTED-main master}" \
+      REPO_POLICY_PACK_ALLOW_FORCE="${ALLOW_FORCE-false}" \
+      REPO_POLICY_PACK_ALLOW_DELETE="${ALLOW_DELETE-false}" \
       "${SHELLSPEC_SHELL:?SHELLSPEC_SHELL is not set}" "$rs_script" </dev/null
   )
 }
@@ -388,7 +388,7 @@ Describe 'block-protected-branch-push'
       run() {
         history; PROTECTED=
         REFS=$(ref_line refs/heads/main "$C2" refs/heads/main "$C1")
-        echo "$(verdict "$PROT") $(said "$PROT" 'HK_HOOKS_PROTECTED')"
+        echo "$(verdict "$PROT") $(said "$PROT" 'REPO_POLICY_PACK_PROTECTED')"
       }
       When call run
       The output should equal 'block yes'
@@ -486,7 +486,7 @@ Describe 'block-protected-branch-push'
     It 'passes when the variable is not set at all'
       run() {
         history
-        ( cd "$P_REPO" && env -u HK_HOOKS_REFS HK_HOOKS_PROTECTED='main master' "$SHELLSPEC_SHELL" "$PROT" </dev/null ) >/dev/null 2>&1
+        ( cd "$P_REPO" && env -u REPO_POLICY_PACK_REFS REPO_POLICY_PACK_PROTECTED='main master' "$SHELLSPEC_SHELL" "$PROT" </dev/null ) >/dev/null 2>&1
         echo "rc=$?"
       }
       When call run
@@ -513,7 +513,7 @@ Describe 'block-protected-branch-push'
     It 'reads standard input as nothing, not as the ref lines'
       run() {
         history
-        ( cd "$P_REPO" && printf 'refs/heads/main %s refs/heads/main %s\n' "$C2" "$C1" | HK_HOOKS_PROTECTED=main "$SHELLSPEC_SHELL" "$PROT" ) >/dev/null 2>&1
+        ( cd "$P_REPO" && printf 'refs/heads/main %s refs/heads/main %s\n' "$C2" "$C1" | REPO_POLICY_PACK_PROTECTED=main "$SHELLSPEC_SHELL" "$PROT" ) >/dev/null 2>&1
         echo "rc=$?"
       }
       When call run
@@ -582,7 +582,7 @@ Describe 'block-protected-branch-push'
     It 'traces the script when set'
       run() {
         history; REFS=
-        ( cd "$P_REPO" && HOOKS_DEBUG=1 HK_HOOKS_REFS='' HK_HOOKS_PROTECTED=main "$SHELLSPEC_SHELL" "$PROT" ) 2>&1
+        ( cd "$P_REPO" && HOOKS_DEBUG=1 REPO_POLICY_PACK_REFS='' REPO_POLICY_PACK_PROTECTED=main "$SHELLSPEC_SHELL" "$PROT" ) 2>&1
       }
       When call run
       The output should include 'pb_blocked'
@@ -975,7 +975,7 @@ Describe 'block-fixup-push'
 End
 
 # ---- real pushes through a hook that mimics hk ----------------------------
-# The hook reads standard input into HK_HOOKS_REFS, as the hk step does, and
+# The hook reads standard input into REPO_POLICY_PACK_REFS, as the hk step does, and
 # runs the generated command with the shell that runs the spec.
 
 Describe 'real git push through a hook that passes the ref lines in the environment'
@@ -987,8 +987,8 @@ Describe 'real git push through a hook that passes the ref lines in the environm
   install_push_hook() {
     {
       printf '%s\n' '#!/bin/sh'
-      printf '%s\n' 'HK_HOOKS_REFS=$(cat); export HK_HOOKS_REFS'
-      printf '%s\n' 'HK_HOOKS_PROTECTED=${HK_HOOKS_PROTECTED-main master}; export HK_HOOKS_PROTECTED'
+      printf '%s\n' 'REPO_POLICY_PACK_REFS=$(cat); export REPO_POLICY_PACK_REFS'
+      printf '%s\n' 'REPO_POLICY_PACK_PROTECTED=${REPO_POLICY_PACK_PROTECTED-main master}; export REPO_POLICY_PACK_PROTECTED'
       printf '"%s" "%s" || exit 1\n' "$SHELLSPEC_SHELL" "$PROT"
       printf '"%s" "%s" || exit 1\n' "$SHELLSPEC_SHELL" "$FIXUP"
     } >"$P_REPO/.git/hooks/pre-push"
@@ -1089,7 +1089,7 @@ Describe 'real git push through a hook that passes the ref lines in the environm
     run() {
       seed; g switch --quiet -c "$HOSTILE"; commit one
       g push --quiet --no-verify origin "$HOSTILE"; commit two
-      HK_HOOKS_PROTECTED='x*' outcome "refs/heads/$HOSTILE" origin "$HOSTILE"
+      REPO_POLICY_PACK_PROTECTED='x*' outcome "refs/heads/$HOSTILE" origin "$HOSTILE"
       find "$P_REPO" "$P_BARE" "$P_WORK" -name 'PWNED*' | wc -l | tr -d ' '
     }
     When call run
@@ -1099,7 +1099,7 @@ Describe 'real git push through a hook that passes the ref lines in the environm
   It 'blocks a deletion of a branch whose name matches release/*'
     run() {
       seed; g push --quiet origin main:refs/heads/release/1.0
-      HK_HOOKS_PROTECTED='release/*' outcome refs/heads/release/1.0 origin :release/1.0
+      REPO_POLICY_PACK_PROTECTED='release/*' outcome refs/heads/release/1.0 origin :release/1.0
     }
     When call run
     The output should equal blocked

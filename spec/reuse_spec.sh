@@ -11,14 +11,14 @@
 
 # Specs for reuse-annotate and reuse-lint. The scripts under test are the
 # generated step commands, as hk runs them: `sh -o errexit -c <command>` in the
-# repository root, with the settings in HK_HOOKS_REUSE_* variables. The reuse
+# repository root, with the settings in REPO_POLICY_PACK_REUSE_* variables. The reuse
 # tool is on PATH when the spec runs under mise. The examples that need no
 # header work build their own throwaway repository.
 
 # build_steps: write the generated fix and check commands.
 build_steps() {
   RU_DIR=$(mktemp -d)
-  ru_ca="${HK_HOOKS_PKL_CA:-}"
+  ru_ca="${REPO_POLICY_PACK_PKL_CA:-}"
   if [ -z "$ru_ca" ] && [ -f /root/.ccr/ca-bundle.crt ]; then ru_ca=/root/.ccr/ca-bundle.crt; fi
   for ru_pair in 'fix:annotate(new Options.ReuseOptions { copyright = "Adam Moss"; license = "Apache-2.0" }).fix:annotate.sh' 'check:lint.check:lint.sh'; do
     ru_expr=${ru_pair#*:}
@@ -55,13 +55,13 @@ put() {
 
 # annotate: the fix command, with the default settings.
 annotate() {
-  (cd "$RU_REPO" && HK_HOOKS_REUSE_COPYRIGHT='Adam Moss' HK_HOOKS_REUSE_LICENSE='Apache-2.0' \
-    HK_HOOKS_REUSE_STYLES='.pkl=cppsingle' run_hook -o errexit -c "$(cat "$RU_ANNOTATE")" </dev/null)
+  (cd "$RU_REPO" && REPO_POLICY_PACK_REUSE_COPYRIGHT='Adam Moss' REPO_POLICY_PACK_REUSE_LICENSE='Apache-2.0' \
+    REPO_POLICY_PACK_REUSE_STYLES='.pkl=cppsingle' run_hook -o errexit -c "$(cat "$RU_ANNOTATE")" </dev/null)
 }
 
 # annotate_with <copyright> <license> <styles>: the fix command, with the settings given.
 annotate_with() {
-  (cd "$RU_REPO" && HK_HOOKS_REUSE_COPYRIGHT=$1 HK_HOOKS_REUSE_LICENSE=$2 HK_HOOKS_REUSE_STYLES=$3 \
+  (cd "$RU_REPO" && REPO_POLICY_PACK_REUSE_COPYRIGHT=$1 REPO_POLICY_PACK_REUSE_LICENSE=$2 REPO_POLICY_PACK_REUSE_STYLES=$3 \
     run_hook -o errexit -c "$(cat "$RU_ANNOTATE")" </dev/null)
 }
 
@@ -198,8 +198,8 @@ Describe 'reuse-annotate'
       put t.sh 'echo hi\n'
       Skip if 'reuse has no French translation of its messages here' untranslated
       french() {
-        (cd "$RU_REPO" && LANGUAGE=fr LC_ALL=fr_FR.UTF-8 LANG=fr_FR.UTF-8 HK_HOOKS_REUSE_COPYRIGHT='Adam Moss' \
-          HK_HOOKS_REUSE_LICENSE='Apache-2.0' HK_HOOKS_REUSE_STYLES='' \
+        (cd "$RU_REPO" && LANGUAGE=fr LC_ALL=fr_FR.UTF-8 LANG=fr_FR.UTF-8 REPO_POLICY_PACK_REUSE_COPYRIGHT='Adam Moss' \
+          REPO_POLICY_PACK_REUSE_LICENSE='Apache-2.0' REPO_POLICY_PACK_REUSE_STYLES='' \
           run_hook -o errexit -c "$(cat "$RU_ANNOTATE")" </dev/null)
       }
       When call french
@@ -315,8 +315,8 @@ line.sh' 'echo hi\n'
       Skip if 'reuse is in a system directory' reuse_in_system_path
       put i.sh 'echo hi\n'
       no_reuse() {
-        (cd "$RU_REPO" && PATH="$(dirname "$(command -v git)"):/usr/bin:/bin" HK_HOOKS_REUSE_COPYRIGHT='Adam Moss' \
-          HK_HOOKS_REUSE_LICENSE='Apache-2.0' HK_HOOKS_REUSE_STYLES='' \
+        (cd "$RU_REPO" && PATH="$(dirname "$(command -v git)"):/usr/bin:/bin" REPO_POLICY_PACK_REUSE_COPYRIGHT='Adam Moss' \
+          REPO_POLICY_PACK_REUSE_LICENSE='Apache-2.0' REPO_POLICY_PACK_REUSE_STYLES='' \
           run_hook -o errexit -c "$(cat "$RU_ANNOTATE")" </dev/null)
       }
       When call no_reuse

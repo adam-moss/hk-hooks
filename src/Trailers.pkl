@@ -13,7 +13,7 @@ import "Options.pkl"
 /// path travels in an environment variable (see `env` below) and the command
 /// expands it inside double quotes. The path is data and never code. The
 /// script itself never contains a template marker.
-local const argument = "set -- \"$HK_HOOKS_MESSAGE_FILE\"\n"
+local const argument = "set -- \"$REPO_POLICY_PACK_MESSAGE_FILE\"\n"
 
 /// The shared process-tree functions. The trailer scripts use them to learn
 /// the cleanup mode of the owning git command, so that they can tell an
@@ -27,12 +27,12 @@ local processTree: String = Script.load("scripts/lib/process-tree.sh")
 steps: Mapping<String, hk.Step> = new {
   ["add-config-trailer"] {
     exclusive = true
-    env { ["HK_HOOKS_MESSAGE_FILE"] = "{{commit_msg_file}}" }
+    env { ["REPO_POLICY_PACK_MESSAGE_FILE"] = "{{commit_msg_file}}" }
     check = argument + processTree + Script.load("scripts/add-config-trailer.sh")
   }
   ["add-skipped-trailer"] {
     exclusive = true
-    env { ["HK_HOOKS_MESSAGE_FILE"] = "{{commit_msg_file}}" }
+    env { ["REPO_POLICY_PACK_MESSAGE_FILE"] = "{{commit_msg_file}}" }
     check = argument + processTree + Script.load("scripts/add-skipped-trailer.sh")
   }
 }
@@ -44,7 +44,7 @@ steps: Mapping<String, hk.Step> = new {
 /// The step only reads the message file, so unlike the two trailer steps it
 /// is not exclusive: no other step can lose an update because of it. Both
 /// values reach the script as data in the step environment, the message file
-/// in `HK_HOOKS_MESSAGE_FILE` and the option in `HK_HOOKS_MATCH_AUTHOR`, which
+/// in `REPO_POLICY_PACK_MESSAGE_FILE` and the option in `REPO_POLICY_PACK_MATCH_AUTHOR`, which
 /// is `true` or `false`. The command is a title comment, the process-tree
 /// functions (for the abandoned-message check), and the script text, and it
 /// holds neither value.
@@ -52,8 +52,8 @@ function checkSignoff(options: Options.SignoffOptions): hk.Step = new {
   check = "# check-signoff: fails a commit message that has no Signed-off-by trailer\n"
     + processTree + Script.load("scripts/check-signoff.sh")
   env {
-    ["HK_HOOKS_MESSAGE_FILE"] = "{{commit_msg_file}}"
-    ["HK_HOOKS_MATCH_AUTHOR"] = options.matchAuthor.toString()
+    ["REPO_POLICY_PACK_MESSAGE_FILE"] = "{{commit_msg_file}}"
+    ["REPO_POLICY_PACK_MATCH_AUTHOR"] = options.matchAuthor.toString()
   }
 }
 
@@ -67,8 +67,8 @@ local agents: String = Script.load("scripts/lib/agents.sh")
 ///
 /// The step rewrites the message file, so it is exclusive, like the other
 /// trailer steps. Both values reach the script as data in the step
-/// environment, the message file in `HK_HOOKS_MESSAGE_FILE` and the key in
-/// `HK_HOOKS_TRAILER_KEY`, which Pkl has validated as an
+/// environment, the message file in `REPO_POLICY_PACK_MESSAGE_FILE` and the key in
+/// `REPO_POLICY_PACK_TRAILER_KEY`, which Pkl has validated as an
 /// `Options.TrailerKey`. The command is a title comment, the process-tree
 /// functions, the agent table, and the script text, and it holds neither
 /// value.
@@ -83,8 +83,8 @@ function addAgentTrailer(options: Options.AgentTrailerOptions): hk.Step = new {
   check = "# add-agent-trailer: adds a trailer naming a detected AI coding agent\n"
     + processTree + agents + Script.load("scripts/add-agent-trailer.sh")
   env {
-    ["HK_HOOKS_MESSAGE_FILE"] = "{{commit_msg_file}}"
-    ["HK_HOOKS_TRAILER_KEY"] = options.key
+    ["REPO_POLICY_PACK_MESSAGE_FILE"] = "{{commit_msg_file}}"
+    ["REPO_POLICY_PACK_TRAILER_KEY"] = options.key
   }
 }
 
@@ -107,5 +107,5 @@ function addAgentTrailer(options: Options.AgentTrailerOptions): hk.Step = new {
 blockAgentCommits: hk.Step = new {
   check = "# block-agent-commits: fails a commit when an AI coding agent is detected\n"
     + processTree + agents + Script.load("scripts/block-agent-commits.sh")
-  env { ["HK_HOOKS_MESSAGE_FILE"] = "{{commit_msg_file}}" }
+  env { ["REPO_POLICY_PACK_MESSAGE_FILE"] = "{{commit_msg_file}}" }
 }

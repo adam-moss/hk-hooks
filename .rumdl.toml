@@ -60,7 +60,7 @@ max-width = 0
 style = "sentence-case"
 # Proper nouns that keep their capital inside a heading. Sentence case is a
 # rule about the writing, not about names, and MD063 cannot know a name.
-ignore-words = ["Docker", "Forgejo", "GitHub", "GitLab", "hk", "hk-hooks", "Pkl", "Renovate", "ShellSpec"]
+ignore-words = ["Docker", "Forgejo", "GitHub", "GitLab", "hk", "repo-policy-pack", "Pkl", "Renovate", "ShellSpec"]
 preserve-cased-words = true
 
 [MD082]

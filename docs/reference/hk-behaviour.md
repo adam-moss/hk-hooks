@@ -1,7 +1,7 @@
 ---
 title: hk behaviour record
 subtitle: Verified behaviour of hk 2.15.0 and 2.18.0 and the pinned package URL
-description: Reference record of the hk behaviour that the hk-hooks package depends on, with the command output that proves each answer.
+description: Reference record of the hk behaviour that the repo-policy-pack package depends on, with the command output that proves each answer.
 owner: Adam Moss
 diataxis_type: reference
 icon: lucide/microscope
@@ -10,9 +10,15 @@ icon: lucide/microscope
 # Hk behaviour record
 
 This document records what hk does, as shown by real command output. Tasks 4 to
-7 of the hk-hooks plan rely on the answers here. Every answer carries the
-command and output that prove it. Where something is not proven, the text says
-"not proven" and gives the reason.
+7 of the repo-policy-pack plan rely on the answers here. Every answer carries
+the command and output that prove it. Where something is not proven, the text
+says "not proven" and gives the reason.
+
+The package was named hk-hooks when these experiments ran, so the quoted
+commands, URLs, and environment variable names use that name and the
+`HK_HOOKS_` prefix. They stay as run, because they are the evidence. The package
+is now named repo-policy-pack, and its variables use the `REPO_POLICY_PACK_`
+prefix.
 
 hk prints an en-dash between the fields of its progress lines. The output is
 quoted here with each en-dash replaced by a hyphen, because the repository
@@ -31,9 +37,9 @@ the quoted output was changed.
 | Hook firing on amend and rebase               | See the matrix under Hooks on amend and rebase                                                                                                                                                                                                    | Yes                                                 |
 
 None of these answers contradicts the design at
-`docs/explanation/design/2026-12-02-hk-hooks-design.md`. Four points need a
-design adjustment or a note, and they are listed under Consequences for the
-design.
+`docs/explanation/design/2026-12-02-repo-policy-pack-design.md`. Four points
+need a design adjustment or a note, and they are listed under Consequences for
+the design.
 
 ## Environment
 

@@ -1,7 +1,7 @@
 ---
 title: Explanation
-subtitle: Why hk-hooks is built the way it is
-description: "Index of the hk-hooks explanation pages: the design documents and the architecture decision records."
+subtitle: Why repo-policy-pack is built the way it is
+description: "Index of the repo-policy-pack explanation pages: the design documents and the architecture decision records."
 owner: Adam Moss
 diataxis_type: explanation
 icon: lucide/lightbulb

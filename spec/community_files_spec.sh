@@ -6,13 +6,13 @@
 
 # Specs for check-community-files. The script under test is the generated step
 # command, the forge-paths library followed by the script, as hk runs it. The
-# settings reach it in HK_HOOKS_* environment variables, as in the real step.
+# settings reach it in REPO_POLICY_PACK_* environment variables, as in the real step.
 # The check inspects the working tree, so the examples create files on disk.
 
 # build_check: write the generated step command to a temporary directory.
 build_check() {
   CF_DIR=$(mktemp -d)
-  cf_ca="${HK_HOOKS_PKL_CA:-}"
+  cf_ca="${REPO_POLICY_PACK_PKL_CA:-}"
   if [ -z "$cf_ca" ] && [ -f /root/.ccr/ca-bundle.crt ]; then cf_ca=/root/.ccr/ca-bundle.crt; fi
   if [ -n "$cf_ca" ]; then
     pkl eval --ca-certificates "$cf_ca" -f plain \
@@ -53,7 +53,7 @@ ALL="README LICENSE CODE_OF_CONDUCT CONTRIBUTING SECURITY"
 check() {
   (
     cd "$CF_REPO" || exit 9
-    HK_HOOKS_REQUIRED=$1 HK_HOOKS_FORGES=$2 HK_HOOKS_INHERITED=$3 \
+    REPO_POLICY_PACK_REQUIRED=$1 REPO_POLICY_PACK_FORGES=$2 REPO_POLICY_PACK_INHERITED=$3 \
       "${SHELLSPEC_SHELL:?SHELLSPEC_SHELL is not set}" "$CF_SCRIPT" </dev/null
   )
 }

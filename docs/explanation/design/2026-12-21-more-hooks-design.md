@@ -1,13 +1,13 @@
 ---
-title: hk-hooks additional hooks design
+title: repo-policy-pack additional hooks design
 subtitle: Community file checks, push guards, sign-off checks, and AI agent disclosure
-description: Design for six further hk-hooks steps that work with GitHub, GitLab, and Forgejo repositories, and that record or restrict AI coding agent involvement through an Assisted-by trailer.
+description: Design for six further repo-policy-pack steps that work with GitHub, GitLab, and Forgejo repositories, and that record or restrict AI coding agent involvement through an Assisted-by trailer.
 owner: Adam Moss
 diataxis_type: explanation
 icon: lucide/drafting-compass
 ---
 
-# Hk-hooks additional hooks design
+# Repo-policy-pack additional hooks design
 
 ## Status
 
@@ -20,13 +20,13 @@ differs from the text above. The owner set the version number of the release
 that carries them to 0.2.0.
 
 This document supersedes the non-goal "Adding hooks that do not exist upstream"
-in `2026-12-02-hk-hooks-design.md`. Every other part of that design still
-applies.
+in `2026-12-02-repo-policy-pack-design.md`. Every other part of that design
+still applies.
 
 ## Intent
 
-`hk-hooks` replaces three of the owner's GitLab pre-commit repositories. The
-owner now wants it to grow past that, in two directions:
+`repo-policy-pack` replaces three of the owner's GitLab pre-commit repositories.
+The owner now wants it to grow past that, in two directions:
 
 1. More community health hooks, for repositories hosted on GitHub, GitLab, or
    Forgejo.
@@ -150,8 +150,8 @@ The six steps need settings that the existing steps do not, for example the
 protected branch names. Pkl modules expose a function for each configurable
 step. A function takes a typed options object, validates it at evaluation time,
 and returns an hk step whose settings travel in step environment variables. This
-is the same pattern as `HK_HOOKS_MESSAGE_FILE`: configuration is data that a
-script expands inside double quotes, never code.
+is the same pattern as `REPO_POLICY_PACK_MESSAGE_FILE`: configuration is data
+that a script expands inside double quotes, never code.
 
 Validation rules, enforced by Pkl before hk sees the step:
 
@@ -221,10 +221,10 @@ Rules:
    required file list are the first things a project changes. Rejected.
 
 For detection, an alternative was to require an explicit user setting such as
-`HK_HOOKS_AGENT` and to detect nothing. It is more predictable and spoof-proof,
-but it records nothing when a user forgets to set it, which is the case the step
-exists for. The chosen design may still honour an explicit setting as the first
-signal.
+`REPO_POLICY_PACK_AGENT` and to detect nothing. It is more predictable and
+spoof-proof, but it records nothing when a user forgets to set it, which is the
+case the step exists for. The chosen design may still honour an explicit setting
+as the first signal.
 
 ## Assumptions
 

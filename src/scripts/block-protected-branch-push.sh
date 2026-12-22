@@ -2,18 +2,18 @@
 # Blocks a push that updates, force-updates, or deletes a protected branch.
 # A push that creates it, which is the first push of the branch to a remote
 # that does not have it, is allowed. Meant for pre-push. The ref lines that git writes to a pre-push
-# hook reach the script as data in HK_HOOKS_REFS (hk renders its hook_stdin
+# hook reach the script as data in REPO_POLICY_PACK_REFS (hk renders its hook_stdin
 # template value into it), one line for each ref that the push changes:
 #   <local ref> <local object name> <remote ref> <remote object name>
 # An up-to-date push gives no line, and the script passes. Evidence for these
 # shapes is in docs/reference/hk-behaviour.md (Pre-push input).
 #
 # Settings arrive as data in the environment, never as code:
-#   HK_HOOKS_PROTECTED     protected branch patterns, separated by spaces
-#   HK_HOOKS_ALLOW_FORCE   the word true allows any update of a protected
+#   REPO_POLICY_PACK_PROTECTED     protected branch patterns, separated by spaces
+#   REPO_POLICY_PACK_ALLOW_FORCE   the word true allows any update of a protected
 #                          branch, including a force update. Any other value,
 #                          or none, does not.
-#   HK_HOOKS_ALLOW_DELETE  the word true allows the deletion of a protected
+#   REPO_POLICY_PACK_ALLOW_DELETE  the word true allows the deletion of a protected
 #                          branch. Any other value, or none, does not.
 # Pkl has already validated the patterns. The list is split by hand, and
 # globbing is switched off, so a pattern cannot expand against the files of
@@ -91,10 +91,10 @@ is_hex() {
   return 0
 }
 
-# is_protected <branch>: succeed when a pattern of HK_HOOKS_PROTECTED matches
+# is_protected <branch>: succeed when a pattern of REPO_POLICY_PACK_PROTECTED matches
 # the whole branch name.
 is_protected() {
-  ip_rest=$HK_HOOKS_PROTECTED
+  ip_rest=$REPO_POLICY_PACK_PROTECTED
   while [ -n "$ip_rest" ]; do
     ip_pattern=${ip_rest%% *}
     ip_rest=${ip_rest#"$ip_pattern"}
@@ -133,15 +133,15 @@ refuse() {
   printf 'block-protected-branch-push: %s\n' "$1" >&2
 }
 
-if [ -z "${HK_HOOKS_PROTECTED:-}" ]; then
-  refuse 'HK_HOOKS_PROTECTED is empty, so the step cannot tell which branches are protected'
+if [ -z "${REPO_POLICY_PACK_PROTECTED:-}" ]; then
+  refuse 'REPO_POLICY_PACK_PROTECTED is empty, so the step cannot tell which branches are protected'
   exit 1
 fi
 
 pb_allow_force=no
-[ "${HK_HOOKS_ALLOW_FORCE:-}" = true ] && pb_allow_force=yes
+[ "${REPO_POLICY_PACK_ALLOW_FORCE:-}" = true ] && pb_allow_force=yes
 pb_allow_delete=no
-[ "${HK_HOOKS_ALLOW_DELETE:-}" = true ] && pb_allow_delete=yes
+[ "${REPO_POLICY_PACK_ALLOW_DELETE:-}" = true ] && pb_allow_delete=yes
 
 pb_blocked=0
 while IFS=' ' read -r _ pb_new pb_ref pb_old _; do
@@ -167,7 +167,7 @@ while IFS=' ' read -r _ pb_new pb_ref pb_old _; do
   esac
   pb_blocked=1
 done <<EOF_REFS
-${HK_HOOKS_REFS:-}
+${REPO_POLICY_PACK_REFS:-}
 EOF_REFS
 
 if [ "$pb_blocked" -ne 0 ]; then

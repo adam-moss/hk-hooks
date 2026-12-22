@@ -1,7 +1,7 @@
 ---
 title: Decision records
-subtitle: Architecture decisions for hk-hooks
-description: Index of the hk-hooks architecture decision records.
+subtitle: Architecture decisions for repo-policy-pack
+description: Index of the repo-policy-pack architecture decision records.
 owner: Adam Moss
 diataxis_type: explanation
 icon: lucide/scale

@@ -1,13 +1,13 @@
 ---
-title: hk-hooks design
+title: repo-policy-pack design
 subtitle: A Pkl package of shell-based git hooks for hk
-description: Design for hk-hooks, a Pkl package that replaces three GitLab pre-commit hook repositories with hk steps whose shell scripts ship inside the package.
+description: Design for repo-policy-pack, a Pkl package that replaces three GitLab pre-commit hook repositories with hk steps whose shell scripts ship inside the package.
 owner: Adam Moss
 diataxis_type: explanation
 icon: lucide/drafting-compass
 ---
 
-# Hk-hooks design
+# Repo-policy-pack design
 
 ## Status
 
@@ -21,11 +21,11 @@ The owner maintains three pre-commit hook repositories on GitLab:
 - `gitlab.com/adam-moss/pre-commit-ssh-git-signing-key`
 - `gitlab.com/repo-hooks/pre-commit-community-health`
 
-The owner now uses [hk](https://hk.jdx.dev) instead of pre-commit. `hk-hooks` is
-a single Pkl package that modernises and replaces all three. It provides six
-hooks as hk steps. Each step runs a POSIX shell script, and every script is
-stored inside the package, so a consuming repository needs no script files of
-its own.
+The owner now uses [hk](https://hk.jdx.dev) instead of pre-commit.
+`repo-policy-pack` is a single Pkl package that modernises and replaces all
+three. It provides six hooks as hk steps. Each step runs a POSIX shell script,
+and every script is stored inside the package, so a consuming repository needs
+no script files of its own.
 
 ## Goals
 
@@ -79,7 +79,7 @@ Chosen by the owner:
   hook manager, so a later change of tool does not force another rename.
 - Step ids drop the `pre-commit`, `ssh-git`, and `commit` or `push` qualifiers
   that the old repository names carried.
-- The package is named `hk-hooks` and lives in `/home/claude/hk-hooks`.
+- The package is named `repo-policy-pack` and lives in `/home/claude/hk-hooks`.
 - The licence is Apache-2.0.
 
 The step ids `add-config-trailer` and `add-skipped-trailer` were adjusted by the
@@ -90,7 +90,7 @@ ids.
 ## Package structure
 
 ```text
-hk-hooks/
+repo-policy-pack/
   PklProject
   mise.toml
   LICENSE

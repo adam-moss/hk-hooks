@@ -50,7 +50,7 @@ hostile() {
 # the step script (which starts its code with `set -eu`).
 build_checks() {
   AG_DIR=$(mktemp -d)
-  bc_ca="${HK_HOOKS_PKL_CA:-}"
+  bc_ca="${REPO_POLICY_PACK_PKL_CA:-}"
   if [ -z "$bc_ca" ] && [ -f /root/.ccr/ca-bundle.crt ]; then bc_ca=/root/.ccr/ca-bundle.crt; fi
   for bc_pair in 'add:addAgentTrailer(new Options.AgentTrailerOptions {}).check' 'block:blockAgentCommits.check'; do
     bc_name=${bc_pair%%:*}
@@ -74,19 +74,19 @@ prepare() {
   AG_REPO="$AG_BASE/repo with space"
   mkdir "$AG_REPO" "$AG_BASE/bin"
   git init --quiet --initial-branch=main "$AG_REPO"
-  git -C "$AG_REPO" config user.name 'hk-hooks test'
-  git -C "$AG_REPO" config user.email 'hk-hooks-test@example.invalid'
+  git -C "$AG_REPO" config user.name 'repo-policy-pack test'
+  git -C "$AG_REPO" config user.email 'repo-policy-pack-test@example.invalid'
   git -C "$AG_REPO" config commit.gpgsign false
 }
 cleanup() { rm -rf "$AG_BASE"; }
 
 # install <check name> [trailer key]: the generated command as the commit-msg
-# hook. Without a key, HK_HOOKS_TRAILER_KEY is Assisted-by, as Pkl sets it.
+# hook. Without a key, REPO_POLICY_PACK_TRAILER_KEY is Assisted-by, as Pkl sets it.
 install() {
   cp "$AG_DIR/$1.sh" "$AG_BASE/check.sh"
   {
     printf '%s\n' '#!/bin/sh'
-    printf 'HK_HOOKS_MESSAGE_FILE="$1" HK_HOOKS_TRAILER_KEY=%s "%s" -o errexit -c "$(cat "%s")"\n' \
+    printf 'REPO_POLICY_PACK_MESSAGE_FILE="$1" REPO_POLICY_PACK_TRAILER_KEY=%s "%s" -o errexit -c "$(cat "%s")"\n' \
       "${2:-Assisted-by}" "$SHELLSPEC_SHELL" "$AG_BASE/check.sh"
   } >"$AG_REPO/.git/hooks/commit-msg"
   chmod +x "$AG_REPO/.git/hooks/commit-msg"
@@ -97,7 +97,7 @@ install() {
 # passed as empty; only a missing one becomes Assisted-by.
 run_step() {
   printf '%b' "$2" >"$AG_BASE/msg file"
-  (cd "$AG_REPO" && HK_HOOKS_MESSAGE_FILE="$AG_BASE/msg file" HK_HOOKS_TRAILER_KEY="${3-Assisted-by}" \
+  (cd "$AG_REPO" && REPO_POLICY_PACK_MESSAGE_FILE="$AG_BASE/msg file" REPO_POLICY_PACK_TRAILER_KEY="${3-Assisted-by}" \
     run_hook -o errexit -c "$(cat "$AG_DIR/$1.sh")" </dev/null)
 }
 

@@ -1,17 +1,17 @@
 ---
-title: hk-hooks documentation
+title: repo-policy-pack documentation
 subtitle: Shell-based git hooks for hk, packaged as Pkl
-description: The entry point to the hk-hooks documentation, organised by what a reader needs, whether learning, doing, looking up, or understanding.
+description: The entry point to the repo-policy-pack documentation, organised by what a reader needs, whether learning, doing, looking up, or understanding.
 owner: Adam Moss
 diataxis_type: explanation
 icon: lucide/house
 ---
 
-# hk-hooks documentation
+# repo-policy-pack documentation
 
-hk-hooks is a Pkl package of shell-based git hooks for the hk git hook manager.
-The shell scripts travel inside the package. These pages are organised by the
-Diataxis framework, so each page serves one kind of need.
+repo-policy-pack is a Pkl package of shell-based git hooks for the hk git hook
+manager. The shell scripts travel inside the package. These pages are organised
+by the Diataxis framework, so each page serves one kind of need.
 
 | Section                         | Use it to                                        |
 | ------------------------------- | ------------------------------------------------ |
@@ -24,6 +24,6 @@ The [README][readme] holds the hook catalogue and the option tables.
 
 [explanation]: explanation/index.md
 [how-to]: how-to/index.md
-[readme]: https://github.com/adam-moss/hk-hooks#readme
+[readme]: https://github.com/adam-moss/repo-policy-pack#readme
 [reference]: reference/index.md
 [tutorials]: tutorials/index.md
