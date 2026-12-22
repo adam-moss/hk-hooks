@@ -12,7 +12,7 @@
 # - Every `uses:` in the workflows names a full 40-character commit.
 # - The Dockerfile pins its syntax image and its base image by digest.
 # - Every hk package URL in src, spec, tests, and README.md names the release
-#   that mise.toml pins. docs/hk-behaviour.md is left alone: it records what
+#   that mise.toml pins. docs/reference/hk-behaviour.md is left alone: it records what
 #   earlier releases did.
 # - devcontainer.json pins every extension to a version, drops all
 #   capabilities, forbids new privileges, and every volume it mounts is a path

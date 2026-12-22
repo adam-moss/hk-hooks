@@ -5,7 +5,7 @@
 # template value into it), one line for each ref that the push changes:
 #   <local ref> <local object name> <remote ref> <remote object name>
 # An up-to-date push gives no line, and the script passes. Evidence for these
-# shapes is in docs/hk-behaviour.md (Pre-push input).
+# shapes is in docs/reference/hk-behaviour.md (Pre-push input).
 #
 # Settings arrive as data in the environment, never as code:
 #   HK_HOOKS_PROTECTED     protected branch patterns, separated by spaces

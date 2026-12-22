@@ -4,7 +4,7 @@
 # The development container for this repository: Debian with the pinned mise
 # release, which installs every other tool from mise.lock when the container
 # is created (postCreateCommand in devcontainer.json). ShellSpec is not a mise
-# tool here; see docs/development.md for how the test suite finds it.
+# tool here; see docs/how-to/development.md for how the test suite finds it.
 
 # By tag and digest: the tag says which release line, the digest which bytes.
 # Renovate's dockerfile manager expands an ARG used in FROM, and renovate.json

@@ -4,6 +4,7 @@ subtitle: Community file checks, push guards, sign-off checks, and AI agent disc
 description: Design for six further hk-hooks steps that work with GitHub, GitLab, and Forgejo repositories, and that record or restrict AI coding agent involvement through an Assisted-by trailer.
 owner: Adam Moss
 diataxis_type: explanation
+icon: lucide/drafting-compass
 ---
 
 # Hk-hooks additional hooks design
@@ -125,9 +126,9 @@ from the repository root, `docs`, and the forge directories (`.github`,
 
 Correction (plan Task 3): the earlier GitLab CODEOWNERS cell read
 `.gitlab/CODEOWNERS` only. GitLab documentation, read in plan Task 1 and
-recorded in `docs/hk-behaviour.md`, says GitLab checks `CODEOWNERS` in the root,
-then `docs/CODEOWNERS`, then `.gitlab/CODEOWNERS`, and uses the first match. The
-cell now lists all three.
+recorded in `docs/reference/hk-behaviour.md`, says GitLab checks `CODEOWNERS` in
+the root, then `docs/CODEOWNERS`, then `.gitlab/CODEOWNERS`, and uses the first
+match. The cell now lists all three.
 
 Where the evidence says a location is "not documented" (GitLab and Forgejo
 community files such as CODE_OF_CONDUCT, CONTRIBUTING, and SECURITY),
@@ -229,7 +230,7 @@ signal.
 
 - hk 2.15.0 passes a pre-push step the remote name, the remote URL, and the ref
   lines, as `{{hook_args}}` and `{{hook_stdin}}`. This is recorded in
-  `docs/hk-behaviour.md` from an earlier probe.
+  `docs/reference/hk-behaviour.md` from an earlier probe.
 - Environment variables set by an agent reach a git hook, and reach an hk step,
   because git and hk pass their environment to children. This is not yet proven
   for hk steps and is verified in plan Task 1.
@@ -309,11 +310,12 @@ sees the design as it is built.
    mappings feed `Hooks.commitMsg` and `Hooks.prePush`.
 2. **`AGENT` and `AI_AGENT` are not read.** The design said the convention is
    read when its value names a known agent. The sources recorded in
-   `docs/hk-behaviour.md` disagree on which of the two comes first, whether
-   `AGENT` counts at all, and which values opt out, and no vendor documents
-   either one. Reading them would mean choosing a policy that the sources do not
-   support. A user of a generic agent therefore gets no trailer until the owner
-   chooses a policy. The owner has not yet confirmed this choice.
+   `docs/reference/hk-behaviour.md` disagree on which of the two comes first,
+   whether `AGENT` counts at all, and which values opt out, and no vendor
+   documents either one. Reading them would mean choosing a policy that the
+   sources do not support. A user of a generic agent therefore gets no trailer
+   until the owner chooses a policy. The owner has not yet confirmed this
+   choice.
 3. **The process tree walks the ancestors of the step shell, and knows two
    names.** The design said git ancestors. The code walks every ancestor of the
    step shell and compares the base name of the first word of its command line

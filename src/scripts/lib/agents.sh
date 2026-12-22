@@ -11,9 +11,9 @@
 # tried in this order, and the first match wins:
 #
 # 1. The environment (agent_from_env). The table is the "Agent table" in
-#    docs/hk-behaviour.md. Only CLAUDECODE=1 is vendor documented (Anthropic).
+#    docs/reference/hk-behaviour.md. Only CLAUDECODE=1 is vendor documented (Anthropic).
 #    Known false positive of that signal: the same vendor page, as recorded
-#    in docs/hk-behaviour.md, says that the Claude Code IDE extensions also
+#    in docs/reference/hk-behaviour.md, says that the Claude Code IDE extensions also
 #    set CLAUDECODE in their integrated terminals. A human who runs
 #    `git commit` in such a terminal is then detected as Claude Code. This
 #    was not tested in a real IDE, and the script cannot tell the two cases

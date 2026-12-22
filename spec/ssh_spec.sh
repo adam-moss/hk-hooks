@@ -7,7 +7,7 @@
 # Specs for the ssh-agent signing key scripts. A fake ssh-add, first on PATH,
 # keeps a list of loaded keys and records every call. HOME is a temporary
 # directory whose name contains a space and holds a fake key pair. Real git
-# decides when each hook fires, as recorded in docs/hk-behaviour.md: a new
+# decides when each hook fires, as recorded in docs/reference/hk-behaviour.md: a new
 # commit and an amend fire both hooks, a rebase reword fires both, a rebase
 # pick fires only post-commit, and an edit stop followed by an amend fires
 # both.

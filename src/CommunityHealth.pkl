@@ -54,7 +54,7 @@ function checkCommunityFiles(options: Options.CommunityFilesOptions): hk.Step = 
 /// or deletes a protected branch.
 ///
 /// The ref lines reach the script as data in `HK_HOOKS_REFS`, which hk renders
-/// from its `hook_stdin` template value (proven in docs/hk-behaviour.md). The options travel
+/// from its `hook_stdin` template value (proven in docs/reference/hk-behaviour.md). The options travel
 /// in `HK_HOOKS_PROTECTED`, a space-separated list, and in
 /// `HK_HOOKS_ALLOW_FORCE` and `HK_HOOKS_ALLOW_DELETE`, each the word `true` or
 /// `false`. `Options.joinList` fails evaluation for a value that holds

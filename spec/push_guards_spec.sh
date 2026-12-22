@@ -17,7 +17,7 @@
 #      environment variable, as hk does.
 #   3. Real `git push` to a local bare repository through real hk, which
 #      renders {{hook_stdin}} into the step environment.
-# Pushes over SSH or HTTPS were not probed (docs/hk-behaviour.md). Every push
+# Pushes over SSH or HTTPS were not probed (docs/reference/hk-behaviour.md). Every push
 # here goes to a bare repository under a temporary directory.
 
 # pkl_expr <expression>: print the value of the expression in

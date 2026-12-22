@@ -6,7 +6,7 @@
 # src/CommunityHealth.pkl.
 #
 # The directories are relative to the repository root, and "." is the root.
-# Sources and the evidence behind each entry are in docs/hk-behaviour.md under
+# Sources and the evidence behind each entry are in docs/reference/hk-behaviour.md under
 # "Forge file locations". Documented facts are:
 #   github   root, .github, and docs for CODE_OF_CONDUCT, CONTRIBUTING,
 #            SECURITY, and SUPPORT.

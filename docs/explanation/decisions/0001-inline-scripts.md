@@ -4,6 +4,7 @@ subtitle: How the shell scripts travel inside the hk-hooks package
 description: Architecture decision record for shipping each hook script as readable text inside the Pkl package, with the context, the decision, the consequences, and the alternatives that were rejected.
 owner: Adam Moss
 diataxis_type: explanation
+icon: lucide/file-code
 ---
 
 # ADR 0001: inline the hook scripts into the step commands
@@ -42,7 +43,7 @@ Two further choices follow from the decision:
   in the step `env` mapping and not in the command. The command expands the
   environment variable inside double quotes. hk 2.15.0 has no shell quoting
   filter for templates, so this keeps the rendered value out of the shell parser
-  (`docs/hk-behaviour.md`).
+  (`docs/reference/hk-behaviour.md`).
 - The two blocking scripts share `src/scripts/lib/process-tree.sh`. Each step
   command is one inlined script, so `src/CommunityHealth.pkl` puts the shared
   functions in front of each blocking script.
@@ -61,7 +62,8 @@ Two further choices follow from the decision:
 - A change to a script needs a new package release, because package contents are
   immutable once published.
 - The packaged relative `read()` was proven through both the pkl CLI and hk,
-  with a locally built ZIP, in `spec/e2e_spec.sh` and `docs/hk-behaviour.md`.
+  with a locally built ZIP, in `spec/e2e_spec.sh` and
+  `docs/reference/hk-behaviour.md`.
 
 ## Alternatives considered
 

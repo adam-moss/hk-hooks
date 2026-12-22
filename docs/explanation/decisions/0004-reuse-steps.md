@@ -4,6 +4,7 @@ subtitle: Why the package adds an SPDX header on commit and lints the tree
 description: Architecture decision record for the reuse-annotate and reuse-lint steps, with the context, the decision, the consequences, the assumptions, the risks, the constraints, and the alternatives that were rejected.
 owner: Adam Moss
 diataxis_type: explanation
+icon: lucide/scale
 ---
 
 # ADR 0004: REUSE steps
@@ -26,7 +27,7 @@ to any repository that uses hk, as steps of this package.
 
 - hk 2.18.0 ships no builtin for `reuse`. A search of the cached package
   (`Builtins.pkl`, `builtins/`, and `builtins_meta.json`) for the word found
-  nothing (`docs/hk-behaviour.md`, "REUSE steps").
+  nothing (`docs/reference/hk-behaviour.md`, "REUSE steps").
 - The holder and the licence belong to the project, so no default is right.
 - `reuse annotate` cannot write a comment into every format. It does not know
   Pkl by name, it writes a separate `.license` file for a binary file, and it
@@ -82,7 +83,7 @@ Two steps, in `src/Reuse.pkl`, for the `pre-commit` hook.
 ## Assumptions
 
 - The consumer installs `reuse` 6.3.0 or later. The behaviour recorded in
-  `docs/hk-behaviour.md` is for 6.3.0.
+  `docs/reference/hk-behaviour.md` is for 6.3.0.
 - The consumer runs the hook with `fix = true`, and a licence text is committed
   under `LICENSES/`.
 - A commit is made in the year that the header records, except across midnight

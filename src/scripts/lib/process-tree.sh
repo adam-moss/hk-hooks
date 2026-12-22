@@ -9,7 +9,7 @@
 # The walk starts at the shell running the script and goes up one parent at a
 # time. It stops at the first ancestor whose executable is named git. That is
 # the process git started to run the hook (the parent of `hk run`, per
-# docs/hk-behaviour.md). Under a rebase reword it is the child
+# docs/reference/hk-behaviour.md). Under a rebase reword it is the child
 # `git commit --amend`, otherwise `git rebase`. It never matches by substring:
 # only the base name of the executable counts.
 #

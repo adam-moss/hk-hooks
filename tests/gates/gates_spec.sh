@@ -75,10 +75,22 @@ Describe 'the gates'
       The output should include 'OK:'
     End
     It 'rejects a document with no owner'
-      sed -i '/^owner:/d' "$SCRATCH/docs/migration.md"
+      sed -i '/^owner:/d' "$SCRATCH/docs/how-to/migration.md"
       When call gate front-matter
       The status should be failure
       The output should include 'lacks owner'
+    End
+    It 'rejects a document with no icon'
+      sed -i '/^icon:/d' "$SCRATCH/docs/how-to/migration.md"
+      When call gate front-matter
+      The status should be failure
+      The output should include 'lacks icon'
+    End
+    It 'rejects an icon that is not a lower-case Lucide name'
+      sed -i 's|^icon:.*|icon: lucide/BookOpen|' "$SCRATCH/docs/how-to/migration.md"
+      When call gate front-matter
+      The status should be failure
+      The output should include 'names icon "lucide/BookOpen"'
     End
   End
 
@@ -89,7 +101,7 @@ Describe 'the gates'
       The output should include 'OK:'
     End
     It 'rejects a planted line over 80 characters'
-      printf '\n%s\n' "$(yes word | head -30 | tr '\n' ' ')" >>"$SCRATCH/docs/migration.md"
+      printf '\n%s\n' "$(yes word | head -30 | tr '\n' ' ')" >>"$SCRATCH/docs/how-to/migration.md"
       When call gate markdown
       The status should be failure
       The output should include 'FAIL: rumdl reported the problems'
@@ -105,7 +117,7 @@ Describe 'the gates'
     It 'rejects a planted misspelling'
       # cspell:disable-next-line
       bad=recieved
-      printf '\nThe word %s is wrong.\n' "$bad" >>"$SCRATCH/docs/migration.md"
+      printf '\nThe word %s is wrong.\n' "$bad" >>"$SCRATCH/docs/how-to/migration.md"
       When call gate spelling
       The status should be failure
       The output should include 'Unknown word'

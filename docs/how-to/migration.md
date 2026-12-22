@@ -4,6 +4,7 @@ subtitle: From the three pre-commit hook repositories to one hk package
 description: How to move from pre-commit-trailer, pre-commit-ssh-git-signing-key, and pre-commit-community-health to hk-hooks, with the mapping of hook identifiers and trailer names and the behaviour changes.
 owner: Adam Moss
 diataxis_type: how-to
+icon: lucide/arrow-right-left
 ---
 
 # Migrating to hk-hooks
@@ -52,17 +53,17 @@ trailers and gains the new ones.
 1. Remove the three `repo:` entries from `.pre-commit-config.yaml`, or remove
    the file if nothing else uses it.
 
-2. Add the hk configuration from the usage section of the [README](../README.md)
-   to `hk.pkl`.
+2. Add the hk configuration from the usage section of the
+   [README](https://github.com/adam-moss/hk-hooks#readme) to `hk.pkl`.
 
 3. Run `hk install` to write the git hooks. If pre-commit installed hooks
    earlier, run the following first, so that the two tools do not both write
    the same hook files.
 
-   ```sh
-   pre-commit uninstall --hook-type commit-msg --hook-type post-commit \
-     --hook-type prepare-commit-msg --hook-type pre-push
-   ```
+    ```sh
+    pre-commit uninstall --hook-type commit-msg --hook-type post-commit \
+      --hook-type prepare-commit-msg --hook-type pre-push
+    ```
 
 4. Replace any use of `SKIP` to skip a hook. In hk, skip a step by its new step
    id, for example with the `HK_SKIP_STEPS` environment variable.
@@ -111,7 +112,7 @@ effect. Change 10 adapts the guidance text to hk.
 5. **Skipped hooks source.** The old script read the `SKIP` environment
    variable. The new script runs `hk config get skip_steps`, because the
    environment variable is empty when a skip comes from the Pkl file or git
-   configuration. See `docs/hk-behaviour.md`.
+   configuration. See `docs/reference/hk-behaviour.md`.
 6. **Key search narrowed to `*.pub` files.** This is an intended change. The old
    SSH scripts searched every file under `~/.ssh` for the text of
    `user.signingKey`, except `allowed_signers_file` and `authorized_signatures`.

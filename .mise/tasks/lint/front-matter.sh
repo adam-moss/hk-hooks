@@ -1,9 +1,10 @@
 #!/usr/bin/env sh
-# [MISE] description="Check every document's front matter: five fields, or none on a conventional file"
+# [MISE] description="Check every document's front matter: six fields, or none on a conventional file"
 #
 # Every tracked Markdown document carries front matter with title, subtitle,
-# description, owner, and diataxis_type, and diataxis_type names one of the
-# four Diataxis types, README.md included. The files whose names a forge or a
+# description, owner, diataxis_type, and icon. diataxis_type names one of the
+# four Diataxis types, and icon is a Lucide icon written lucide/ followed by a
+# lower-case hyphenated name, README.md included. The files whose names a forge or a
 # tool defines carry none: CHANGELOG.md, CONTRIBUTING.md, SECURITY.md,
 # SUPPORT.md, CODE_OF_CONDUCT.md, AGENTS.md, and CLAUDE.md, wherever they are. Files under
 # .github/ and .gitlab/ are left alone: the forge defines their front matter,
@@ -43,8 +44,8 @@ check_file() {
       if (bad || kind == "exempt") exit
       if (!open) { print "has no front matter"; exit }
       if (!closed) { print "has front matter that is never closed"; exit }
-      split("title subtitle description owner diataxis_type", required, " ")
-      for (i = 1; i <= 5; i++) {
+      split("title subtitle description owner diataxis_type icon", required, " ")
+      for (i = 1; i <= 6; i++) {
         if (!(required[i] in seen) || seen[required[i]] == "") {
           missing = missing " " required[i]
         }
@@ -53,6 +54,10 @@ check_file() {
       type = seen["diataxis_type"]
       if (type != "tutorial" && type != "how-to" && type != "reference" && type != "explanation") {
         print "names diataxis_type \"" type "\", which is not tutorial, how-to, reference, or explanation"
+        exit
+      }
+      if (seen["icon"] !~ /^lucide\/[a-z0-9]+(-[a-z0-9]+)*$/) {
+        print "names icon \"" seen["icon"] "\", which is not lucide/ and a lower-case hyphenated name"
       }
     }
   ' "$1"
@@ -79,7 +84,7 @@ kind_of() {
 # accepts everything would otherwise pass the tree it was given.
 probe="$(mktemp)"
 trap 'rm -f "${probe}"' EXIT
-printf '%s\n' '---' 'title: T' 'subtitle: S' 'description: D' 'diataxis_type: how-to' '---' >"${probe}"
+printf '%s\n' '---' 'title: T' 'subtitle: S' 'description: D' 'diataxis_type: how-to' 'icon: lucide/book-open' '---' >"${probe}"
 case "$(check_file "${probe}" document)" in
   "lacks owner") ;;
   *)
@@ -131,4 +136,4 @@ if [ "${failures}" -ne 0 ]; then
   echo "FAIL: ${failures} of ${total} Markdown file(s) break the front matter rule; each is named above" >&2
   exit 1
 fi
-echo "OK: all ${documents} document(s) carry the five front matter fields, all ${exempt} conventional file(s) carry none, and ${forge} forge template(s) are left to the forge, of ${total} tracked Markdown file(s)"
+echo "OK: all ${documents} document(s) carry the six front matter fields, all ${exempt} conventional file(s) carry none, and ${forge} forge template(s) are left to the forge, of ${total} tracked Markdown file(s)"

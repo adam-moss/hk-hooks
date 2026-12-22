@@ -221,6 +221,12 @@ uv = { path = ".mise/locks/pipx-reuse/6.3.0~068c1fb0", digest = "sha256:96b641aa
 [tools."pipx:reuse".options]
 extras = "charset-normalizer"
 
+[[tools."pipx:zensical"]]
+version = "0.1.7"
+backend = "pipx:zensical"
+specifiers = ["0.1.7"]
+uv = { path = ".mise/locks/pipx-zensical/0.1.7", digest = "sha256:b66615db85ca86f5b4f40537bd2fc9e09c7d68ac5c89d7f20d1b36613c3280d1" }
+
 [[tools.pkl]]
 version = "0.33.2"
 backend = "aqua:apple/pkl"

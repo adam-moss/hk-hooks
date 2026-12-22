@@ -4,6 +4,7 @@ subtitle: Set up the tools, run the gates, and use the development container
 description: How to install the pinned tools, run the lint gates and the tests, and open the development container for the hk-hooks repository, with the limits of what was proven.
 owner: Adam Moss
 diataxis_type: how-to
+icon: lucide/wrench
 ---
 
 # Develop hk-hooks
@@ -22,7 +23,7 @@ needs.
    pins, from the records in `mise.lock`. The records differ by tool: a
    provenance record for some, a signer record for two, a checksum alone for
    three, and a sub-lock for the two that mise installs through npm and uv.
-   `docs/standards.md`, control PO.3, lists which.
+   `docs/reference/standards.md`, control PO.3, lists which.
 3. Supply ShellSpec. It is not a mise tool here. Check out tag 0.28.1, which is
    commit `90e48c950239f3b8a9fdfa3e869592872c77b981`, and set
    `HK_HOOKS_SHELLSPEC` to the `shellspec` executable in that checkout. The
@@ -63,7 +64,7 @@ the evidence that the gates can fail is renewed on every pull request.
 | ------------------- | ----------------------------------------------------------------------------------------------------------- |
 | `check`             | Every Pkl module evaluates, and shellcheck accepts every shell file                                         |
 | `lint:markdown`     | rumdl accepts every Markdown file, and its opt-in rules are shown to be in force                            |
-| `lint:front-matter` | Every Markdown file carries title, subtitle, description, owner, and diataxis_type                          |
+| `lint:front-matter` | Every Markdown file carries title, subtitle, description, owner, diataxis_type, and icon                    |
 | `lint:punctuation`  | No Unicode dash, quote, ellipsis, arrow, emoji, or non-breaking space, no ruled divider, and paired regions |
 | `lint:spelling`     | cspell accepts British spelling, its dictionaries exist, and every project word is used                     |
 | `lint:yaml`         | ryl accepts every YAML file and refuses one with no document start                                          |
@@ -77,7 +78,23 @@ the evidence that the gates can fail is renewed on every pull request.
 therefore a change in many files, and the end-to-end spec carries a second
 record: the cache file name that hk derives from the package URL. The new name
 must be read from the cache that hk itself writes, as
-`docs/hk-behaviour.md` shows for 2.18.0, and never only computed.
+`docs/reference/hk-behaviour.md` shows for 2.18.0, and never only computed.
+
+## Build the documentation site
+
+The pages under `docs/` are organised by Diataxis: `tutorials/`, `how-to/`,
+`reference/`, and `explanation/`, each with an `index.md`. `zensical.toml` lists
+every published page, so a new page appears on the site only when it is added to
+the `nav` there. Every page carries `icon: lucide/` followed by a Lucide icon
+name in lower case with hyphens, such as `lucide/book-open`.
+
+Run `mise run docs:build` to build the site into `site/`, which git ignores.
+The task fails on any warning, such as a link that does not resolve. The `docs`
+workflow runs the same task on every pull request that changes the pages, and
+publishes to GitHub Pages from `main` only. The repository's Pages setting must
+be "GitHub Actions"; a workflow cannot set it. Front matter is read as YAML by
+the site generator, so a value that contains a colon followed by a space must be
+quoted, which `lint:front-matter` does not check but the build does.
 
 ## Use the development container
 

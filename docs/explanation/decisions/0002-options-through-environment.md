@@ -4,6 +4,7 @@ subtitle: How the settings of a configurable hk-hooks step reach its script
 description: Architecture decision record for typed, validated Pkl option objects whose values travel to the shell scripts as data in step environment variables, with the context, the decision, the consequences, the assumptions, the risks, the constraints, and the alternatives that were rejected.
 owner: Adam Moss
 diataxis_type: explanation
+icon: lucide/settings-2
 ---
 
 # ADR 0002: pass step options through environment variables
@@ -11,7 +12,7 @@ diataxis_type: explanation
 ## Status
 
 Accepted by the owner on 2026-12-21, as part of the approved design
-(`docs/superpowers/specs/2026-12-21-more-hooks-design.md`, approach 1).
+(`docs/explanation/design/2026-12-21-more-hooks-design.md`, approach 1).
 
 ## Context
 
@@ -25,13 +26,13 @@ the author, and the trailer key.
   by the shell, and a value that holds `{{` or `{%` is read as a template.
 - The first release already solved this for the commit message file path: the
   value travels in the step `env` mapping, and the script expands it inside
-  double quotes (ADR 0001, and `docs/hk-behaviour.md`, "Passing the message file
-  path to a step safely").
+  double quotes (ADR 0001, and `docs/reference/hk-behaviour.md`, "Passing the
+  message file path to a step safely").
 - Two of the steps also read the ref lines of a push. hk exposes them as the
   template value `hook_stdin`, which can hold a branch name full of shell
-  metacharacters. The probe in `docs/hk-behaviour.md` ("Pre-push input") shows
-  that such a name reaches a step intact through a step `env` entry, and that
-  nothing runs.
+  metacharacters. The probe in `docs/reference/hk-behaviour.md` ("Pre-push
+  input") shows that such a name reaches a step intact through a step `env`
+  entry, and that nothing runs.
 - A project changes the protected branch list and the required file list first,
   so hard-coded values are not enough.
 
@@ -62,7 +63,7 @@ takes a typed options object from `src/Options.pkl`.
 ## Consequences
 
 - A hostile branch name, author name, or trailer value cannot run as code. The
-  tests that show this are listed in `docs/standards.md`.
+  tests that show this are listed in `docs/reference/standards.md`.
 - Pkl rejects a bad value with a type error at evaluation, so a consumer learns
   of the mistake when it edits `hk.pkl` and not when it commits. The validation
   is defence in depth, and the quoting in the scripts is the control that the
