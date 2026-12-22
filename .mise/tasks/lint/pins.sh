@@ -2,7 +2,7 @@
 # [MISE] description="Check that every tool, action, and image is pinned, and that the pins agree"
 #
 # A pin that is not exact is a gate whose verdict depends on the day it ran.
-# This checks, and counts, six things:
+# This checks, and counts, seven things:
 #
 # - Every tool in mise.toml is pinned to an exact version, never `latest`.
 # - `locked_verify_provenance = true` is set, so the lockfile's provenance
@@ -14,6 +14,7 @@
 # - Every hk package URL in src, spec, tests, and README.md names the release
 #   that mise.toml pins. docs/reference/hk-behaviour.md is left alone: it records what
 #   earlier releases did.
+# - The ShellSpec tag and commit in the test workflow are well formed.
 # - devcontainer.json pins every extension to a version, drops all
 #   capabilities, forbids new privileges, and every volume it mounts is a path
 #   that the Dockerfile creates.
@@ -148,6 +149,24 @@ if [ "${hk_urls}" -eq 0 ]; then
 fi
 # endregion
 
+# region The ShellSpec pin
+# The renovate workflow keeps the tag and the commit it names in step, so both
+# lines must be present and well formed.
+shellspec=0
+shellspec_tag="$(sed -n 's/^  SHELLSPEC_TAG: \(.*\)$/\1/p' .github/workflows/test.yml)"
+shellspec_commit="$(sed -n 's/^  SHELLSPEC_COMMIT: \(.*\)$/\1/p' .github/workflows/test.yml)"
+if is_exact_version "${shellspec_tag}"; then
+  shellspec=$((shellspec + 1))
+else
+  problem "SHELLSPEC_TAG in test.yml is '${shellspec_tag}', which is not an exact version"
+fi
+if [[ "${shellspec_commit}" =~ ^[0-9a-f]{40}$ ]]; then
+  shellspec=$((shellspec + 1))
+else
+  problem "SHELLSPEC_COMMIT in test.yml is '${shellspec_commit}', which is not a full commit hash"
+fi
+# endregion
+
 # region Images
 images=0
 if ! grep -q '^# syntax=docker/dockerfile:[0-9.]*@sha256:[0-9a-f]\{64\}$' .devcontainer/Dockerfile; then
@@ -194,4 +213,4 @@ done < <(sed -n 's/.*target=\(\/[^,]*\),type=volume.*/\1/p' .devcontainer/devcon
 if [ "${fail}" -ne 0 ]; then
   exit 1
 fi
-echo "OK: ${tools} tool(s), ${hk_urls} hk URL(s), ${mise_steps} mise step(s), ${actions} action(s), ${images} image(s), ${extensions} extension(s), and ${mounts} volume(s) pinned and in agreement"
+echo "OK: ${tools} tool(s), ${hk_urls} hk URL(s), ${mise_steps} mise step(s), ${actions} action(s), ${images} image(s), ${shellspec} ShellSpec pin(s), ${extensions} extension(s), and ${mounts} volume(s) pinned and in agreement"

@@ -171,14 +171,15 @@ Constraints:
 - The year of a file in a shallow clone. `git log` then reports the graft
   commit, so the header can carry the year of the clone and not of the commit
   that added the file. Reasoned from the code, never run.
-- That Renovate watches every pin. `SHELLSPEC_COMMIT` in the test workflow and
-  the editor extensions have no manager, the `reuse` annotation in `mise.toml`
-  does not match the custom regex because its value is a table, and a tool that
-  the built-in mise manager also reads may be extracted twice. The first three
-  were established by the final review and the third by running the regex. The
-  last was confirmed by the first Renovate dry run on 2026-12-22, which planned
-  two branches for `rumdl`; a package rule now turns the built-in manager off
-  for it, and no dry run has yet shown that the rule works.
+- That Renovate watches every pin. The first dry run on 2026-12-22 showed the
+  built-in mise manager and the annotated custom manager both reading the same
+  pin, and package rules now turn the built-in manager off for those tools. The
+  second dry run showed the rules worked. Managers for the hk URLs,
+  `min_version`, the ShellSpec pair, and the editor extensions were added after
+  it and have not been run by Renovate. Two Microsoft extensions, the lock
+  files, and the version of mise named in this page's first step have no
+  manager. The `reuse` annotation in `mise.toml` does not match the custom
+  regex because its value is a table, and the built-in mise manager reads it.
 - That the development container sets its user as intended. The value
   `"${USER}"` in `.devcontainer/devcontainer.json` is not a Dev Container
   variable form (`${localEnv:USER}` is), so it is probably taken literally.

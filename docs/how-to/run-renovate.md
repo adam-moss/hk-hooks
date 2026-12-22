@@ -35,6 +35,35 @@ in `renovate.json` stops it pinning that tag to a digest, because an input
 cannot hold one. The first dry run showed that a custom manager for the same
 line would only have produced a second, conflicting update.
 
+## What Renovate watches and how it groups updates
+
+Renovate reads every pin that `lint:pins` counts, apart from two extensions
+noted below. Updates that must change together share one pull request, and a
+new major release of a grouped dependency opens its own pull request.
+
+| Group                | Covers                                                                                   |
+| -------------------- | ---------------------------------------------------------------------------------------- |
+| `hk release`         | The hk pin in `mise.toml` and every hk package URL in `src`, `spec`, and the README      |
+| `mise release`       | `min_version` in `mise.toml`, `MISE_TAG` in the Dockerfile, and the workflows' `version` |
+| `mise tools`         | The other tools in `mise.toml`                                                           |
+| `github actions`     | Every action in the workflows except the two in the `renovate` group                     |
+| `renovate`           | The Renovate action and the Renovate release the workflow runs                           |
+| `devcontainer image` | The Dockerfile's images and its packages                                                 |
+| `editor extensions`  | The eight extensions in `devcontainer.json` that Open VSX serves accurately              |
+
+Two pins have a pull request of their own. The ShellSpec tag and the commit it
+names in `test.yml` are raised together, and the runner label is raised as a
+major release when GitHub offers a newer one.
+
+Renovate does not write these, so a person completes the pull request:
+
+- `mise.lock` and the files under `.mise/locks`. Run `mise run lock`.
+- The cache file name that the end-to-end spec records for the hk package URL.
+- The two Microsoft extensions, `ms-vscode-remote.remote-containers` and
+  `ms-azuretools.vscode-containers`. Open VSX does not carry the first and holds
+  an older release of the second than the pin, so Renovate would never see an
+  update.
+
 ## Before you start
 
 - `renovate.json` is on the default branch. Renovate reads it from there, so
@@ -130,17 +159,21 @@ commit author.
 
 ## Risks
 
-- The workflow has never run. It cannot run before it is on the default
-  branch, so a defect in it, or in the permissions of the App, appears on the
-  first run. That is why the first run is a dry run.
+- A defect in the workflow, in the permissions of the App, or in the
+  configuration appears on a run. That is why the first run is a dry run. Two
+  dry runs have succeeded; a live run has not happened.
 - The private key is a secret that can write to this repository's contents and
   workflows. The workflow keeps it out of any step except the one that
   exchanges it for a token, and both actions that handle it are pinned by
   commit.
 - Renovate's commits may not carry a sign-off line. No gate in this repository
   checks for one.
-- `mise.lock` and the hk pin are not written by Renovate, so those updates need
-  a person, as described above.
+- `mise.lock`, the lock files under `.mise/locks`, and the end-to-end spec's
+  cache file name are not written by Renovate, so those updates need a person,
+  as described above.
+- The Open VSX data for an extension can lag the Microsoft marketplace, which is
+  what the development container installs from. A version that Renovate
+  proposes may not exist there yet.
 
 ## Constraints
 
@@ -159,7 +192,19 @@ commit author.
   requests.
 - That the commits Renovate makes show as verified on GitHub.
 - That the package rules in `renovate.json` remove the duplicate branches for
-  Renovate and rumdl. They have not been through a dry run.
+  Renovate and rumdl. The second dry run showed they did.
+- That the new managers extract every hk URL, `min_version`, the ShellSpec pair,
+  and the eight extensions, and that the groups form. The patterns were run
+  against the files with a regular expression engine and matched 24 hk URLs, one
+  `min_version`, one ShellSpec pair, and ten extensions, two of which a package
+  rule turns off. `renovate-config-validator --strict` from Renovate 45.49.2
+  accepted the file on 2026-12-22, after it rejected an earlier pattern that
+  used a lookahead. Renovate has not run the managers, so a dry run is the
+  test.
+- That the custom datasource for Open VSX returns the versions of an extension.
+  The JSONata template was not run, and no extension has been proposed.
+- That Renovate rewrites both numbers in an hk URL, and both the tag and the
+  commit of the ShellSpec pair, from one update.
 
 [renovate-app]: https://docs.renovatebot.com/modules/platform/github/
 [renovate-commit]: https://docs.renovatebot.com/configuration-options/

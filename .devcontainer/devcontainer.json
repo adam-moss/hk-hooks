@@ -15,7 +15,10 @@
   // Pinned, because an unpinned extension resolves to whatever the marketplace
   // serves on the day the container is built, which makes two developers on the
   // same commit run different linters. lint:pins fails on an extension with no
-  // version.
+  // version. Renovate raises the extensions that Open VSX serves accurately.
+  // ms-vscode-remote.remote-containers is not on Open VSX and
+  // ms-azuretools.vscode-containers is behind there, so those two are raised by
+  // hand.
   "customizations": {
     "vscode": {
       "extensions": [

@@ -14,8 +14,11 @@ concurrency:
   cancel-in-progress: true
 
 env:
-  # The ShellSpec commit that tag 0.28.1 names. The suite is not run from a
-  # mise tool: the checkout is pinned by commit, so a moved tag changes nothing.
+  # The ShellSpec tag and the commit it names. The suite is not run from a mise
+  # tool: the checkout is pinned by commit, so a moved tag changes nothing. The
+  # two lines are read together by Renovate, which raises both in one update,
+  # and the fetch step below fails if the tag no longer names the commit.
+  SHELLSPEC_TAG: 0.28.1
   SHELLSPEC_COMMIT: 90e48c950239f3b8a9fdfa3e869592872c77b981
 
 jobs:
@@ -44,6 +47,9 @@ jobs:
             https://github.com/shellspec/shellspec.git "${SHELLSPEC_COMMIT}"
           git -C "${RUNNER_TEMP}/shellspec" checkout --quiet FETCH_HEAD
           test "$(git -C "${RUNNER_TEMP}/shellspec" rev-parse HEAD)" = "${SHELLSPEC_COMMIT}"
+          tag_commit="$(git ls-remote https://github.com/shellspec/shellspec.git \
+            "refs/tags/${SHELLSPEC_TAG}^{}" | cut -f1)"
+          test "${tag_commit}" = "${SHELLSPEC_COMMIT}"
       - name: Evaluate every module and run shellcheck
         run: mise run check
       - name: Pkl tests
