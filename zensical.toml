@@ -19,6 +19,7 @@ nav = [
     "how-to/index.md",
     "how-to/migration.md",
     "how-to/development.md",
+    "how-to/run-renovate.md",
   ] },
   { "Reference" = [
     "reference/index.md",
