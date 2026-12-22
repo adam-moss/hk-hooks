@@ -1,7 +1,7 @@
 ---
 title: Reference
-subtitle: Verified facts about hk-hooks and the hk behaviour it relies on
-description: Index of the hk-hooks reference pages, which record verified behaviour and the controls the package meets.
+subtitle: Verified facts about repo-policy-pack and the hk behaviour it relies on
+description: Index of the repo-policy-pack reference pages, which record verified behaviour and the controls the package meets.
 owner: Adam Moss
 diataxis_type: reference
 icon: lucide/book-open

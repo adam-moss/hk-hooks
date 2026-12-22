@@ -1,7 +1,7 @@
 ---
 title: Tutorials
-subtitle: Learn hk-hooks by doing
-description: Index of the hk-hooks tutorials, which teach through a guided project.
+subtitle: Learn repo-policy-pack by doing
+description: Index of the repo-policy-pack tutorials, which teach through a guided project.
 owner: Adam Moss
 diataxis_type: tutorial
 icon: lucide/graduation-cap

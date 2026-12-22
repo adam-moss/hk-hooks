@@ -49,24 +49,24 @@ facts {
   }
   ["check-community-files requires the five design files on all three forges with nothing inherited"] {
     Hooks.optionalPrePush["check-community-files"].env.toMap() == Map(
-      "HK_HOOKS_REQUIRED", "README LICENSE CODE_OF_CONDUCT CONTRIBUTING SECURITY",
-      "HK_HOOKS_FORGES", "github gitlab forgejo",
-      "HK_HOOKS_INHERITED", ""
+      "REPO_POLICY_PACK_REQUIRED", "README LICENSE CODE_OF_CONDUCT CONTRIBUTING SECURITY",
+      "REPO_POLICY_PACK_FORGES", "github gitlab forgejo",
+      "REPO_POLICY_PACK_INHERITED", ""
     )
   }
   ["block-protected-branch-push protects main and master and allows no force update or deletion"] {
     Hooks.optionalPrePush["block-protected-branch-push"].env.toMap() == Map(
-      "HK_HOOKS_REFS", "{{hook_stdin}}",
-      "HK_HOOKS_PROTECTED", "main master",
-      "HK_HOOKS_ALLOW_FORCE", "false",
-      "HK_HOOKS_ALLOW_DELETE", "false"
+      "REPO_POLICY_PACK_REFS", "{{hook_stdin}}",
+      "REPO_POLICY_PACK_PROTECTED", "main master",
+      "REPO_POLICY_PACK_ALLOW_FORCE", "false",
+      "REPO_POLICY_PACK_ALLOW_DELETE", "false"
     )
   }
   ["check-signoff does not require the author to match"] {
-    Hooks.optionalCommitMsg["check-signoff"].env["HK_HOOKS_MATCH_AUTHOR"] == "false"
+    Hooks.optionalCommitMsg["check-signoff"].env["REPO_POLICY_PACK_MATCH_AUTHOR"] == "false"
   }
   ["add-agent-trailer uses the key Assisted-by"] {
-    Hooks.optionalCommitMsg["add-agent-trailer"].env["HK_HOOKS_TRAILER_KEY"] == "Assisted-by"
+    Hooks.optionalCommitMsg["add-agent-trailer"].env["REPO_POLICY_PACK_TRAILER_KEY"] == "Assisted-by"
   }
   ["every commit-msg step that rewrites the message file is exclusive"] {
     Hooks.commitMsg["add-config-trailer"].exclusive
@@ -83,8 +83,8 @@ facts {
   ["a consumer can build a step with its own options through the step functions"] {
     CommunityHealth.blockProtectedBranchPush(new Options.ProtectedBranchOptions {
       `protected` = List("main", "release/*")
-    }).env["HK_HOOKS_PROTECTED"] == "main release/*"
+    }).env["REPO_POLICY_PACK_PROTECTED"] == "main release/*"
     Trailers.addAgentTrailer(new Options.AgentTrailerOptions { key = "Generated-by" })
-      .env["HK_HOOKS_TRAILER_KEY"] == "Generated-by"
+      .env["REPO_POLICY_PACK_TRAILER_KEY"] == "Generated-by"
   }
 }

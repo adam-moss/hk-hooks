@@ -34,8 +34,8 @@ steps: Mapping<String, hk.Step> = new {
 /// The pre-push step that fails when a required community file is missing or
 /// empty in the working tree.
 ///
-/// The options reach the script as data in `HK_HOOKS_REQUIRED`,
-/// `HK_HOOKS_FORGES`, and `HK_HOOKS_INHERITED`, each a space-separated list.
+/// The options reach the script as data in `REPO_POLICY_PACK_REQUIRED`,
+/// `REPO_POLICY_PACK_FORGES`, and `REPO_POLICY_PACK_INHERITED`, each a space-separated list.
 /// `Options.joinList` fails evaluation for a value that holds whitespace, and
 /// the option types refuse an empty name, so no element is empty. The command
 /// is a title comment, the forge location table, and the script text, and it
@@ -44,19 +44,19 @@ function checkCommunityFiles(options: Options.CommunityFilesOptions): hk.Step = 
   check = "# check-community-files: fails a push when a required community file is missing or empty\n"
     + forgePaths + Script.load("scripts/check-community-files.sh")
   env {
-    ["HK_HOOKS_REQUIRED"] = Options.joinList(options.required)
-    ["HK_HOOKS_FORGES"] = Options.joinList(options.forges)
-    ["HK_HOOKS_INHERITED"] = Options.joinList(options.inherited)
+    ["REPO_POLICY_PACK_REQUIRED"] = Options.joinList(options.required)
+    ["REPO_POLICY_PACK_FORGES"] = Options.joinList(options.forges)
+    ["REPO_POLICY_PACK_INHERITED"] = Options.joinList(options.inherited)
   }
 }
 
 /// The pre-push step that fails when a push updates, force-updates, or deletes
 /// a protected branch. A push that creates one is allowed.
 ///
-/// The ref lines reach the script as data in `HK_HOOKS_REFS`, which hk renders
+/// The ref lines reach the script as data in `REPO_POLICY_PACK_REFS`, which hk renders
 /// from its `hook_stdin` template value (proven in docs/reference/hk-behaviour.md). The options travel
-/// in `HK_HOOKS_PROTECTED`, a space-separated list, and in
-/// `HK_HOOKS_ALLOW_FORCE` and `HK_HOOKS_ALLOW_DELETE`, each the word `true` or
+/// in `REPO_POLICY_PACK_PROTECTED`, a space-separated list, and in
+/// `REPO_POLICY_PACK_ALLOW_FORCE` and `REPO_POLICY_PACK_ALLOW_DELETE`, each the word `true` or
 /// `false`. `Options.joinList` fails evaluation for a value that holds
 /// whitespace, and the option types refuse an empty pattern, so no element is
 /// empty and no value is an empty string. The command is a title comment and
@@ -65,21 +65,21 @@ function blockProtectedBranchPush(options: Options.ProtectedBranchOptions): hk.S
   check = "# block-protected-branch-push: rejects a push that updates, deletes, or force-updates a protected branch\n"
     + Script.load("scripts/block-protected-branch-push.sh")
   env {
-    ["HK_HOOKS_REFS"] = "{{hook_stdin}}"
-    ["HK_HOOKS_PROTECTED"] = Options.joinList(options.`protected`)
-    ["HK_HOOKS_ALLOW_FORCE"] = options.allowForcePush.toString()
-    ["HK_HOOKS_ALLOW_DELETE"] = options.allowDelete.toString()
+    ["REPO_POLICY_PACK_REFS"] = "{{hook_stdin}}"
+    ["REPO_POLICY_PACK_PROTECTED"] = Options.joinList(options.`protected`)
+    ["REPO_POLICY_PACK_ALLOW_FORCE"] = options.allowForcePush.toString()
+    ["REPO_POLICY_PACK_ALLOW_DELETE"] = options.allowDelete.toString()
   }
 }
 
 /// The pre-push step that fails when a push carries a commit whose subject
 /// starts with `fixup!`, `squash!`, `amend!`, or a work-in-progress marker.
 /// It has no options. The ref lines reach the script as data in
-/// `HK_HOOKS_REFS`.
+/// `REPO_POLICY_PACK_REFS`.
 blockFixupPush: hk.Step = new {
   check = "# block-fixup-push: rejects a push that carries a fixup!, squash!, amend!, or work-in-progress commit\n"
     + Script.load("scripts/block-fixup-push.sh")
   env {
-    ["HK_HOOKS_REFS"] = "{{hook_stdin}}"
+    ["REPO_POLICY_PACK_REFS"] = "{{hook_stdin}}"
   }
 }

@@ -35,9 +35,9 @@ facts {
   }
   ["the annotate step carries the settings as data"] {
     annotateStep.env.toMap() == Map(
-      "HK_HOOKS_REUSE_COPYRIGHT", "Adam Moss",
-      "HK_HOOKS_REUSE_LICENSE", "Apache-2.0",
-      "HK_HOOKS_REUSE_STYLES", ".pkl=cppsingle"
+      "REPO_POLICY_PACK_REUSE_COPYRIGHT", "Adam Moss",
+      "REPO_POLICY_PACK_REUSE_LICENSE", "Apache-2.0",
+      "REPO_POLICY_PACK_REUSE_STYLES", ".pkl=cppsingle"
     )
   }
   ["the command holds none of the setting values"] {

@@ -15,7 +15,7 @@
 /// ```pkl
 /// amends "package://github.com/jdx/hk/releases/download/v2.18.0/hk@2.18.0#/Config.pkl"
 ///
-/// import "package://<host>/hk-hooks@<version>#/src/Hooks.pkl"
+/// import "package://<host>/repo-policy-pack@<version>#/src/Hooks.pkl"
 ///
 /// hooks {
 ///   ["commit-msg"] {
@@ -39,9 +39,9 @@
 /// every value when `hk.pkl` is evaluated:
 ///
 /// ```pkl
-/// import "package://<host>/hk-hooks@<version>#/src/CommunityHealth.pkl"
-/// import "package://<host>/hk-hooks@<version>#/src/Trailers.pkl"
-/// import "package://<host>/hk-hooks@<version>#/src/Options.pkl"
+/// import "package://<host>/repo-policy-pack@<version>#/src/CommunityHealth.pkl"
+/// import "package://<host>/repo-policy-pack@<version>#/src/Trailers.pkl"
+/// import "package://<host>/repo-policy-pack@<version>#/src/Options.pkl"
 ///
 /// hooks {
 ///   ["pre-push"] {

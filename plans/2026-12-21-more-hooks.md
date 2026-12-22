@@ -1,22 +1,22 @@
 ---
-title: hk-hooks additional hooks implementation plan
-subtitle: Task-by-task plan for six further hk-hooks steps
-description: Implementation plan for community file checks, sign-off checks, push guards, and AI agent disclosure steps in hk-hooks, derived from the draft design.
+title: repo-policy-pack additional hooks implementation plan
+subtitle: Task-by-task plan for six further repo-policy-pack steps
+description: Implementation plan for community file checks, sign-off checks, push guards, and AI agent disclosure steps in repo-policy-pack, derived from the draft design.
 owner: Adam Moss
 diataxis_type: how-to
 icon: lucide/list-checks
 ---
 
-# Hk-hooks additional hooks implementation plan
+# Repo-policy-pack additional hooks implementation plan
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use
 > superpowers:subagent-driven-development (recommended) or
 > superpowers:executing-plans to implement this plan task-by-task. Steps use
 > checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** Add six shell-based hk steps to `hk-hooks`: `check-community-files`,
-`check-signoff`, `block-protected-branch-push`, `block-fixup-push`,
-`add-agent-trailer`, and `block-agent-commits`.
+**Goal:** Add six shell-based hk steps to `repo-policy-pack`:
+`check-community-files`, `check-signoff`, `block-protected-branch-push`,
+`block-fixup-push`, `add-agent-trailer`, and `block-agent-commits`.
 
 **Architecture:** Each step is a POSIX shell script under `src/scripts/`,
 inlined by the existing `Script.load`. Configurable steps get a Pkl function
@@ -38,7 +38,7 @@ aggregates the new steps by git hook.
   the others.
 - Scripts are POSIX `sh`, start with `set -eu`, quote every expansion, and never
   pass an environment or configuration value to a shell as code.
-- Settings travel in step environment variables named `HK_HOOKS_*`. Pkl
+- Settings travel in step environment variables named `REPO_POLICY_PACK_*`. Pkl
   validates every value before hk sees it: names and branch patterns match
   `^[A-Za-z0-9._/*-]+$`, and `forges` contains only `github`, `gitlab`, and
   `forgejo`.
@@ -164,9 +164,9 @@ aggregates the new steps by git hook.
 - Produces:
   `CommunityHealth.checkCommunityFiles(options:
   Options.CommunityFilesOptions): hk.Step`,
-  a pre-push step with `HK_HOOKS_REQUIRED`, `HK_HOOKS_FORGES`, and
-  `HK_HOOKS_INHERITED` in `env`. The shell function `forge_dirs <forge>` prints
-  the directories for a forge, one per line.
+  a pre-push step with `REPO_POLICY_PACK_REQUIRED`, `REPO_POLICY_PACK_FORGES`,
+  and `REPO_POLICY_PACK_INHERITED` in `env`. The shell function
+  `forge_dirs <forge>` prints the directories for a forge, one per line.
 - [ ] **Step 1: Write `community_files_spec.sh`**, run under each shell, with
       these examples: all required files in the root pass; `CODE_OF_CONDUCT.md`
       in `.github`, in `docs`, and in `.forgejo` each pass (as the table
@@ -201,7 +201,8 @@ aggregates the new steps by git hook.
 - Consumes: `Options.SignoffOptions`; `git_message_is_empty` from
   `lib/process-tree.sh`.
 - Produces: `checkSignoff(options: Options.SignoffOptions): hk.Step`, a
-  commit-msg step with `HK_HOOKS_MESSAGE_FILE` and `HK_HOOKS_MATCH_AUTHOR`.
+  commit-msg step with `REPO_POLICY_PACK_MESSAGE_FILE` and
+  `REPO_POLICY_PACK_MATCH_AUTHOR`.
 - [ ] **Step 1: Write `signoff_spec.sh`** covering: a message with a sign-off
       passes; one without fails; an abandoned message (comments only) exits 0,
       as git then aborts; a message whose only content is the sign-off is
@@ -232,7 +233,8 @@ aggregates the new steps by git hook.
   Task 1 (`<local ref> <local object> <remote ref> <remote object>`).
 - Produces: `blockProtectedBranchPush(options): hk.Step` and
   `blockFixupPush: hk.Step`, both pre-push steps. The ref lines reach the script
-  in `HK_HOOKS_REFS`, and the protected list in `HK_HOOKS_PROTECTED`.
+  in `REPO_POLICY_PACK_REFS`, and the protected list in
+  `REPO_POLICY_PACK_PROTECTED`.
 - [ ] **Step 1: Write `push_guards_spec.sh`** with real pushes to a local bare
       repository: a normal push to `main` is blocked; a push to `feature`
       passes; a force push to `main` is blocked; a deletion of `main` is

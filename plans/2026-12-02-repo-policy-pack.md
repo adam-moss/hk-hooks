@@ -1,21 +1,21 @@
 ---
-title: hk-hooks implementation plan
-subtitle: Task-by-task plan for the hk-hooks Pkl package
-description: Implementation plan for hk-hooks, a Pkl package of shell-based git hooks for hk, derived from the approved design.
+title: repo-policy-pack implementation plan
+subtitle: Task-by-task plan for the repo-policy-pack Pkl package
+description: Implementation plan for repo-policy-pack, a Pkl package of shell-based git hooks for hk, derived from the approved design.
 owner: Adam Moss
 diataxis_type: how-to
 icon: lucide/list-checks
 ---
 
-# Hk-hooks implementation plan
+# Repo-policy-pack implementation plan
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use
 > superpowers:subagent-driven-development (recommended) or
 > superpowers:executing-plans to implement this plan task-by-task. Steps use
 > checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** Build a Pkl package, `hk-hooks`, that provides six shell-based git
-hooks as hk steps, with every script stored inside the package.
+**Goal:** Build a Pkl package, `repo-policy-pack`, that provides six shell-based
+git hooks as hk steps, with every script stored inside the package.
 
 **Architecture:** Each hook is a POSIX shell script under `src/scripts/`. A
 small Pkl module reads a script with `read()`, rejects hk template markers, and
@@ -25,12 +25,12 @@ returns the text. Three family modules turn scripts into hk `Step` values, and
 **Tech Stack:** Pkl, hk (pinned `package://` import), POSIX `sh`, `git`,
 `shellcheck`, ShellSpec for shell tests, mise for tools and tasks.
 
-**Spec:** `docs/explanation/design/2026-12-02-hk-hooks-design.md`
+**Spec:** `docs/explanation/design/2026-12-02-repo-policy-pack-design.md`
 
 ## Global constraints
 
-- Package name `hk-hooks`, in `/home/claude/hk-hooks`; licence Apache-2.0 with
-  the 2022 Adam Moss ISC notice preserved in `NOTICE`.
+- Package name `repo-policy-pack`, in `/home/claude/hk-hooks`; licence
+  Apache-2.0 with the 2022 Adam Moss ISC notice preserved in `NOTICE`.
 - Step ids: `add-config-trailer`, `add-skipped-trailer`, `add-ssh-signing-key`,
   `remove-ssh-signing-key`, `block-no-verify`, `block-skip-ci-push`.
 - Trailers: `Hooks-Config` (hex SHA-256 digest of `hk.pkl` only) and
@@ -105,10 +105,10 @@ returns the text. Three family modules turn scripts into hk `Step` values, and
 - [ ] **Step 3: Run `mise run test:shell`.** Expected: FAIL, as `new_repo` and
       `run_hook` do not exist yet.
 - [ ] **Step 4: Implement `new_repo`, `run_hook`, `.shellspec` options,
-      `mise.toml` tasks, `PklProject` (package block with name `hk-hooks`,
-      placeholder `baseUri`), `LICENSE` (Apache-2.0), and `NOTICE` carrying
-      "Copyright (c) 2022, Adam Moss" and the statement that code derives from
-      the three ISC-licensed upstream repositories.**
+      `mise.toml` tasks, `PklProject` (package block with name
+      `repo-policy-pack`, placeholder `baseUri`), `LICENSE` (Apache-2.0), and
+      `NOTICE` carrying "Copyright (c) 2022, Adam Moss" and the statement that
+      code derives from the three ISC-licensed upstream repositories.**
 - [ ] **Step 5: Run `mise run test:shell`.** Expected: PASS.
 - [ ] **Step 6: Commit, when the owner has approved committing.**
 

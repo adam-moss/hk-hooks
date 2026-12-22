@@ -10,8 +10,8 @@ import "Options.pkl"
 /// The pre-commit fix that adds an SPDX header to each staged file that
 /// states no copyright or licence.
 ///
-/// The settings reach the script as data in `HK_HOOKS_REUSE_COPYRIGHT`,
-/// `HK_HOOKS_REUSE_LICENSE`, and `HK_HOOKS_REUSE_STYLES`. The option types
+/// The settings reach the script as data in `REPO_POLICY_PACK_REUSE_COPYRIGHT`,
+/// `REPO_POLICY_PACK_REUSE_LICENSE`, and `REPO_POLICY_PACK_REUSE_STYLES`. The option types
 /// accept only characters that no shell reads as syntax, and the command holds
 /// none of the values. The step has only a `fix`, so it runs where hk runs
 /// fixes (`fix = true` on the hook) and does nothing in a check-only run. The
@@ -24,9 +24,9 @@ function annotate(options: Options.ReuseOptions): hk.Step = new {
   fix = "# reuse-annotate: adds an SPDX header to each staged file that states no copyright or licence\n"
     + Script.load("scripts/reuse-annotate.sh")
   env {
-    ["HK_HOOKS_REUSE_COPYRIGHT"] = options.copyright
-    ["HK_HOOKS_REUSE_LICENSE"] = options.license
-    ["HK_HOOKS_REUSE_STYLES"] = Options.joinStyles(options.styles)
+    ["REPO_POLICY_PACK_REUSE_COPYRIGHT"] = options.copyright
+    ["REPO_POLICY_PACK_REUSE_LICENSE"] = options.license
+    ["REPO_POLICY_PACK_REUSE_STYLES"] = Options.joinStyles(options.styles)
   }
 }
 

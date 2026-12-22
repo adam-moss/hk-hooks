@@ -38,13 +38,13 @@ to any repository that uses hk, as steps of this package.
 Two steps, in `src/Reuse.pkl`, for the `pre-commit` hook.
 
 - `reuse-annotate` is a fix. For each staged file that is added, copied,
-  modified, or renamed, `reuse lint-file` says whether copyright or licence
-  information is missing, and only the missing part is written with
-  `reuse annotate`. The year is the year of the commit that added the file,
-  followed across a rename, and the current year for a file no commit holds. The
-  holder, the licence identifier, and the comment styles for formats the tool
-  does not know reach the script as `HK_HOOKS_REUSE_*` data. `.pkl` is mapped to
-  `cppsingle` by default.
+    modified, or renamed, `reuse lint-file` says whether copyright or licence
+    information is missing, and only the missing part is written with
+    `reuse annotate`. The year is the year of the commit that added the file,
+    followed across a rename, and the current year for a file no commit holds.
+    The holder, the licence identifier, and the comment styles for formats the
+    tool does not know reach the script as `REPO_POLICY_PACK_REUSE_*` data.
+    `.pkl` is mapped to `cppsingle` by default.
 - `reuse-lint` is an `exclusive` check that runs `reuse lint` over the whole
   tree, because a licence text and `REUSE.toml` decide the verdict for every
   file. It waits for the steps listed before it, so a consumer lists

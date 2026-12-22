@@ -2,7 +2,7 @@
 # Blocks a push that carries a commit whose subject starts with fixup!,
 # squash!, amend!, or a work-in-progress marker. Meant for pre-push. The ref
 # lines that git writes to a pre-push hook reach the script as data in
-# HK_HOOKS_REFS (hk renders its hook_stdin template value into it), one line for each ref
+# REPO_POLICY_PACK_REFS (hk renders its hook_stdin template value into it), one line for each ref
 # that the push changes:
 #   <local ref> <local object name> <remote ref> <remote object name>
 # An up-to-date push gives no line, and the script passes. Evidence for these
@@ -126,7 +126,7 @@ while IFS=' ' read -r _ fp_new fp_ref fp_old _; do
 $fp_log
 EOF_LOG
 done <<EOF_REFS
-${HK_HOOKS_REFS:-}
+${REPO_POLICY_PACK_REFS:-}
 EOF_REFS
 
 if [ "$fp_blocked" -ne 0 ]; then

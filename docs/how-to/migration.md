@@ -1,16 +1,16 @@
 ---
-title: Migrating to hk-hooks
+title: Migrating to repo-policy-pack
 subtitle: From the three pre-commit hook repositories to one hk package
-description: How to move from pre-commit-trailer, pre-commit-ssh-git-signing-key, and pre-commit-community-health to hk-hooks, with the mapping of hook identifiers and trailer names and the behaviour changes.
+description: How to move from pre-commit-trailer, pre-commit-ssh-git-signing-key, and pre-commit-community-health to repo-policy-pack, with the mapping of hook identifiers and trailer names and the behaviour changes.
 owner: Adam Moss
 diataxis_type: how-to
 icon: lucide/arrow-right-left
 ---
 
-# Migrating to hk-hooks
+# Migrating to repo-policy-pack
 
 This guide moves a repository from the three GitLab pre-commit hook repositories
-to the hk-hooks package. The old repositories are `pre-commit-trailer`,
+to the repo-policy-pack package. The old repositories are `pre-commit-trailer`,
 `pre-commit-ssh-git-signing-key`, and `pre-commit-community-health`. The old
 hook identifiers below were read from the `.pre-commit-hooks.yaml` file in each
 of those repositories.
@@ -45,8 +45,8 @@ git log --format='%H %(trailers:key=Hooks-Config,key=Pre-Commit-Config)'
 ```
 
 A new commit carries only the new names. A commit that was made before the
-migration and is later amended or reworded with hk-hooks active keeps its old
-trailers and gains the new ones.
+migration and is later amended or reworded with repo-policy-pack active keeps
+its old trailers and gains the new ones.
 
 ## Steps
 
@@ -54,7 +54,7 @@ trailers and gains the new ones.
    the file if nothing else uses it.
 
 2. Add the hk configuration from the usage section of the
-   [README](https://github.com/adam-moss/hk-hooks#readme) to `hk.pkl`.
+   [README](https://github.com/adam-moss/repo-policy-pack#readme) to `hk.pkl`.
 
 3. Run `hk install` to write the git hooks. If pre-commit installed hooks
    earlier, run the following first, so that the two tools do not both write
@@ -70,8 +70,8 @@ trailers and gains the new ones.
 
 ## Optional steps
 
-A consumer that already uses hk-hooks, or that follows the steps above, needs no
-change. The six newer steps (`check-community-files`,
+A consumer that already uses repo-policy-pack, or that follows the steps above,
+needs no change. The six newer steps (`check-community-files`,
 `block-protected-branch-push`, `block-fixup-push`, `check-signoff`,
 `add-agent-trailer`, and `block-agent-commits`) are opt-in. They are not in
 `Hooks.commitMsg`, `Hooks.postCommit`, `Hooks.prepareCommitMsg`, or

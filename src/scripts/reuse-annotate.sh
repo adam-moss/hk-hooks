@@ -1,9 +1,9 @@
 #!/bin/sh
 # Adds an SPDX header to each staged file that states no copyright or
 # licence. Meant for pre-commit, as a fix. The settings arrive as data:
-#   HK_HOOKS_REUSE_COPYRIGHT  the copyright holder, written into the header
-#   HK_HOOKS_REUSE_LICENSE    one SPDX licence identifier
-#   HK_HOOKS_REUSE_STYLES     space-separated suffix=style pairs for files
+#   REPO_POLICY_PACK_REUSE_COPYRIGHT  the copyright holder, written into the header
+#   REPO_POLICY_PACK_REUSE_LICENSE    one SPDX licence identifier
+#   REPO_POLICY_PACK_REUSE_STYLES     space-separated suffix=style pairs for files
 #                             whose comment style the reuse tool does not
 #                             know by name, for example .pkl=cppsingle
 #
@@ -55,9 +55,9 @@ if ! command -v reuse >/dev/null 2>&1; then
   complain 'the reuse tool is not installed or not on PATH'
   exit 1
 fi
-ra_holder=${HK_HOOKS_REUSE_COPYRIGHT:-}
-ra_license=${HK_HOOKS_REUSE_LICENSE:-}
-ra_styles=${HK_HOOKS_REUSE_STYLES:-}
+ra_holder=${REPO_POLICY_PACK_REUSE_COPYRIGHT:-}
+ra_license=${REPO_POLICY_PACK_REUSE_LICENSE:-}
+ra_styles=${REPO_POLICY_PACK_REUSE_STYLES:-}
 if [ -z "$ra_holder" ] || [ -z "$ra_license" ]; then
   complain 'the copyright holder and the licence are required settings'
   exit 1

@@ -12,8 +12,8 @@ Describe 'support helpers'
     It 'creates a git repository with a committer identity'
       When call check_repo
       The status should be success
-      The line 1 of output should equal 'hk-hooks test'
-      The line 2 of output should equal 'hk-hooks-test@example.invalid'
+      The line 1 of output should equal 'repo-policy-pack test'
+      The line 2 of output should equal 'repo-policy-pack-test@example.invalid'
     End
   End
 

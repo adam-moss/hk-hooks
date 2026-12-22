@@ -5,8 +5,8 @@
 new_repo() {
   nr_dir=$(mktemp -d) || return 1
   git -C "$nr_dir" init --quiet || return 1
-  git -C "$nr_dir" config user.name 'hk-hooks test' || return 1
-  git -C "$nr_dir" config user.email 'hk-hooks-test@example.invalid' || return 1
+  git -C "$nr_dir" config user.name 'repo-policy-pack test' || return 1
+  git -C "$nr_dir" config user.email 'repo-policy-pack-test@example.invalid' || return 1
   git -C "$nr_dir" config commit.gpgsign false || return 1
   printf '%s\n' "$nr_dir"
 }

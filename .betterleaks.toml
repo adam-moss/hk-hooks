@@ -1,4 +1,4 @@
-title = "hk-hooks"
+title = "repo-policy-pack"
 
 # mise's minisign PUBLIC key, which the development container verifies mise's
 # release with, and holds so that no release can supply its own. A public key

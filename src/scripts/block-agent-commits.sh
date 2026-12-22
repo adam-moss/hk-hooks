@@ -1,7 +1,7 @@
 #!/bin/sh
 # Fails a commit when an AI coding agent is detected, for projects that do
 # not accept agent contributions. The message file is named by
-# HK_HOOKS_MESSAGE_FILE and is only read, never changed.
+# REPO_POLICY_PACK_MESSAGE_FILE and is only read, never changed.
 #
 # Detection is agent_detect (lib/agents.sh, which the step command puts in
 # front of this script, after lib/process-tree.sh): the environment, then
@@ -41,7 +41,7 @@
 # abandoned message that git would abort anyway only gets a second error.
 set -eu
 
-msg_file=${HK_HOOKS_MESSAGE_FILE:?block-agent-commits: HK_HOOKS_MESSAGE_FILE is not set}
+msg_file=${REPO_POLICY_PACK_MESSAGE_FILE:?block-agent-commits: REPO_POLICY_PACK_MESSAGE_FILE is not set}
 [ -f "$msg_file" ] || { echo "block-agent-commits: no such message file" >&2; exit 1; }
 
 if name=$(agent_detect "$msg_file"); then

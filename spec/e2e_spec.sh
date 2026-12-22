@@ -87,7 +87,7 @@ build_package() {
   (cd "$SHELLSPEC_PROJECT_ROOT" && pkl project package . --skip-publish-check \
     --output-path "$E2E_ROOT/out") >"$E2E_ROOT/package.log" 2>&1 \
     || { show_log "$E2E_ROOT/package.log" "pkl project package"; return 1; }
-  meta=$(find "$E2E_ROOT/out" -name 'hk-hooks@*' ! -name '*.zip' ! -name '*.sha256' | head -n 1)
+  meta=$(find "$E2E_ROOT/out" -name 'repo-policy-pack@*' ! -name '*.zip' ! -name '*.sha256' | head -n 1)
   [ -n "$meta" ] || return 1
   E2E_URI=$(sed -n 's/.*"packageUri": *"\([^"]*\)".*/\1/p' "$meta")
   [ -n "$E2E_URI" ] || return 1
@@ -117,7 +117,7 @@ build_package() {
 
 # CA bundle for fetching the hk package when it is not in the default cache.
 ca_bundle() {
-  if [ -n "${HK_HOOKS_PKL_CA:-}" ]; then printf '%s\n' "$HK_HOOKS_PKL_CA"
+  if [ -n "${REPO_POLICY_PACK_PKL_CA:-}" ]; then printf '%s\n' "$REPO_POLICY_PACK_PKL_CA"
   elif [ -f /root/.ccr/ca-bundle.crt ]; then printf '%s\n' /root/.ccr/ca-bundle.crt; fi
 }
 
@@ -128,8 +128,8 @@ make_repo() {
   rm -rf "$E2E_REPO" "$E2E_BARE"
   mkdir -p "$E2E_REPO"
   git init --quiet --initial-branch=main "$E2E_REPO" || return 1
-  git -C "$E2E_REPO" config user.name 'hk-hooks test'
-  git -C "$E2E_REPO" config user.email 'hk-hooks-test@example.invalid'
+  git -C "$E2E_REPO" config user.name 'repo-policy-pack test'
+  git -C "$E2E_REPO" config user.email 'repo-policy-pack-test@example.invalid'
   git -C "$E2E_REPO" config commit.gpgsign false
   cat >"$E2E_REPO/hk.pkl" <<PKL
 amends "package://github.com/jdx/hk/releases/download/v2.18.0/hk@2.18.0#/Config.pkl"

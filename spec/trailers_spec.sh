@@ -29,8 +29,8 @@ prepare() {
   P_REPO="$P_ROOT/repo with space"
   mkdir -p "$P_REPO" "$P_ROOT/bin"
   git init --quiet "$P_REPO"
-  git -C "$P_REPO" config user.name 'hk-hooks test'
-  git -C "$P_REPO" config user.email 'hk-hooks-test@example.invalid'
+  git -C "$P_REPO" config user.name 'repo-policy-pack test'
+  git -C "$P_REPO" config user.email 'repo-policy-pack-test@example.invalid'
   git -C "$P_REPO" config commit.gpgsign false
   printf 'amends "x"\n// known content\n' >"$P_REPO/hk.pkl"
   printf '%s\n' "$2" >"$P_ROOT/skip.json"
@@ -66,7 +66,7 @@ pkl_check() { pkl_step_check Trailers.pkl "$1"; }
 
 run_check() { # run_check <step id> <message file>
   chk=$(pkl_check "$1") || return 1
-  (cd "$P_REPO" && PATH="$P_PATH" HK_HOOKS_MESSAGE_FILE="$2" run_hook -o errexit -c "$chk")
+  (cd "$P_REPO" && PATH="$P_PATH" REPO_POLICY_PACK_MESSAGE_FILE="$2" run_hook -o errexit -c "$chk")
 }
 
 cleanup() { rm -rf "$P_ROOT"; }

@@ -11,14 +11,14 @@ local matchStep = Trailers.checkSignoff(new Options.SignoffOptions { matchAuthor
 facts {
   ["the default step does not require the author to match"] {
     defaultStep.env.toMap() == Map(
-      "HK_HOOKS_MESSAGE_FILE", "{{commit_msg_file}}",
-      "HK_HOOKS_MATCH_AUTHOR", "false"
+      "REPO_POLICY_PACK_MESSAGE_FILE", "{{commit_msg_file}}",
+      "REPO_POLICY_PACK_MATCH_AUTHOR", "false"
     )
   }
   ["matchAuthor reaches the script as data"] {
     matchStep.env.toMap() == Map(
-      "HK_HOOKS_MESSAGE_FILE", "{{commit_msg_file}}",
-      "HK_HOOKS_MATCH_AUTHOR", "true"
+      "REPO_POLICY_PACK_MESSAGE_FILE", "{{commit_msg_file}}",
+      "REPO_POLICY_PACK_MATCH_AUTHOR", "true"
     )
   }
   ["the command is a title line, the process-tree functions, then the script"] {

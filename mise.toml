@@ -1,7 +1,7 @@
 # ShellSpec 0.28.1 was not installable through mise when this repository was
 # written (the GitHub API tarball fetch was refused). It is supplied from a
 # checkout of tag 0.28.1 (commit 90e48c950239f3b8a9fdfa3e869592872c77b981). Set
-# HK_HOOKS_SHELLSPEC to the path of the `shellspec` executable. The default
+# REPO_POLICY_PACK_SHELLSPEC to the path of the `shellspec` executable. The default
 # path is that of the machine that wrote this file, so elsewhere the variable
 # must be set.
 
@@ -76,15 +76,15 @@ arbitre = "3.1.0"
 "pipx:zensical" = "0.1.7"
 
 # Evaluating the pinned hk package needs a CA bundle in some environments.
-# Set HK_HOOKS_PKL_CA to the bundle path to use one. When it is unset and the
+# Set REPO_POLICY_PACK_PKL_CA to the bundle path to use one. When it is unset and the
 # agent proxy bundle exists, that bundle is used. TLS verification stays on.
 
 [tasks."test:shell"]
 description = "Run the ShellSpec suite under sh, bash, and zsh"
 run = '''
-spec="${HK_HOOKS_SHELLSPEC:-/home/claude/shellspec/shellspec/shellspec}"
+spec="${REPO_POLICY_PACK_SHELLSPEC:-/home/claude/shellspec/shellspec/shellspec}"
 if [ ! -x "$spec" ]; then
-  echo "ShellSpec was not found at $spec. Set HK_HOOKS_SHELLSPEC to the path of the shellspec executable (see docs/how-to/development.md)." >&2
+  echo "ShellSpec was not found at $spec. Set REPO_POLICY_PACK_SHELLSPEC to the path of the shellspec executable (see docs/how-to/development.md)." >&2
   exit 1
 fi
 status=0
@@ -99,7 +99,7 @@ exit "$status"
 description = "Evaluate every Pkl module and run shellcheck"
 run = '''
 set -e
-ca="${HK_HOOKS_PKL_CA:-}"
+ca="${REPO_POLICY_PACK_PKL_CA:-}"
 if [ -z "$ca" ] && [ -f /root/.ccr/ca-bundle.crt ]; then ca=/root/.ccr/ca-bundle.crt; fi
 for f in PklProject $(find . -name '*.pkl' -not -path './.git/*' -not -path './.pkl-*' | sort); do
   pkl eval ${ca:+--ca-certificates "$ca"} "$f" >/dev/null
@@ -112,7 +112,7 @@ shellcheck $files
 [tasks."test:pkl"]
 description = "Run the Pkl tests"
 run = '''
-ca="${HK_HOOKS_PKL_CA:-}"
+ca="${REPO_POLICY_PACK_PKL_CA:-}"
 if [ -z "$ca" ] && [ -f /root/.ccr/ca-bundle.crt ]; then ca=/root/.ccr/ca-bundle.crt; fi
 if find . -name '*.test.pkl' -not -path './.git/*' | grep -q .; then
   pkl test ${ca:+--ca-certificates "$ca"} $(find . -name '*.test.pkl' -not -path './.git/*' | sort)
@@ -124,7 +124,7 @@ fi
 [tasks.package]
 description = "Build the Pkl package locally, skipping the publish check that the placeholder baseUri fails"
 run = '''
-ca="${HK_HOOKS_PKL_CA:-}"
+ca="${REPO_POLICY_PACK_PKL_CA:-}"
 if [ -z "$ca" ] && [ -f /root/.ccr/ca-bundle.crt ]; then ca=/root/.ccr/ca-bundle.crt; fi
 pkl project package . --skip-publish-check ${ca:+--ca-certificates "$ca"} --output-path .pkl-package
 '''
@@ -136,9 +136,9 @@ run = "zensical build --clean --strict"
 [tasks."test:gates"]
 description = "Run the tests of the gates under .mise/tasks/lint, which plant the defect each gate exists to catch"
 run = '''
-spec="${HK_HOOKS_SHELLSPEC:-/home/claude/shellspec/shellspec/shellspec}"
+spec="${REPO_POLICY_PACK_SHELLSPEC:-/home/claude/shellspec/shellspec/shellspec}"
 if [ ! -x "$spec" ]; then
-  echo "ShellSpec was not found at $spec. Set HK_HOOKS_SHELLSPEC to the path of the shellspec executable (see docs/how-to/development.md)." >&2
+  echo "ShellSpec was not found at $spec. Set REPO_POLICY_PACK_SHELLSPEC to the path of the shellspec executable (see docs/how-to/development.md)." >&2
   exit 1
 fi
 "$spec" --shell bash tests/gates/gates_spec.sh

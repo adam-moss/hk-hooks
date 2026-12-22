@@ -25,18 +25,18 @@ local fixupStep = CommunityHealth.blockFixupPush
 facts {
   ["the default protected branch step carries four environment variables"] {
     defaultStep.env.toMap() == Map(
-      "HK_HOOKS_REFS", "{{hook_stdin}}",
-      "HK_HOOKS_PROTECTED", "main master",
-      "HK_HOOKS_ALLOW_FORCE", "false",
-      "HK_HOOKS_ALLOW_DELETE", "false"
+      "REPO_POLICY_PACK_REFS", "{{hook_stdin}}",
+      "REPO_POLICY_PACK_PROTECTED", "main master",
+      "REPO_POLICY_PACK_ALLOW_FORCE", "false",
+      "REPO_POLICY_PACK_ALLOW_DELETE", "false"
     )
   }
   ["a custom protected branch step carries its options as data"] {
     customStep.env.toMap() == Map(
-      "HK_HOOKS_REFS", "{{hook_stdin}}",
-      "HK_HOOKS_PROTECTED", "main team-x/* v9.x",
-      "HK_HOOKS_ALLOW_FORCE", "true",
-      "HK_HOOKS_ALLOW_DELETE", "true"
+      "REPO_POLICY_PACK_REFS", "{{hook_stdin}}",
+      "REPO_POLICY_PACK_PROTECTED", "main team-x/* v9.x",
+      "REPO_POLICY_PACK_ALLOW_FORCE", "true",
+      "REPO_POLICY_PACK_ALLOW_DELETE", "true"
     )
   }
   ["the protected branch step names no glob, so it is not limited to changed files"] {
@@ -62,7 +62,7 @@ facts {
     !(customStep.check as String).contains("v9.x")
   }
   ["the fixup step carries only the ref lines"] {
-    fixupStep.env.toMap() == Map("HK_HOOKS_REFS", "{{hook_stdin}}")
+    fixupStep.env.toMap() == Map("REPO_POLICY_PACK_REFS", "{{hook_stdin}}")
   }
   ["the fixup step names no glob"] {
     fixupStep.check is String
