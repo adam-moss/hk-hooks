@@ -107,6 +107,15 @@ done < <(grep -h -A2 'uses: jdx/mise-action@' .github/workflows/*.yml | grep 've
 if [ "${mise_steps}" -eq 0 ]; then
   problem "no workflow installs mise through jdx/mise-action, so the versions cannot be compared"
 fi
+# A step with no version would install the latest mise and never be counted
+# above, so the steps that use the action are counted on their own.
+mise_uses=0
+while IFS= read -r _; do
+  mise_uses=$((mise_uses + 1))
+done < <(grep -h 'uses: jdx/mise-action@' .github/workflows/*.yml || true)
+if [ "${mise_uses}" -ne "${mise_steps}" ]; then
+  problem "${mise_uses} workflow step(s) use jdx/mise-action, but only ${mise_steps} set a version"
+fi
 # endregion
 
 # region Actions

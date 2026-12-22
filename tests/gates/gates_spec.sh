@@ -53,6 +53,21 @@ Describe 'the gates'
     End
   End
 
+  Describe 'lint:punctuation and emoji'
+    It 'rejects a planted emoji'
+      printf '\n%s\n' "text with an emoji $(printf '\360\237\230\200') in it" >>"$SCRATCH/README.md"
+      When call gate punctuation
+      The status should be failure
+      The output should include 'or emoji'
+    End
+    It 'rejects a planted check mark emoji'
+      printf '\n%s\n' "text with an emoji $(printf '\342\234\205') in it" >>"$SCRATCH/README.md"
+      When call gate punctuation
+      The status should be failure
+      The output should include 'or emoji'
+    End
+  End
+
   Describe 'lint:front-matter'
     It 'passes over the unmodified tree'
       When call gate front-matter
@@ -183,6 +198,12 @@ Describe 'the gates'
       When call gate pins
       The status should be failure
       The output should include 'not pinned to a full commit'
+    End
+    It 'rejects a mise step that sets no version'
+      sed -i '0,/^ *version: 2026.12.14$/{/^ *version: 2026.12.14$/d}' "$SCRATCH/.github/workflows/lint.yml"
+      When call gate pins
+      The status should be failure
+      The output should include 'set a version'
     End
     It 'rejects an hk package URL that names another release'
       sed -i '0,/v2.18.0\/hk@2.18.0/s//v2.15.0\/hk@2.15.0/' "$SCRATCH/src/Hooks.pkl"
