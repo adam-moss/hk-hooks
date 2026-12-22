@@ -53,6 +53,15 @@ Describe 'the gates'
     End
   End
 
+  Describe 'lint:punctuation and the licence texts'
+    It 'leaves a typographic quote in a licence text alone'
+      printf '\n%s\n' "licence text with a curly quote $(printf '\342\200\234') in it" >>"$SCRATCH/LICENSES/CC-BY-4.0.txt"
+      When call gate punctuation
+      The status should be success
+      The output should include 'OK:'
+    End
+  End
+
   Describe 'lint:punctuation and emoji'
     It 'rejects a planted emoji'
       printf '\n%s\n' "text with an emoji $(printf '\360\237\230\200') in it" >>"$SCRATCH/README.md"
@@ -170,6 +179,49 @@ Describe 'the gates'
       When call gate reuse
       The status should be failure
       The output should include 'FAIL: reuse reports this tree not compliant'
+    End
+    It 'rejects a documentation licence that has no text under LICENSES'
+      rm "$SCRATCH/LICENSES/CC-BY-4.0.txt"
+      When call gate reuse
+      The status should be failure
+      The output should include 'FAIL: reuse reports this tree not compliant'
+    End
+    It 'rejects a configuration licence that has no text under LICENSES'
+      rm "$SCRATCH/LICENSES/CC0-1.0.txt"
+      When call gate reuse
+      The status should be failure
+      The output should include 'FAIL: reuse reports this tree not compliant'
+    End
+  End
+
+  Describe 'the licence of each kind of file'
+    # licence_of <path>: the licence expressions REUSE assigns to one file.
+    licence_of() {
+      (cd "$SCRATCH" && PATH="$GATE_PATH:$PATH" reuse lint --json |
+        python3 -I -c '
+import json, sys
+wanted = sys.argv[1]
+files = json.load(sys.stdin)["files"]
+print(" ".join(e["value"] for f in files if f["path"] == wanted for e in f["spdx_expressions"]))
+' "$1")
+    }
+    Parameters
+      'docs/index.md' 'CC-BY-4.0'
+      'docs/reference/hk-behaviour.md' 'CC-BY-4.0'
+      'README.md' 'CC-BY-4.0'
+      'plans/2026-12-21-more-hooks.md' 'CC-BY-4.0'
+      'src/Hooks.pkl' 'Apache-2.0'
+      'src/scripts/check-signoff.sh' 'Apache-2.0'
+      'spec/trailers_spec.sh' 'Apache-2.0'
+      '.mise/tasks/lint/reuse.sh' 'Apache-2.0'
+      'NOTICE' 'Apache-2.0'
+      'renovate.json' 'CC0-1.0'
+      'mise.lock' 'CC0-1.0'
+      '.gitignore' 'CC0-1.0'
+    End
+    It "assigns $2 to $1"
+      When call licence_of "$1"
+      The output should equal "$2"
     End
   End
 

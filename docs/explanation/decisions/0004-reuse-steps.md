@@ -76,9 +76,11 @@ Two steps, in `src/Reuse.pkl`, for the `pre-commit` hook.
   `reuse lint`.
 - The steps need the `reuse` tool on `PATH`. A missing tool fails the step with
   a message, never passes.
-- The repository itself follows the same specification: `REUSE.toml`,
-  `LICENSES/Apache-2.0.txt`, and the `lint:reuse` gate, which proves the tool
-  can fail and compares the files it examined with the files git lists.
+- The repository itself follows the same specification: `REUSE.toml`, the
+  licence texts under `LICENSES/`, and the `lint:reuse` gate, which proves the
+  tool can fail and compares the files it examined with the files git lists.
+  Three licences apply: Apache-2.0 for code, CC-BY-4.0 for prose, and CC0-1.0
+  for trivial configuration and generated data.
 
 ## Assumptions
 

@@ -2,8 +2,12 @@
 # tool (https://reuse.software). `mise run lint:reuse` fails when a file is not
 # covered or a licence named here has no text under LICENSES/.
 #
-# Everything here is this repository's own work under Apache-2.0, so one
-# annotation covers the tree.
+# Three licences apply, chosen by what a file is. Source code, tests, gates,
+# workflows, and the container build are Apache-2.0. Prose documentation is
+# CC-BY-4.0, because a Creative Commons licence suits text and Creative Commons
+# advises against one for software. Trivial configuration and generated data
+# are CC0-1.0. A later annotation overrides an earlier one for the files both
+# match, so the broad Apache-2.0 annotation comes first.
 version = 1
 
 [[annotations]]
@@ -11,3 +15,34 @@ path = "**"
 precedence = "closest"
 SPDX-FileCopyrightText = "2026 Adam Moss"
 SPDX-License-Identifier = "Apache-2.0"
+
+[[annotations]]
+path = [
+  "README.md",
+  "docs/**",
+  "plans/**",
+  ".devcontainer/usr/local/share/ca-certificates/README.md",
+]
+precedence = "closest"
+SPDX-FileCopyrightText = "2026 Adam Moss"
+SPDX-License-Identifier = "CC-BY-4.0"
+
+[[annotations]]
+path = [
+  ".betterleaks.toml",
+  ".cspell.config.yaml",
+  ".cspell/project-words.txt",
+  ".devcontainer/devcontainer.json",
+  ".editorconfig",
+  ".gitignore",
+  ".mise/locks/**",
+  ".rumdl.toml",
+  ".ryl.toml",
+  ".shellspec",
+  "mise.lock",
+  "renovate.json",
+  "zensical.toml",
+]
+precedence = "closest"
+SPDX-FileCopyrightText = "2026 Adam Moss"
+SPDX-License-Identifier = "CC0-1.0"

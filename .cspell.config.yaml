@@ -41,6 +41,7 @@ ignorePaths:
   - .superpowers/**
   - .pkl-package/**
   - .shellspec-local/**
+  - LICENSES/**
 
 # Long runs of Base64 characters are key material and hashes in the gates and
 # their fixtures, not words.

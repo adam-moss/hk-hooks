@@ -889,6 +889,16 @@ lists the gates, the development container, and what was not proven.
 
 ## Licence
 
-Apache-2.0. See `LICENSE` and `NOTICE`. The standards that the package meets are
-listed, with evidence, in
+Three licences apply, chosen by what a file is, and `REUSE.toml` records which
+file has which:
+
+- Source code, tests, gates, workflows, and the container build are
+  Apache-2.0. See `LICENSE` and `NOTICE`.
+- Prose documentation, which is this README, `docs/`, and `plans/`, is
+  CC-BY-4.0.
+- Trivial configuration and generated data, such as `renovate.json`,
+  `.gitignore`, `mise.lock`, and the locks under `.mise/locks/`, are CC0-1.0.
+
+The licence texts are under `LICENSES/`. The standards that the package meets
+are listed, with evidence, in
 [docs/reference/standards.md](docs/reference/standards.md).

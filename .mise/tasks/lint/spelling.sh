@@ -66,7 +66,7 @@ list="$(mktemp)"
 trap 'rm -f "${list}"' EXIT
 git ls-files --cached --others --exclude-standard -z -- . \
   ':(exclude).superpowers' ':(exclude)mise.lock' ':(exclude).mise/locks' \
-  ':(exclude).pkl-package' ':(exclude).shellspec-local' | tr '\0' '\n' >"${list}"
+  ':(exclude).pkl-package' ':(exclude).shellspec-local' ':(exclude)LICENSES' | tr '\0' '\n' >"${list}"
 want="$(grep -c . "${list}" || true)"
 if [ "${want}" -eq 0 ]; then
   echo "FAIL: git lists no file, so this check would measure nothing" >&2
@@ -96,7 +96,7 @@ while IFS= read -r word; do
   [ -n "${word}" ] || continue
   words=$((words + 1))
   if ! grep -rIiqF --exclude-dir=.git --exclude-dir=.superpowers --exclude-dir=.pkl-package \
-    --exclude-dir=.shellspec-local --exclude=project-words.txt --exclude=mise.lock \
+    --exclude-dir=.shellspec-local --exclude-dir=LICENSES --exclude=project-words.txt --exclude=mise.lock \
     -- "${word}" . 2>/dev/null; then
     echo "FAIL: .cspell/project-words.txt holds '${word}', which no file uses" >&2
     unused=$((unused + 1))
