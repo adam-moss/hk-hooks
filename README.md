@@ -6,7 +6,7 @@ owner: Adam Moss
 diataxis_type: reference
 ---
 
-# Hk-hooks
+# hk-hooks
 
 hk-hooks is a Pkl package that provides fourteen git hooks as steps for
 [hk](https://hk.jdx.dev): six that the first release shipped, and eight optional
@@ -236,10 +236,11 @@ file (`add-config-trailer`, `add-skipped-trailer`, and `add-agent-trailer`) are
 exclusive, so they never run at the same time as another step of that hook. That
 rests on the documented meaning of `exclusive`: a real hk run gave one trailer
 of each kind, but output cannot prove that a race is absent. And when one
-`pre-push` step fails, hk was seen to abort the other running steps when one
-failed, in the end-to-end test "blocks a push to main and allows a normal push
-of a feature branch" in `spec/e2e_spec.sh`, where `block-protected-branch-push`
-failed. Two simultaneous failures were not observed, so a second failure may go
+`pre-push` step fails, hk was observed to abort the other running steps, in a
+run where `block-protected-branch-push` failed. The end-to-end test "blocks a
+push to main and allows a normal push of a feature branch" in `spec/e2e_spec.sh`
+uses that scenario but does not assert the abort, so no test covers it. Two
+simultaneous failures were not observed, so a second failure may go
 unreported. The module comment of `src/Hooks.pkl` says that hk may show only one
 of the two messages.
 
@@ -734,9 +735,10 @@ there.
 ### Hook behaviour with hk
 
 - hk runs the steps of one hook in parallel unless a step is `exclusive`.
-- hk was seen to abort the other running steps when one failed, in the
-  end-to-end test "blocks a push to main and allows a normal push of a feature
-  branch" in `spec/e2e_spec.sh`, where `block-protected-branch-push` failed. Two
+- hk was observed to abort the other running steps when one failed, in a run
+  where `block-protected-branch-push` failed. The end-to-end test "blocks a push
+  to main and allows a normal push of a feature branch" in `spec/e2e_spec.sh`
+  uses that scenario but does not assert the abort, so no test covers it. Two
   simultaneous failures were not observed, so a second failure may go
   unreported. The module comment of `src/Hooks.pkl` says that hk may show only
   one of the two messages.
