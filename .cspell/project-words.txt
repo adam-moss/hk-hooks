@@ -4,6 +4,7 @@ anotonthisdisk
 arbitre
 askpass
 asomeotherkey
+aucun
 autoedit
 autosquash
 autostash
@@ -59,6 +60,7 @@ oskip
 owenlamont
 packagist
 parsable
+pathspecs
 pklr
 premain
 procps

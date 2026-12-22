@@ -20,7 +20,7 @@ env:
 
 jobs:
   test:
-    name: pkl tests and shellspec under sh, bash, and zsh
+    name: pkl tests, shellspec under sh, bash, and zsh, and gate tests
     runs-on: ${{ vars.RUNNER_LABEL || 'ubuntu-24.04' }}
     timeout-minutes: 30
     permissions:
@@ -52,3 +52,7 @@ jobs:
         env:
           HK_HOOKS_SHELLSPEC: ${{ runner.temp }}/shellspec/shellspec
         run: mise run test:shell
+      - name: Gate tests, which plant the defect of each gate
+        env:
+          HK_HOOKS_SHELLSPEC: ${{ runner.temp }}/shellspec/shellspec
+        run: mise run test:gates
