@@ -39,7 +39,7 @@ if [ -n "$(tail -c 1 "$msg_file")" ]; then printf '\n' >>"$msg_file"; fi
 # so the last lines that start with Hooks-Skipped: before the scissors line,
 # as many as git found, are the trailers. A body line that starts the same
 # way lies above them and is kept.
-existing=$(git interpret-trailers --parse "$msg_file" | grep -c '^Hooks-Skipped:' || true)
+existing=$(git_trailers --parse "$msg_file" | grep -c '^Hooks-Skipped:' || true)
 if [ "$existing" -gt 0 ]; then
   tmp=$(mktemp)
   # The pattern travels in the environment, so awk does not read escapes in it.
@@ -59,6 +59,6 @@ fi
 [ -n "$steps" ] || exit 0
 
 printf '%s\n' "$steps" | while IFS= read -r step; do
-  git interpret-trailers --in-place --if-exists addIfDifferent \
+  git_trailers --in-place --if-exists addIfDifferent \
     --trailer "Hooks-Skipped: $step" "$msg_file"
 done

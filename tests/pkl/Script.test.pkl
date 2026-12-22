@@ -17,4 +17,8 @@ facts {
     module.catch(() -> Script.load("\(fixtures)/percent.sh")).contains("percent.sh")
     module.catch(() -> Script.load("\(fixtures)/percent.sh")).contains("{%")
   }
+  ["load rejects the brace hash marker"] {
+    module.catch(() -> Script.load("\(fixtures)/hash.sh")).contains("hash.sh")
+    module.catch(() -> Script.load("\(fixtures)/hash.sh")).contains("{#")
+  }
 }
