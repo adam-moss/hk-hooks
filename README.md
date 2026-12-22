@@ -744,8 +744,9 @@ there.
   one of the two messages.
 - The `pre-push` input was probed over a file path to a local bare repository. A
   push over SSH or HTTPS was not probed.
-- `Script.load` rejects `{{` and `{%`. It does not reject `{#`, and whether hk
-  treats that as a template marker was not tested. No script holds it.
+- `Script.load` rejects `{{`, `{%`, and `{#`. The `{#` check is a precaution,
+  because it opens a comment in the template syntax. Whether hk treats it as a
+  template marker was not tested, and no script holds it.
 
 ## Assumptions
 
@@ -794,7 +795,7 @@ there.
 | The `Hooks-Config` trailer does not prove any hook ran.                                                                         | Misuse in a threat model.                                                                                  | The warning at the top of this document.                                                                                  |
 | `ssh-add` can prompt for a passphrase.                                                                                          | A hook may block in a non-interactive session.                                                             | Documented. The prompt is not suppressed.                                                                                 |
 | A key that was loaded before the commit is removed after it.                                                                    | The user must load the key again.                                                                          | Documented. This matches the upstream behaviour.                                                                          |
-| Inlined script text could contain hk template markers.                                                                          | hk would alter or fail the command.                                                                        | `Script.load` fails evaluation on `{{` or `{%`, and `tests/pkl/Script.test.pkl` covers it.                                |
+| Inlined script text could contain hk template markers.                                                                          | hk would alter or fail the command.                                                                        | `Script.load` fails evaluation on `{{`, `{%`, or `{#`, and `tests/pkl/Script.test.pkl` covers it.                         |
 | hk ignores `packageZipUrl` and derives the ZIP URL from `baseUri`.                                                              | A release whose `baseUri` does not serve the ZIP at the derived URL fails in hk, and works in the pkl CLI. | See the Release checklist.                                                                                                |
 | The package placeholders are not released values.                                                                               | A consumer cannot use the package until the owner publishes it.                                            | See the Release checklist.                                                                                                |
 | A push URL with credentials is printed by a block message.                                                                      | Credentials appear in the hook output.                                                                     | Not mitigated. Avoid credentials in push URLs.                                                                            |
@@ -811,7 +812,7 @@ there.
 - Package contents are immutable once published, so every change needs a new
   version.
 - hk applies its own templating to step commands, so no script may contain `{{`
-  or `{%`.
+  `{%`, or `{#`.
 - Scripts must run under `sh` with utilities that Linux and macOS provide, plus
   `git`, `hk`, `ssh-add`, and a SHA-256 tool. They are not strictly POSIX (see
   Requirements on the machine).

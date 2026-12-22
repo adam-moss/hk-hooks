@@ -386,6 +386,25 @@ Describe 'add-skipped-trailer.sh'
   End
 End
 
+Describe 'Hooks-Skipped on a message that holds a --- line'
+  AfterEach 'cleanup'
+  BeforeEach 'prepare "$SKIPPED_SCRIPT" "[\"a\"]"'
+
+  divider_skipped() {
+    printf 'subject\n\nbody\n---\nmore body\n' >"$P_ROOT/msg file.txt"
+    (cd "$P_REPO" && PATH="$P_PATH" run_hook "$P_SCRIPT" "$P_ROOT/msg file.txt") || return 1
+    cat "$P_ROOT/msg file.txt"
+  }
+  It 'adds the trailer after the final block, not above the --- line'
+    When call divider_skipped
+    The line 4 of output should equal '---'
+    The line 5 of output should equal 'more body'
+    The line 6 of output should equal ''
+    The line 7 of output should equal 'Hooks-Skipped: a'
+    The lines of output should equal 7
+  End
+End
+
 Describe 'trailer refresh across amends'
   AfterEach 'cleanup'
   BeforeEach 'prepare "$SKIPPED_SCRIPT" "[\"a\",\"b\"]"'

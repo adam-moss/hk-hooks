@@ -1,10 +1,10 @@
 /// Loads hook scripts and refuses text that hk would treat as a template.
 ///
 /// hk renders hook commands through a template engine, so a script containing
-/// `{{` or `{%` would be interpreted rather than run verbatim.
+/// `{{`, `{%`, or `{#` could be interpreted rather than run verbatim. The `{#` marker is a precaution: it is the comment opener of the template syntax and was not run through hk.
 module Script
 
-local markers = List("{{", "{%")
+local markers = List("{{", "{%", "{#")
 
 /// Returns the text of `relativePath`, read relative to this module.
 ///
