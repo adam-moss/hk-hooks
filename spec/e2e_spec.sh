@@ -706,21 +706,25 @@ Describe 'optional steps end to end through real hk'
     The line 2 of output should eq 'none: rc=0 commits=1'
   End
 
-  It 'blocks a push to main and allows a normal push of a feature branch'
+  It 'allows the first push of main, blocks a later push to main, and allows a feature branch'
     protected_push() {
       optional_hk "$E2E_RELEASE_COMMIT_MSG" "$E2E_RELEASE_PRE_PUSH
       for (id, step in Hooks.optionalPrePush) { [id] = step }" || return 1
       community_root
       echo 1 >"$E2E_REPO/a.txt"; g add a.txt; g commit --quiet -m first >/dev/null 2>&1 || return 1
       g push --quiet origin main >"$E2E_ROOT/p1.log" 2>&1; r1=$?
-      echo "main: $(accepted "$r1") remote=$(on_remote main) message=$(shown 'block-protected-branch-push:' "$E2E_ROOT/p1.log")"
+      echo "first: $(accepted "$r1") remote=$(on_remote main)"
+      echo 2 >>"$E2E_REPO/a.txt"; g add a.txt; g commit --quiet -m second >/dev/null 2>&1 || return 1
+      g push --quiet origin main >"$E2E_ROOT/p3.log" 2>&1; r3=$?
+      echo "later: $(accepted "$r3") message=$(shown 'block-protected-branch-push:' "$E2E_ROOT/p3.log")"
       g checkout --quiet -b feature
       g push --quiet origin feature >"$E2E_ROOT/p2.log" 2>&1; r2=$?
       echo "feature: $(accepted "$r2") remote=$(on_remote feature)"
     }
     When call protected_push
-    The line 1 of output should eq 'main: rejected remote=absent message=yes'
-    The line 2 of output should eq 'feature: accepted remote=present'
+    The line 1 of output should eq 'first: accepted remote=present'
+    The line 2 of output should eq 'later: rejected message=yes'
+    The line 3 of output should eq 'feature: accepted remote=present'
   End
 
   It 'blocks a push that carries a fixup commit'
@@ -772,10 +776,12 @@ Describe 'optional steps end to end through real hk'
       echo 1 >"$E2E_REPO/a.txt"; g add a.txt; g commit --quiet -m first >/dev/null 2>&1 || return 1
       g push --quiet origin main >"$E2E_ROOT/o1.log" 2>&1; r1=$?
       g push --quiet origin main:release/1 >"$E2E_ROOT/o2.log" 2>&1; r2=$?
-      echo "main: $(accepted "$r1") release/1: $(accepted "$r2") remote=$(on_remote release/1)"
+      echo 2 >>"$E2E_REPO/a.txt"; g add a.txt; g commit --quiet -m second >/dev/null 2>&1 || return 1
+      g push --quiet origin main:release/1 >"$E2E_ROOT/o3.log" 2>&1; r3=$?
+      echo "main: $(accepted "$r1") release/1 created: $(accepted "$r2") release/1 updated: $(accepted "$r3") remote=$(on_remote release/1)"
     }
     When call custom_options
-    The output should eq 'main: accepted release/1: rejected remote=absent'
+    The output should eq 'main: accepted release/1 created: accepted release/1 updated: rejected remote=present'
   End
 End
 

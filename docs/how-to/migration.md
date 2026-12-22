@@ -81,10 +81,10 @@ assigns them behaves as before. To use a new step, pick it by key from
 option function. The README shows each form and says which defaults apply. Two
 things to know before you enable one:
 
-- `block-protected-branch-push` blocks every update of `main` and `master` by
-  default, including a plain fast-forward and the first push of a branch to an
-  empty remote, unless `allowForcePush` is true. The owner has not yet confirmed
-  this default.
+- `block-protected-branch-push` blocks every update of an existing `main` and
+  `master` by default, including a plain fast-forward, unless `allowForcePush`
+  is true. The push that creates the branch, such as the first push to an empty
+  remote, is allowed. The owner has not yet confirmed the rule for updates.
 - Select either `add-agent-trailer` or `block-agent-commits`, not both. Agent
   detection is advisory and never proof.
 

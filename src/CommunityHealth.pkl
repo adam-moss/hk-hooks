@@ -50,8 +50,8 @@ function checkCommunityFiles(options: Options.CommunityFilesOptions): hk.Step = 
   }
 }
 
-/// The pre-push step that fails when a push updates, force-updates, creates,
-/// or deletes a protected branch.
+/// The pre-push step that fails when a push updates, force-updates, or deletes
+/// a protected branch. A push that creates one is allowed.
 ///
 /// The ref lines reach the script as data in `HK_HOOKS_REFS`, which hk renders
 /// from its `hook_stdin` template value (proven in docs/reference/hk-behaviour.md). The options travel
