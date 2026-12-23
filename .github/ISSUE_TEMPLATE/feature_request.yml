@@ -1,0 +1,46 @@
+---
+name: Feature request
+description: Propose a new hook, or a new option for an existing one
+title: "[Feature]: "
+labels: [enhancement]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for helping improve the project. You do not need a complete design before opening an issue. If the idea is ready to implement, a pull request is encouraged; link this issue so the work is easy to track.
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Before you continue
+      options:
+        - label: I have searched existing issues and did not find the same request.
+          required: true
+  - type: textarea
+    id: problem
+    attributes:
+      label: What problem would this solve?
+      description: Describe the need, not just the proposed implementation. Say which git hook it would run in, if you know.
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed change
+      description: Describe the behaviour you would like. Examples or rough designs are welcome.
+    validations:
+      required: true
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives considered
+      description: Optional. What other approaches or workarounds have you considered?
+  - type: dropdown
+    id: contribution
+    attributes:
+      label: Would you like to contribute a PR?
+      options:
+        - Yes, I can submit a pull request
+        - Yes, but I would like guidance
+        - Not at the moment
+    validations:
+      required: true
