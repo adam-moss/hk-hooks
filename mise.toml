@@ -122,7 +122,7 @@ fi
 '''
 
 [tasks.package]
-description = "Build the Pkl package locally, skipping the publish check that the placeholder baseUri fails"
+description = "Build the Pkl package into .pkl-package, skipping the publish check, which fails once the release exists"
 run = '''
 ca="${REPO_POLICY_PACK_PKL_CA:-}"
 if [ -z "$ca" ] && [ -f /root/.ccr/ca-bundle.crt ]; then ca=/root/.ccr/ca-bundle.crt; fi

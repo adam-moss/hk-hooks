@@ -1,0 +1,82 @@
+---
+name: release
+
+# On every push to main, release-please opens or updates one release pull
+# request that raises the version from the Conventional Commits since the last
+# release. Merging that pull request creates the tag and the GitHub release,
+# and the package job then attaches the built package to it. The reference page
+# docs/reference/release.md records the flow and what it needs from the owner.
+on:
+  push:
+    branches: [main]
+
+permissions: {}
+
+concurrency:
+  group: release-${{ github.workflow_ref }}-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  release:
+    name: release pull request runs
+    runs-on: ${{ vars.RUNNER_LABEL || 'ubuntu-24.04' }}
+    timeout-minutes: 15
+    permissions: {}
+    outputs:
+      release_created: ${{ steps.release.outputs.release_created }}
+      tag_name: ${{ steps.release.outputs.tag_name }}
+    steps:
+      # A pull request opened with the default token does not start the
+      # required checks, so the release pull request could never be merged.
+      # An App token does, and it is the identity that the tag ruleset allows
+      # to create the release tag.
+      - name: Create the installation token
+        id: token
+        uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e # v3.5.0
+        with:
+          client-id: ${{ vars.RELEASE_APP_CLIENT_ID }}
+          private-key: ${{ secrets.RELEASE_APP_PRIVATE_KEY }}
+          permission-contents: write
+          permission-issues: write
+          permission-pull-requests: write
+      - name: Run release-please
+        id: release
+        uses: googleapis/release-please-action@27f1e904f8f8f51ba798e71484ab92895a74d0dc # v5.0.4
+        with:
+          token: ${{ steps.token.outputs.token }}
+          config-file: release-please-config.json
+          manifest-file: .release-please-manifest.json
+
+  package:
+    name: package is attached
+    needs: release
+    if: needs.release.outputs.release_created == 'true'
+    runs-on: ${{ vars.RUNNER_LABEL || 'ubuntu-24.04' }}
+    timeout-minutes: 15
+    permissions:
+      # Uploading a release asset needs write access to the repository
+      # contents, and nothing else.
+      contents: write
+    steps:
+      - name: Check out the release tag
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ needs.release.outputs.tag_name }}
+          persist-credentials: false
+          fetch-depth: 1
+      - uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5.6.2
+        with:
+          version: 2026.12.14
+          experimental: true
+          cache: false
+      - name: Build the package
+        run: mise run package
+      - name: Confirm the build left the tree unchanged
+        run: mise run tree:unchanged
+      # The publish check is skipped by the package task, because the release
+      # now exists and the check is meant for the moment before it does.
+      - name: Attach the package to the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG_NAME: ${{ needs.release.outputs.tag_name }}
+        run: gh release upload "${TAG_NAME}" .pkl-package/* --clobber --repo "${GITHUB_REPOSITORY}"

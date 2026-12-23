@@ -9,10 +9,12 @@ icon: lucide/book-open
 
 # Reference
 
-| Page                        | Records                                                |
-| --------------------------- | ------------------------------------------------------ |
-| [hk behaviour][behaviour]   | What hk does, with the command output that proves it   |
-| [Standards][standards]      | The OWASP and NIST SSDF controls met, with evidence    |
+| Page                        | Records                                                           |
+| --------------------------- | ----------------------------------------------------------------- |
+| [Release workflow][release] | How a merge to main becomes a release, and what the owner sets up |
+| [hk behaviour][behaviour]   | What hk does, with the command output that proves it              |
+| [Standards][standards]      | The OWASP and NIST SSDF controls met, with evidence               |
 
 [behaviour]: hk-behaviour.md
+[release]: release.md
 [standards]: standards.md

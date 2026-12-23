@@ -110,14 +110,16 @@ function and not listed in the `optional*` mappings.
 
 ## Usage
 
-Create or edit `hk.pkl` in the consuming repository. The `import` line below
-uses the placeholder package URI from `PklProject`. Replace it with the released
-URI once the owner has published the package (see Release checklist).
+Create or edit `hk.pkl` in the consuming repository. Replace `<version>` in each
+`import` line with a released version, such as the one on the
+[releases page](https://github.com/adam-moss/repo-policy-pack/releases). The
+package URI names the GitHub release that serves the package, in the form that
+hk uses for its own package.
 
 ```pkl
 amends "package://github.com/jdx/hk/releases/download/v2.18.0/hk@2.18.0#/Config.pkl"
 
-import "package://example.invalid/repo-policy-pack@0.2.0#/src/Hooks.pkl"
+import "package://github.com/adam-moss/repo-policy-pack/releases/download/v<version>/repo-policy-pack@<version>#/src/Hooks.pkl"
 
 hooks {
   ["commit-msg"] { steps = Hooks.commitMsg }
@@ -146,7 +148,7 @@ options.
 ```pkl
 amends "package://github.com/jdx/hk/releases/download/v2.18.0/hk@2.18.0#/Config.pkl"
 
-import "package://example.invalid/repo-policy-pack@0.2.0#/src/Hooks.pkl"
+import "package://github.com/adam-moss/repo-policy-pack/releases/download/v<version>/repo-policy-pack@<version>#/src/Hooks.pkl"
 
 hooks {
   ["commit-msg"] {
@@ -173,9 +175,9 @@ evaluated, before hk sees the step. The options reach the scripts as data in
 ```pkl
 amends "package://github.com/jdx/hk/releases/download/v2.18.0/hk@2.18.0#/Config.pkl"
 
-import "package://example.invalid/repo-policy-pack@0.2.0#/src/CommunityHealth.pkl"
-import "package://example.invalid/repo-policy-pack@0.2.0#/src/Trailers.pkl"
-import "package://example.invalid/repo-policy-pack@0.2.0#/src/Options.pkl"
+import "package://github.com/adam-moss/repo-policy-pack/releases/download/v<version>/repo-policy-pack@<version>#/src/CommunityHealth.pkl"
+import "package://github.com/adam-moss/repo-policy-pack/releases/download/v<version>/repo-policy-pack@<version>#/src/Trailers.pkl"
+import "package://github.com/adam-moss/repo-policy-pack/releases/download/v<version>/repo-policy-pack@<version>#/src/Options.pkl"
 
 hooks {
   ["pre-push"] {
@@ -209,7 +211,7 @@ function. Use it instead of `add-agent-trailer`, never next to it.
 ```pkl
 amends "package://github.com/jdx/hk/releases/download/v2.18.0/hk@2.18.0#/Config.pkl"
 
-import "package://example.invalid/repo-policy-pack@0.2.0#/src/Trailers.pkl"
+import "package://github.com/adam-moss/repo-policy-pack/releases/download/v<version>/repo-policy-pack@<version>#/src/Trailers.pkl"
 
 hooks {
   ["commit-msg"] {
@@ -226,8 +228,8 @@ written in backticks. A value that the options reject, such as the trailer key
 `X.Agent`, fails evaluation with a type constraint error.
 
 The examples in this section and in the Usage section were evaluated once with
-`pkl eval` on 2026-12-21. The package URI is a placeholder, so the evaluation
-replaced it with the path of `src/` in this repository. The shape that runs
+`pkl eval` on 2026-12-21. No release existed then, so the evaluation replaced
+the package URI with the path of `src/` in this repository. The shape that runs
 against real git and real hk is the one in `spec/e2e_spec.sh`, which uses the
 built package.
 
@@ -258,8 +260,8 @@ step processed, not only the files that it changed. List `reuse-annotate` first:
 ```pkl
 amends "package://github.com/jdx/hk/releases/download/v2.18.0/hk@2.18.0#/Config.pkl"
 
-import "package://example.invalid/repo-policy-pack@0.2.0#/src/Hooks.pkl"
-import "package://example.invalid/repo-policy-pack@0.2.0#/src/Options.pkl"
+import "package://github.com/adam-moss/repo-policy-pack/releases/download/v<version>/repo-policy-pack@<version>#/src/Hooks.pkl"
+import "package://github.com/adam-moss/repo-policy-pack/releases/download/v<version>/repo-policy-pack@<version>#/src/Options.pkl"
 
 hooks {
   ["pre-commit"] {
@@ -790,24 +792,24 @@ S6 are listed there.
 
 ## Risks
 
-| Risk                                                                                                                            | Impact                                                                                                     | Mitigation                                                                                                                          |
-| ------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
-| The package is pinned to one hk version.                                                                                        | A new hk release may require a new package release.                                                        | The pinned version is recorded here, and the tests run against it.                                                                  |
-| Old commits carry `Pre-Commit-Config` and `Pre-Commit-User-Skipped`.                                                            | Tooling that searches history sees two names.                                                              | Both names are documented in docs/how-to/migration.md.                                                                              |
-| The process-tree walk in the two blocking hooks depends on `/proc` or `ps` output.                                              | A different parent chain under hk could break detection.                                                   | The walk is isolated in `src/scripts/lib/process-tree.sh` and tested. The limits are listed under Blocking steps.                   |
-| `--no-verify` and push options can be bypassed by a user who removes the hooks.                                                 | The blocking hooks are advisory, not enforcement.                                                          | Server-side checks remain necessary.                                                                                                |
-| The `Hooks-Config` trailer does not prove any hook ran.                                                                         | Misuse in a threat model.                                                                                  | The warning at the top of this document.                                                                                            |
-| `ssh-add` can prompt for a passphrase.                                                                                          | A hook may block in a non-interactive session.                                                             | Documented. The prompt is not suppressed.                                                                                           |
-| A key that was loaded before the commit is removed after it.                                                                    | The user must load the key again.                                                                          | Documented. This matches the upstream behaviour.                                                                                    |
-| Inlined script text could contain hk template markers.                                                                          | hk would alter or fail the command.                                                                        | `Script.load` fails evaluation on `{{`, `{%`, or `{#`, and `tests/pkl/Script.test.pkl` covers it.                                   |
-| hk ignores `packageZipUrl` and derives the ZIP URL from `baseUri`.                                                              | A release whose `baseUri` does not serve the ZIP at the derived URL fails in hk, and works in the pkl CLI. | See the Release checklist.                                                                                                          |
-| The package placeholders are not released values.                                                                               | A consumer cannot use the package until the owner publishes it.                                            | See the Release checklist.                                                                                                          |
-| A push URL with credentials is printed by a block message.                                                                      | Credentials appear in the hook output.                                                                     | Not mitigated. Avoid credentials in push URLs.                                                                                      |
-| Agent detection is spoofable, incomplete, and can name a human.                                                                 | A commit can lack an `Assisted-by:` trailer, carry one wrongly, or be blocked wrongly.                     | The warning at the top of this document, and the limits under Agent detection. Never use it as an access control.                   |
-| The community file check accepts a location that a forge ignores, for every required name, and reads the working tree.          | A false pass. The owner has not yet confirmed reading the working tree.                                    | Documented. Narrow `forges`. A server-side check remains necessary.                                                                 |
-| `block-protected-branch-push` blocks every update of an existing protected branch, a plain fast-forward included.               | A routine push to `main` is refused with the default options. The owner has not yet confirmed this rule.   | Documented. Set `allowForcePush = true`, or skip the step with `HK_SKIP_STEPS`. The first push that creates the branch is allowed.  |
-| Forge conventions or agent variable names change.                                                                               | A false pass, a false block, or silent loss of detection.                                                  | The sources and dates are recorded in docs/reference/hk-behaviour.md, the tables are in one place each, and every entry has a test. |
-| `Script.load` does not reject `{#`.                                                                                             | If hk treated it as a template marker, a script containing it would be altered.                            | No script contains it. Not tested in hk.                                                                                            |
+| Risk                                                                                                                   | Impact                                                                                                     | Mitigation                                                                                                                          |
+| ---------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
+| The package is pinned to one hk version.                                                                               | A new hk release may require a new package release.                                                        | The pinned version is recorded here, and the tests run against it.                                                                  |
+| Old commits carry `Pre-Commit-Config` and `Pre-Commit-User-Skipped`.                                                   | Tooling that searches history sees two names.                                                              | Both names are documented in docs/how-to/migration.md.                                                                              |
+| The process-tree walk in the two blocking hooks depends on `/proc` or `ps` output.                                     | A different parent chain under hk could break detection.                                                   | The walk is isolated in `src/scripts/lib/process-tree.sh` and tested. The limits are listed under Blocking steps.                   |
+| `--no-verify` and push options can be bypassed by a user who removes the hooks.                                        | The blocking hooks are advisory, not enforcement.                                                          | Server-side checks remain necessary.                                                                                                |
+| The `Hooks-Config` trailer does not prove any hook ran.                                                                | Misuse in a threat model.                                                                                  | The warning at the top of this document.                                                                                            |
+| `ssh-add` can prompt for a passphrase.                                                                                 | A hook may block in a non-interactive session.                                                             | Documented. The prompt is not suppressed.                                                                                           |
+| A key that was loaded before the commit is removed after it.                                                           | The user must load the key again.                                                                          | Documented. This matches the upstream behaviour.                                                                                    |
+| Inlined script text could contain hk template markers.                                                                 | hk would alter or fail the command.                                                                        | `Script.load` fails evaluation on `{{`, `{%`, or `{#`, and `tests/pkl/Script.test.pkl` covers it.                                   |
+| hk ignores `packageZipUrl` and derives the ZIP URL from `baseUri`.                                                     | A release whose `baseUri` does not serve the ZIP at the derived URL fails in hk, and works in the pkl CLI. | `baseUri` names the GitHub release, so the ZIP URL hk derives is the one the release serves.                                        |
+| No release exists until the release pull request is merged.                                                            | A consumer cannot use the package before the first release.                                                | See [docs/reference/release.md](docs/reference/release.md).                                                                         |
+| A push URL with credentials is printed by a block message.                                                             | Credentials appear in the hook output.                                                                     | Not mitigated. Avoid credentials in push URLs.                                                                                      |
+| Agent detection is spoofable, incomplete, and can name a human.                                                        | A commit can lack an `Assisted-by:` trailer, carry one wrongly, or be blocked wrongly.                     | The warning at the top of this document, and the limits under Agent detection. Never use it as an access control.                   |
+| The community file check accepts a location that a forge ignores, for every required name, and reads the working tree. | A false pass. The owner has not yet confirmed reading the working tree.                                    | Documented. Narrow `forges`. A server-side check remains necessary.                                                                 |
+| `block-protected-branch-push` blocks every update of an existing protected branch, a plain fast-forward included.      | A routine push to `main` is refused with the default options. The owner has not yet confirmed this rule.   | Documented. Set `allowForcePush = true`, or skip the step with `HK_SKIP_STEPS`. The first push that creates the branch is allowed.  |
+| Forge conventions or agent variable names change.                                                                      | A false pass, a false block, or silent loss of detection.                                                  | The sources and dates are recorded in docs/reference/hk-behaviour.md, the tables are in one place each, and every entry has a test. |
+| `Script.load` does not reject `{#`.                                                                                    | If hk treated it as a template marker, a script containing it would be altered.                            | No script contains it. Not tested in hk.                                                                                            |
 
 ## Constraints
 
@@ -848,39 +850,18 @@ argument, such as `--git-dir X`.
 
 The package ZIP holds `src/`, `LICENSE`, `LICENSES/`, `NOTICE`, `REUSE.toml`,
 and this README. It does not hold `PklProject`, because `pkl project package`
-writes the project metadata to a separate file (`repo-policy-pack@0.2.0`) next
-to the ZIP. The `exclude` list in `PklProject` leaves out tests, specs,
+writes the project metadata to a separate file (`repo-policy-pack@<version>`)
+next to the ZIP. The `exclude` list in `PklProject` leaves out tests, specs,
 documentation, the helper scripts, `renovate.json`, `mise.toml`, and
 `mise.lock`. The scripts are read with relative `read()` calls, so all of
 `src/`, including `src/scripts/lib/`, stays in the ZIP.
 
-## Release checklist
+## Releases
 
-The values in `PklProject` for `baseUri` and `packageZipUrl` are placeholders on
-the reserved `example.invalid` host. They are not release values. The owner must
-complete these steps before any release. Nothing in this repository publishes
-the package.
-
-The owner chose version 0.2.0 for the release that carries the optional steps,
-the REUSE steps, and the updated dependencies. `PklProject` and the examples in
-this document read `0.2.0`. A change to the version needs every `import` line
-in this document to change with it.
-
-1. Choose the publish location and replace `baseUri` and `packageZipUrl` in
-   `PklProject`. hk ignores `packageZipUrl` and fetches
-   `https://<host>/<path>@<version>.zip`, derived from `baseUri`. The real
-   `baseUri` must therefore serve the ZIP at exactly that URL, and the metadata
-   file at `https://<host>/<path>@<version>`.
-2. Once the location exists, run
-   `pkl project package . --output-path <directory>` without
-   `--skip-publish-check`, and confirm the build succeeds. The
-   `mise run package` task skips the publish check, because the placeholder
-   `baseUri` fails it.
-3. Check that the hk 2.18.0 release is flagged as stable on the GitHub release
-   page.
-4. Update the `import` line in the usage example above to the released URI.
-5. Upload the ZIP, its metadata file, and the checksums, and then evaluate a
-   consuming `hk.pkl` with hk to confirm the package resolves.
+A release is made by merging the release pull request that the `release`
+workflow keeps open, and the package is attached to the GitHub release by the
+same workflow. [docs/reference/release.md](docs/reference/release.md) records
+the flow, what the owner sets up, and what is not yet proven.
 
 ## Gates and development container
 

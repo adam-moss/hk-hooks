@@ -7,8 +7,9 @@
 # End-to-end spec: real git, real hk 2.18.0, and the packaged Hooks module.
 #
 # The package is built with `pkl project package --skip-publish-check` into a
-# temporary directory. The placeholder host in PklProject is unreachable, so
-# the spec places the built ZIP into throwaway caches under the host that the
+# temporary directory, from a copy of the project whose host is rewritten to
+# the reserved, unreachable example.invalid, so that the real release URL in
+# PklProject, which may serve a package, is never fetched. The spec places the built ZIP into throwaway caches under the host that the
 # built metadata names, and no network request is made for the package under
 # test. Two caches are needed, because two evaluators are involved:
 #
@@ -84,7 +85,13 @@ install_hooks() {
 build_package() {
   E2E_ROOT=$(mktemp -d) || return 1
   mkdir -p "$E2E_ROOT/out" "$E2E_ROOT/cache" "$E2E_ROOT/xdg/pklr/packages" || return 1
-  (cd "$SHELLSPEC_PROJECT_ROOT" && pkl project package . --skip-publish-check \
+  mkdir -p "$E2E_ROOT/project" || return 1
+  (cd "$SHELLSPEC_PROJECT_ROOT" && tar cf - PklProject src LICENSE LICENSES NOTICE REUSE.toml README.md) \
+    | (cd "$E2E_ROOT/project" && tar xf -) || return 1
+  sed -i 's#github\.com/adam-moss/repo-policy-pack/releases#example.invalid/repo-policy-pack/releases#' \
+    "$E2E_ROOT/project/PklProject" || return 1
+  grep -q 'example\.invalid' "$E2E_ROOT/project/PklProject" || return 1
+  (cd "$E2E_ROOT/project" && pkl project package . --skip-publish-check \
     --output-path "$E2E_ROOT/out") >"$E2E_ROOT/package.log" 2>&1 \
     || { show_log "$E2E_ROOT/package.log" "pkl project package"; return 1; }
   meta=$(find "$E2E_ROOT/out" -name 'repo-policy-pack@*' ! -name '*.zip' ! -name '*.sha256' | head -n 1)
