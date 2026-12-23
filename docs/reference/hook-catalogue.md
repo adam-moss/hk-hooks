@@ -14,10 +14,10 @@ which git hook runs it, how it is configured, and what it reads from its
 environment. It describes the package as it is on the `main` branch, and every
 fact comes from the Pkl modules under `src/`.
 
-The [README][readme] holds the same hook tables and the longer behaviour notes.
-This page repeats part of the README on purpose, so that a reader can look up a
-step without reading the notes. When the two disagree, the Pkl modules decide,
-and the disagreement is a defect to report.
+This page is the one source for the list of steps, their options, and their
+defaults. The [README][readme] links here and holds the usage examples and the
+longer behaviour notes. When this page and the Pkl modules disagree, the modules
+decide, and the disagreement is a defect to report.
 
 ## How to read the tables
 
@@ -196,11 +196,8 @@ The agent table is in [the hk behaviour record][agent-table].
 
 ## Requirements on the machine
 
-| Requirement       | Needed by                                          |
-| ----------------- | -------------------------------------------------- |
-| git 2.15 or later | `check-signoff`, which parses trailers with git    |
-| `reuse`           | `reuse-annotate` and `reuse-lint`                  |
-| `ssh-add`         | `add-ssh-signing-key` and `remove-ssh-signing-key` |
+The tools each step needs, and the git versions it supports, are recorded in
+the [README][requirements], which is their one source.
 
 ## Assumptions, risks, and constraints
 
@@ -225,5 +222,6 @@ The agent table is in [the hk behaviour record][agent-table].
 [agent-table]: hk-behaviour.md#agent-table
 [overview]: ../explanation/overview.md
 [readme]: https://github.com/adam-moss/repo-policy-pack#readme
+[requirements]: https://github.com/adam-moss/repo-policy-pack#requirements-on-the-machine
 [standards]: standards.md
 [tutorial]: ../tutorials/first-run.md
