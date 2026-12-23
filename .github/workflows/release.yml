@@ -71,6 +71,8 @@ jobs:
           cache: false
       - name: Build the package
         run: mise run package
+      - name: Confirm the build left the tree unchanged
+        run: mise run tree:unchanged
       # The publish check is skipped by the package task, because the release
       # now exists and the check is meant for the moment before it does.
       - name: Attach the package to the release
