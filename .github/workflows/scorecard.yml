@@ -1,0 +1,58 @@
+---
+name: scorecard
+
+# OpenSSF Scorecard scores this repository against supply chain practices,
+# publishes the result, and uploads it to code scanning. The reference page
+# docs/reference/scorecard.md records what the run proves and what it does not.
+on:
+  push:
+    branches: [main]
+  schedule:
+    - cron: "41 4 * * 2"
+
+permissions: {}
+
+concurrency:
+  group: scorecard-${{ github.workflow_ref }}-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  scorecard:
+    name: scorecard analysis runs
+    # The Scorecard service refuses a published result from a runner that is
+    # not a GitHub-hosted Ubuntu runner, so the label is not read from a
+    # repository variable here.
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      # Code scanning accepts the SARIF file only with this permission.
+      security-events: write
+      # Publishing the result signs it with the workflow identity.
+      id-token: write
+      # The checks that Scorecard runs read these through the token.
+      contents: read
+      issues: read
+      pull-requests: read
+      checks: read
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 1
+      - name: Run Scorecard
+        uses: ossf/scorecard-action@23f22cd43608bae7a1f1fa2603d7314dee9538a5 # v2.6.0
+        with:
+          results_file: results.sarif
+          results_format: sarif
+          publish_results: true
+      - name: Keep the result as an artifact
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: scorecard-sarif
+          path: results.sarif
+          retention-days: 5
+      - name: Upload the result to code scanning
+        uses: github/codeql-action/upload-sarif@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
+        with:
+          sarif_file: results.sarif

@@ -24,6 +24,7 @@ nav = [
   { "Reference" = [
     "reference/index.md",
     "reference/hk-behaviour.md",
+    "reference/scorecard.md",
     "reference/standards.md",
   ] },
   { "Explanation" = [
