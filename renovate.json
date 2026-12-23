@@ -15,9 +15,11 @@
     "fails until each one names the release that mise.toml pins.",
     "",
     "Two pins have a second record that Renovate does not write: mise.lock",
-    "records checksums for each locked tool, and the end-to-end spec records the",
-    "cache file name that hk derives from the hk package URL. A pull request",
-    "that raises either pin fails until a person completes both."
+    "records checksums for each locked tool (and mise.devcontainer.lock the",
+    "Dev Containers CLI, locked with MISE_ENV=devcontainer mise lock), and the",
+    "end-to-end spec records the cache file name that hk derives from the hk",
+    "package URL. A pull request that raises either pin fails until a person",
+    "completes both."
   ],
   "labels": [
     "dependencies"
@@ -73,7 +75,7 @@
       "customType": "regex",
       "description": "Tools in mise.toml that the built-in mise manager cannot map to a release source. The annotation above such a pin is what this reads.",
       "managerFilePatterns": [
-        "/^mise\\.toml$/"
+        "/^mise(\\.devcontainer)?\\.toml$/"
       ],
       "matchStrings": [
         "# renovate: datasource=(?<datasource>\\S+) depName=(?<depName>\\S+)\\s+\\S+\\s*=\\s*\"(?<currentValue>[^\"]+)\""

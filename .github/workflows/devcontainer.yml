@@ -3,18 +3,31 @@ name: devcontainer
 
 # The files under .devcontainer/ are read by Docker and by the Dev Containers
 # runtime. `mise run lint:pins` checks what can be checked without a daemon.
-# This workflow builds the image, which proves the Dockerfile builds and that
-# the pinned mise release verifies against its signature.
+# This workflow builds the image, starts the container, checks that it kept no
+# privileges, and runs the repository's own lint inside it.
+#
+# It runs on a schedule as well as on a change, because the base image tag
+# moves when Debian rebuilds it for security updates, and the editor
+# extensions move too, which Renovate cannot watch: the `extensions` job
+# compares each pin with the marketplace.
 
 on:
   push:
     branches: [main]
     paths:
       - .devcontainer/**
+      - mise.devcontainer.toml
+      - mise.devcontainer.lock
+      - .mise/locks/mise.devcontainer/**
+      - .mise/tasks/devcontainer/**
       - .github/workflows/devcontainer.yml
   pull_request:
     paths:
       - .devcontainer/**
+      - mise.devcontainer.toml
+      - mise.devcontainer.lock
+      - .mise/locks/mise.devcontainer/**
+      - .mise/tasks/devcontainer/**
       - .github/workflows/devcontainer.yml
   schedule:
     - cron: "41 5 * * 1"
@@ -27,10 +40,10 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  build:
-    name: the image builds
+  extensions:
+    name: editor extensions are at their latest stable release
     runs-on: ${{ vars.RUNNER_LABEL || 'ubuntu-24.04' }}
-    timeout-minutes: 20
+    timeout-minutes: 10
     permissions:
       contents: read
     steps:
@@ -38,7 +51,147 @@ jobs:
         with:
           persist-credentials: false
           fetch-depth: 1
-      - name: Build the image
+      # The task is a Python script of the standard library alone, so Python is
+      # the only tool installed, and MISE_TASK_RUN_AUTO_INSTALL=false stops
+      # `mise run` installing the rest of the toolchain behind it.
+      - uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5.6.2
+        with:
+          version: 2026.12.14
+          experimental: true
+          cache: false
+          install_args: python
+      # The only updater these pins have. A failure here is fixed with
+      # `mise run devcontainer:extensions --write`.
+      - name: Compare each extension pin with the marketplace
         env:
-          DOCKER_BUILDKIT: "1"
-        run: docker build --tag repo-policy-pack-devcontainer:ci .devcontainer
+          MISE_TASK_RUN_AUTO_INSTALL: "false"
+        run: mise run devcontainer:extensions
+      - name: Nothing the tasks ran changed the checkout
+        if: ${{ !cancelled() }}
+        env:
+          MISE_TASK_RUN_AUTO_INSTALL: "false"
+        run: mise run tree:unchanged
+
+  build:
+    name: build and start the development container
+    runs-on: ${{ vars.RUNNER_LABEL || 'ubuntu-24.04' }}
+    timeout-minutes: 45
+    permissions:
+      contents: read
+    env:
+      # Loads mise.devcontainer.toml as well, for the Dev Containers CLI, which
+      # only this job needs; see that file for why it is apart.
+      MISE_ENV: devcontainer
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 1
+      - uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5.6.2
+        with:
+          version: 2026.12.14
+          experimental: true
+          cache: false
+
+      # The image trusts only the public authorities and what
+      # .devcontainer/usr/local/share/ca-certificates/ holds at build time, so
+      # a runner behind a proxy that re-signs TLS cannot download mise into
+      # it. The runner's own trust store already holds any such authority, so
+      # it is copied in whole; update-ca-certificates appends each file to the
+      # image's bundle. The repository ignores *.crt there, so nothing is
+      # committed, and on a hosted runner the copy adds only public roots.
+      - name: Trust what the runner trusts during the build
+        run: |
+          set -euo pipefail
+          target=.devcontainer/usr/local/share/ca-certificates/runner-trust-store.crt
+          for bundle in "${SSL_CERT_FILE:-}" \
+            /etc/ssl/certs/ca-certificates.crt \
+            /etc/pki/tls/certs/ca-bundle.crt \
+            /etc/ssl/cert.pem; do
+            if [ -n "${bundle}" ] && [ -s "${bundle}" ]; then
+              cp "${bundle}" "${target}"
+              count="$(grep -c 'BEGIN CERTIFICATE' "${target}")"
+              echo "copied ${count} certificate(s) from ${bundle} into the build's trust store"
+              exit 0
+            fi
+          done
+          echo "::error title=No trust store on the runner::none of the known CA bundle paths exists"
+          exit 1
+
+      # Named, so the probe below can run the image directly.
+      - name: Build the image
+        run: devcontainer build --workspace-folder . --image-name devcontainer-probe:ci --log-level info
+
+      # A bind mount is resolved by the daemon, in its own filesystem, so a
+      # daemon that cannot see the checkout fails `devcontainer up` with a
+      # message that reads as a missing checkout. This asks for the same mount
+      # and reports the daemon's own words.
+      - name: Check the daemon can bind-mount the checkout
+        run: |
+          set -uo pipefail
+          reason="${RUNNER_TEMP}/bind-probe.err"
+          if docker run --rm \
+            --mount "type=bind,source=${PWD},target=/probe" \
+            --entrypoint true devcontainer-probe:ci 2>"${reason}"
+          then
+            echo "the daemon resolves ${PWD}, so the workspace can be mounted"
+            exit 0
+          fi
+          echo "::error title=The daemon cannot bind-mount this checkout::devcontainer up will fail"
+          echo "The Docker daemon serving this job cannot bind-mount ${PWD}:" >&2
+          sed 's/^/  /' "${reason}" >&2
+          echo "No such file or directory means the daemon cannot see the path;" >&2
+          echo "permission denied means it may not traverse it." >&2
+          exit 1
+
+      # devcontainer up reuses a container already labelled with this
+      # workspace path, and a self-hosted runner's daemon keeps the one an
+      # earlier run started, built from an earlier image. Removing it makes
+      # the job test the image built above.
+      - name: Start it, and check the toolchain came up
+        run: |
+          set -euo pipefail
+          devcontainer up --workspace-folder . --remove-existing-container --log-level info
+          devcontainer exec --workspace-folder . mise --version
+          devcontainer exec --workspace-folder . id
+
+      # devcontainer.json drops every capability and sets no-new-privileges; a
+      # Feature, a runArgs edit, or a base image could undo either and leave the
+      # container working, so the kernel's view is asserted. The bounding set
+      # is what --cap-drop ALL empties; the effective set is empty for an
+      # unprivileged account either way.
+      - name: Check the container kept no privileges
+        run: |
+          set -euo pipefail
+          status="$(devcontainer exec --workspace-folder . \
+            grep -E '^(CapEff|CapPrm|CapBnd|NoNewPrivs)' /proc/self/status)"
+          echo "${status}"
+          bounding="$(echo "${status}" | awk '/^CapBnd/ { print $2 }')"
+          if [ "${bounding}" != "0000000000000000" ]; then
+            echo "capabilities remain in the bounding set: ${bounding}" >&2
+            exit 1
+          fi
+          no_new_privs="$(echo "${status}" | awk '/^NoNewPrivs/ { print $2 }')"
+          if [ "${no_new_privs}" != "1" ]; then
+            echo "no-new-privileges is not in force" >&2
+            exit 1
+          fi
+          echo "no capabilities, and no route to gain any"
+
+      # What a contributor runs first in the container, run where they run it.
+      - name: Run the repository's lint inside the container
+        run: devcontainer exec --workspace-folder . mise run --continue-on-error lint
+
+      - name: Nothing the tasks ran changed the checkout
+        if: ${{ !cancelled() }}
+        run: mise run tree:unchanged
+
+      # The container outlives the job on a daemon the runner shares, so it
+      # is removed whatever the outcome; the label is the one devcontainer
+      # up gives it from the workspace path.
+      - name: Remove the container
+        if: ${{ always() }}
+        run: |
+          set -euo pipefail
+          docker ps --all --quiet --filter "label=devcontainer.local_folder=${PWD}" |
+            xargs --no-run-if-empty docker rm --force

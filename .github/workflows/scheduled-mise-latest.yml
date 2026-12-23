@@ -1,0 +1,59 @@
+---
+name: scheduled mise compatibility
+
+# Every other workflow installs the mise that mise.toml declares as its floor,
+# so a mise release that cannot read this repository's lockfile, or that
+# refuses an entry the pinned one accepts, is found by the first person who
+# upgrades. This job installs the newest mise release and runs the
+# repository's gates under it, weekly, so such a release is found by a
+# machine.
+#
+# It installs the newest release that has been public for a day, the action's
+# default, rather than a pinned one: a pin here would be the floor again.
+# lint:pins holds this file, and this file only, to having no version, and
+# every other workflow to the floor. It also runs on a pull request that
+# changes the toolchain or this file, so such a change is proved under both.
+
+on:
+  schedule:
+    - cron: "23 5 * * 2"
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - .github/workflows/scheduled-mise-latest.yml
+      - mise.toml
+      - mise.lock
+      - .mise/locks/**
+
+permissions: {}
+
+concurrency:
+  group: mise-latest-${{ github.workflow_ref }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  lint:
+    name: lint under the newest mise
+    runs-on: ${{ vars.RUNNER_LABEL || 'ubuntu-24.04' }}
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 1
+      # No `version`: the newest mise release a day old. The action verifies
+      # the download against mise's minisign-signed SHASUMS256.txt, and adds
+      # --locked to the install because mise.lock exists.
+      - uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5.6.2
+        with:
+          experimental: true
+          cache: false
+      - name: Report the mise under test
+        run: mise --version
+      - name: Run every repository gate
+        run: mise run --continue-on-error lint
+      - name: Nothing the tasks ran changed the checkout
+        if: ${{ !cancelled() }}
+        run: mise run tree:unchanged

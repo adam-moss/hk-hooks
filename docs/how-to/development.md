@@ -33,17 +33,26 @@ needs.
 
 ## Run the checks
 
-| Command               | What it does                                                            |
-| --------------------- | ----------------------------------------------------------------------- |
-| `mise run lint`       | Runs `check` and every gate below, and reports each failure             |
-| `mise run test`       | Runs the Pkl tests, the ShellSpec suite, and the tests of the gates     |
-| `mise run test:pkl`   | Runs the Pkl tests                                                      |
-| `mise run test:shell` | Runs the ShellSpec suite under `sh`, `bash`, and `zsh`                  |
-| `mise run test:gates` | Plants a defect for each gate in the spec and requires the gate to fail |
-| `mise run package`    | Builds the package locally, skipping the publish check                  |
+| Command                   | What it does                                                            |
+| ------------------------- | ----------------------------------------------------------------------- |
+| `mise run lint`           | Runs `check` and every gate below, and reports each failure             |
+| `mise run lint:mandatory` | Runs the gates that a pull request must pass, as the `lint` job does    |
+| `mise run lint:optional`  | Runs the prose and style gates, as the advisory `style` job does        |
+| `mise run test`           | Runs the Pkl tests, the ShellSpec suite, and the tests of the gates     |
+| `mise run test:pkl`       | Runs the Pkl tests                                                      |
+| `mise run test:shell`     | Runs the ShellSpec suite under `sh`, `bash`, and `zsh`                  |
+| `mise run test:gates`     | Plants a defect for each gate in the spec and requires the gate to fail |
+| `mise run package`        | Builds the package locally, skipping the publish check                  |
 
-In a pipeline, use `mise run --continue-on-error lint`, so that one run reports
+In a pipeline, use `mise run --continue-on-error`, so that one run reports
 every failing gate and not only the first.
+
+`lint` is three groups. `lint:mandatory` is `check`, `lint:yaml`,
+`lint:workflows`, `lint:reuse`, and `lint:pins`. `lint:optional` is
+`lint:markdown`, `lint:front-matter`, `lint:punctuation`, and `lint:spelling`.
+The third group is `lint:secrets` alone. The pipelines run the groups as
+separate jobs, so a repository ruleset can require some and leave the others
+advisory; see [What runs on a pull request](#what-runs-on-a-pull-request).
 
 ## The gates
 
@@ -80,6 +89,49 @@ record: the cache file name that hk derives from the package URL. The new name
 must be read from the cache that hk itself writes, as
 `docs/reference/hk-behaviour.md` shows for 2.18.0, and never only computed.
 
+## Other tasks
+
+| Task                          | What it does                                                                                   |
+| ----------------------------- | ---------------------------------------------------------------------------------------------- |
+| `security:secrets-history`    | Scans every commit of every ref for secrets, including merge patches and commit messages       |
+| `tree:unchanged`              | Fails when a task changed a tracked file, or left a file that the ignore file does not deny    |
+| `devcontainer:extensions`     | Compares each editor extension pin with the marketplace; `--write` raises the pins that lag    |
+
+`security:secrets-history` fails on a shallow clone, because a scan of part of
+the history passes over every commit it was never given. `tree:unchanged`
+compares the working tree with the index, so stage what you meant to change
+before running the gates and it reports only what they changed.
+`lint:workflows` requires every job that runs a task to end with it.
+
+## What runs on a pull request
+
+| Workflow and job                                                | Status check name                                              | Runs                                                 | Intended as |
+| --------------------------------------------------------------- | -------------------------------------------------------------- | ---------------------------------------------------- | ----------- |
+| `lint`, job `lint`                                              | `lint`                                                         | `lint:mandatory`                                     | Required    |
+| `lint`, job `style`                                             | `style (advisory)`                                             | `lint:optional`                                      | Advisory    |
+| `security`, job `secrets`                                       | `secret scanning`                                              | `lint:secrets`                                       | Required    |
+| `test`, job `test`                                              | `pkl tests, shellspec under sh, bash, and zsh, and gate tests` | Pkl tests, ShellSpec, and the tests of the gates     | Required    |
+| `docs`, job `build`                                             | `the site builds`                                              | `docs:build`                                         | Advisory    |
+| `devcontainer`, jobs `extensions` and `build`, on a change only | the two job names                                              | Image build, start, privilege check, and lint inside | Advisory    |
+
+The "Intended as" column is a recommendation. Which checks are required is set
+by the repository ruleset, which no workflow can change, so a new check name
+becomes required only when someone adds it there.
+
+These run on a schedule, and `scheduled-watchdog` fails when any of them has
+not succeeded on `main` within eight days:
+
+| Workflow                    | When           | What it proves                                                          |
+| --------------------------- | -------------- | ----------------------------------------------------------------------- |
+| `scheduled-secrets`         | Mondays        | No secret in any commit of any ref                                      |
+| `scheduled-mise-latest`     | Tuesdays       | The gates pass under the newest mise release, which no other job uses   |
+| `devcontainer`              | Mondays        | The container builds, and the extension pins are current                |
+| `renovate`                  | Weekdays       | Renovate runs, in the mode that `RENOVATE_DRY_RUN` sets                 |
+| `scheduled-watchdog`        | Daily          | Every other scheduled workflow succeeded within eight days              |
+
+A scheduled workflow that has never run on `main` fails the watchdog until it
+has. Run each new one once with `workflow_dispatch` after adding it.
+
 ## Build the documentation site
 
 The pages under `docs/` are organised by Diataxis: `tutorials/`, `how-to/`,
@@ -102,6 +154,13 @@ Open the repository in an editor that supports Dev Containers, or build the
 image with `docker build .devcontainer`. The container runs as a non-root user
 with all capabilities dropped and `no-new-privileges` set. Its
 `postCreateCommand` runs `mise install`.
+
+To build and start it from a terminal as the `devcontainer` workflow does,
+install the Dev Containers command line interface with
+`MISE_ENV=devcontainer mise install`. It is pinned in `mise.devcontainer.toml`
+and locked in `mise.devcontainer.lock`, apart from `mise.toml` so that nobody
+who only runs the gates installs it. Then run
+`devcontainer up --workspace-folder .`.
 
 If the image is built behind a proxy that re-signs TLS, place the proxy
 certificate in `.devcontainer/usr/local/share/ca-certificates/`, as the README
@@ -156,6 +215,18 @@ Constraints:
 
 ## Not proven
 
+- That the `security`, `scheduled-secrets`, `scheduled-mise-latest`, and
+  `scheduled-watchdog` workflows run on GitHub, and that the secret scan
+  works with only betterleaks installed. The gates that they call pass here,
+  and the history scan found no secret in the 119 commits of every local ref
+  on 2026-12-23, but no workflow has run.
+- That the extended `devcontainer` workflow succeeds. No Docker daemon was
+  reachable where it was written, so no container was built or started.
+  `mise install` inside the container may refuse a configuration that mise does
+  not trust, which no earlier run tested.
+- That the marketplace query of `devcontainer:extensions` works against the
+  real marketplace. The tests ask a local stand-in, which answers the query
+  that the task was ported with; the real service was not reached.
 - That mise inside the container verifies the pinned release, or that `mise
   install` completes inside it. The `devcontainer` job built the image and
   succeeded, but no container was started from it.

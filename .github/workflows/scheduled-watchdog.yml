@@ -1,0 +1,47 @@
+---
+name: scheduled workflow watchdog
+
+# Fails when a scheduled workflow has not succeeded on main within eight days.
+#
+# A scheduled job whose runner never arrives is cancelled after 24 hours, and
+# a cancelled run notifies no one, so the weekly assurance checks can stop for
+# weeks without a red check anywhere. This run fails instead, and a failed
+# scheduled run is reported to whoever last changed its schedule.
+#
+# A scheduled workflow that has never run on main fails this check until it
+# has: run it once by hand with workflow_dispatch after adding it.
+#
+# This job names a GitHub-hosted runner directly rather than through
+# RUNNER_LABEL: a watchdog that moved with the variable would stop with the
+# runner it exists to notice is gone.
+
+on:
+  schedule:
+    - cron: "47 7 * * *"
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: scheduled-watchdog
+  cancel-in-progress: false
+
+jobs:
+  watchdog:
+    name: scheduled workflows succeeded recently
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      actions: read
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 1
+      # gh is preinstalled on GitHub-hosted runners, and the job installs
+      # nothing else, so the watchdog depends on as little as possible.
+      - name: Check the last successful run of each scheduled workflow
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: scripts/scheduled-watchdog.sh
