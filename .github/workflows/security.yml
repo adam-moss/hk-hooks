@@ -1,0 +1,54 @@
+---
+name: security
+
+# The secret scan has a workflow of its own, so that it is a status check of
+# its own: a ruleset can require it without requiring anything else, and a
+# failure names the control that failed. It scans the files git tracks. The
+# weekly scheduled-secrets workflow scans the whole history, which this does
+# not.
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: security-${{ github.workflow_ref }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  secrets:
+    name: secret scanning
+    runs-on: ${{ vars.RUNNER_LABEL || 'ubuntu-24.04' }}
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 1
+      # betterleaks comes from mise.lock, where its checksum and attestation
+      # are recorded and both are verified on install, at the version
+      # mise.toml pins for .betterleaks.toml. It is the only tool this job
+      # runs, so it is the only one installed, and
+      # MISE_TASK_RUN_AUTO_INSTALL=false stops `mise run` installing the rest
+      # of the toolchain behind it.
+      - uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5.6.2
+        with:
+          version: 2026.12.14
+          experimental: true
+          cache: false
+          install_args: betterleaks
+      - name: Scan the tracked files for exposed secrets
+        env:
+          MISE_TASK_RUN_AUTO_INSTALL: "false"
+        run: mise run lint:secrets
+      - name: Nothing the tasks ran changed the checkout
+        if: ${{ !cancelled() }}
+        env:
+          MISE_TASK_RUN_AUTO_INSTALL: "false"
+        run: mise run tree:unchanged

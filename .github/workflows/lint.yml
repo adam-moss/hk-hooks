@@ -1,6 +1,13 @@
 ---
 name: lint
 
+# Two jobs, so that a repository ruleset can require one and leave the other
+# advisory. `lint` runs the gates that guard what the package does and what it
+# trusts, and is a required status check. `style` runs the gates over prose,
+# and reports a defect without blocking a change. The secret scan is the third
+# group and has its own workflow, so that it has its own status check.
+# `mise run lint` runs all three locally.
+
 on:
   push:
     branches: [main]
@@ -33,5 +40,30 @@ jobs:
       # --continue-on-error, so that one run reports every failing gate and
       # not only the first. Without it mise abandons the run at the first
       # failure and which verdicts survive is a matter of scheduling.
-      - name: Lint
-        run: mise run --continue-on-error lint
+      - name: Lint the mandatory gates
+        run: mise run --continue-on-error lint:mandatory
+      - name: Nothing the tasks ran changed the checkout
+        if: ${{ !cancelled() }}
+        run: mise run tree:unchanged
+
+  style:
+    name: style (advisory)
+    runs-on: ${{ vars.RUNNER_LABEL || 'ubuntu-24.04' }}
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 1
+      - uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5.6.2
+        with:
+          version: 2026.12.14
+          experimental: true
+          cache: false
+      - name: Lint the optional gates
+        run: mise run --continue-on-error lint:optional
+      - name: Nothing the tasks ran changed the checkout
+        if: ${{ !cancelled() }}
+        run: mise run tree:unchanged

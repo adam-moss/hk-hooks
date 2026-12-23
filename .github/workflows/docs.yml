@@ -49,6 +49,9 @@ jobs:
           cache: false
       - name: Build the site
         run: mise run docs:build
+      - name: Nothing the tasks ran changed the checkout
+        if: ${{ !cancelled() }}
+        run: mise run tree:unchanged
       - name: Upload the site
         if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
         uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1

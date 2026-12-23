@@ -1,0 +1,71 @@
+---
+name: Bug report
+description: Tell us about a hook or option that is not working as expected
+title: "[Bug]: "
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thank you for taking the time to report a problem. Clear reports help us reproduce, fix, and prevent regressions. You do not need to diagnose the cause. If you can safely contribute a fix, a pull request is very welcome; please link this issue.
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Before you continue
+      options:
+        - label: I have searched existing issues and did not find a duplicate.
+          required: true
+        - label: I have removed secrets, tokens, credentials, personal data, and other sensitive information.
+          required: true
+  - type: textarea
+    id: summary
+    attributes:
+      label: What happened?
+      description: Describe the problem and what you expected instead. Name the step, such as block-no-verify or check-signoff.
+    validations:
+      required: true
+  - type: textarea
+    id: reproduce
+    attributes:
+      label: Steps to reproduce
+      description: Give the smallest hk.pkl, git command, or commit message that reproduces the problem.
+      placeholder: |
+        1. Configure ...
+        2. Run git commit ...
+        3. Observe ...
+    validations:
+      required: true
+  - type: textarea
+    id: environment
+    attributes:
+      label: Environment
+      description: Include the versions of this package, hk, Pkl, and git, and the operating system and shell.
+      placeholder: |
+        repo-policy-pack: ...
+        hk: ...
+        pkl: ...
+        git: ...
+        OS and shell: ...
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs or error output
+      description: Optional. Paste only relevant, non-sensitive output. Setting HOOKS_DEBUG to a non-empty value traces the scripts.
+      render: shell
+  - type: dropdown
+    id: contribution
+    attributes:
+      label: Would you like to help resolve this?
+      options:
+        - Yes, I can submit a pull request
+        - Yes, but I would like guidance
+        - Not at the moment
+    validations:
+      required: true
+  - type: textarea
+    id: notes
+    attributes:
+      label: Anything else?
+      description: Optional context, screenshots, or ideas that may help.

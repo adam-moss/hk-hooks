@@ -63,6 +63,7 @@ parsable
 pathspecs
 pklr
 premain
+privs
 procps
 prot
 psmisc

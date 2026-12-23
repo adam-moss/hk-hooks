@@ -19,6 +19,10 @@ SPDX-License-Identifier = "Apache-2.0"
 [[annotations]]
 path = [
   "README.md",
+  "CONTRIBUTING.md",
+  "CODE_OF_CONDUCT.md",
+  ".github/SECURITY.md",
+  ".github/PULL_REQUEST_TEMPLATE.md",
   "docs/**",
   "plans/**",
   ".devcontainer/usr/local/share/ca-certificates/README.md",
@@ -34,12 +38,15 @@ path = [
   ".cspell/project-words.txt",
   ".devcontainer/devcontainer.json",
   ".editorconfig",
+  ".github/CODEOWNERS",
+  ".github/ISSUE_TEMPLATE/**",
   ".gitignore",
   ".mise/locks/**",
   ".rumdl.toml",
   ".ryl.toml",
   ".shellspec",
   "mise.lock",
+  "mise.devcontainer.lock",
   "renovate.json",
   "zensical.toml",
 ]

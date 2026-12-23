@@ -4,11 +4,14 @@
 # A pin that is not exact is a gate whose verdict depends on the day it ran.
 # This checks, and counts, six things:
 #
-# - Every tool in mise.toml is pinned to an exact version, never `latest`.
+# - Every tool in mise.toml, and in mise.devcontainer.toml, which holds the
+#   tools that only the development container's build needs, is pinned to an
+#   exact version, never `latest`.
 # - `locked_verify_provenance = true` is set, so the lockfile's provenance
 #   record is checked and not only written.
 # - min_version in mise.toml, MISE_TAG in the Dockerfile, and the `version:`
-#   of every mise-action step in the workflows are the same release.
+#   of every mise-action step in the workflows are the same release. The one
+#   workflow that tests the newest mise is the exception, and must set none.
 # - Every `uses:` in the workflows names a full 40-character commit.
 # - The Dockerfile pins its syntax image and its base image by digest.
 # - Every hk package URL in src, spec, tests, and README.md names the release
@@ -52,33 +55,35 @@ for good in 0.33.2 2026.12.14 1.2.3; do
   fi
 done
 
-# region Tools in mise.toml
+# region Tools in mise.toml and mise.devcontainer.toml
 tools=0
-in_tools=0
-while IFS= read -r line; do
-  case "${line}" in
-    "[tools]") in_tools=1; continue ;;
-    "["*) in_tools=0; continue ;;
-  esac
-  [ "${in_tools}" -eq 1 ] || continue
-  case "${line}" in
-    "" | "#"*) continue ;;
-  esac
-  name="${line%%=*}"
-  name="${name% }"
-  value="${line#*=}"
-  value="${value# }"
-  # A table value, `{ version = "x" }`, carries its version in a field.
-  if [[ "${value}" == "{"* ]]; then
-    version="$(printf '%s\n' "${value}" | sed -n 's/.*version *= *"\([^"]*\)".*/\1/p')"
-  else
-    version="${value//\"/}"
-  fi
-  tools=$((tools + 1))
-  if ! is_exact_version "${version}"; then
-    problem "mise.toml pins ${name} to '${version}', which is not an exact version"
-  fi
-done <mise.toml
+for config in mise.toml mise.devcontainer.toml; do
+  in_tools=0
+  while IFS= read -r line; do
+    case "${line}" in
+      "[tools]") in_tools=1; continue ;;
+      "["*) in_tools=0; continue ;;
+    esac
+    [ "${in_tools}" -eq 1 ] || continue
+    case "${line}" in
+      "" | "#"*) continue ;;
+    esac
+    name="${line%%=*}"
+    name="${name% }"
+    value="${line#*=}"
+    value="${value# }"
+    # A table value, `{ version = "x" }`, carries its version in a field.
+    if [[ "${value}" == "{"* ]]; then
+      version="$(printf '%s\n' "${value}" | sed -n 's/.*version *= *"\([^"]*\)".*/\1/p')"
+    else
+      version="${value//\"/}"
+    fi
+    tools=$((tools + 1))
+    if ! is_exact_version "${version}"; then
+      problem "${config} pins ${name} to '${version}', which is not an exact version"
+    fi
+  done <"${config}"
+done
 if [ "${tools}" -eq 0 ]; then
   problem "mise.toml has no tool, so this check would measure nothing"
 fi
@@ -96,6 +101,14 @@ mise_tag="$(sed -n 's/^ARG MISE_TAG=\(.*\)$/\1/p' .devcontainer/Dockerfile)"
 if [ "${mise_tag}" != "${min_version}" ]; then
   problem "MISE_TAG in the Dockerfile is '${mise_tag}' where min_version is '${min_version}'"
 fi
+# One workflow installs the newest mise on purpose, to find a release that
+# cannot read this repository before anyone upgrades to it. It is the only
+# file allowed to name no version, and it is checked on its own below.
+latest_workflow=.github/workflows/scheduled-mise-latest.yml
+floor_workflows=()
+for workflow in .github/workflows/*.yml; do
+  [ "${workflow}" = "${latest_workflow}" ] || floor_workflows+=("${workflow}")
+done
 mise_steps=0
 while IFS= read -r line; do
   mise_steps=$((mise_steps + 1))
@@ -103,7 +116,7 @@ while IFS= read -r line; do
   if [ "${version}" != "${min_version}" ]; then
     problem "a workflow installs mise ${version} where min_version is '${min_version}'"
   fi
-done < <(grep -h -A2 'uses: jdx/mise-action@' .github/workflows/*.yml | grep 'version:' || true)
+done < <(grep -h -A2 'uses: jdx/mise-action@' "${floor_workflows[@]}" | grep 'version:' || true)
 if [ "${mise_steps}" -eq 0 ]; then
   problem "no workflow installs mise through jdx/mise-action, so the versions cannot be compared"
 fi
@@ -112,9 +125,25 @@ fi
 mise_uses=0
 while IFS= read -r _; do
   mise_uses=$((mise_uses + 1))
-done < <(grep -h 'uses: jdx/mise-action@' .github/workflows/*.yml || true)
+done < <(grep -h 'uses: jdx/mise-action@' "${floor_workflows[@]}" || true)
 if [ "${mise_uses}" -ne "${mise_steps}" ]; then
   problem "${mise_uses} workflow step(s) use jdx/mise-action, but only ${mise_steps} set a version"
+fi
+# The exception holds only while it is one: the workflow that installs the
+# newest mise sets no version, and still installs mise through the action.
+if [ -f "${latest_workflow}" ]; then
+  # The whole step, not a window of lines after it: a key may come in any order.
+  if awk '
+    /uses: jdx\/mise-action@/ { on = 1; next }
+    on && /^      - / { on = 0 }
+    on && /^[[:space:]]+version:/ { found = 1 }
+    END { exit !found }
+  ' "${latest_workflow}"; then
+    problem "${latest_workflow} pins a mise version, so it no longer tests the newest release"
+  fi
+  if ! grep -q 'uses: jdx/mise-action@' "${latest_workflow}"; then
+    problem "${latest_workflow} does not install mise through jdx/mise-action"
+  fi
 fi
 # endregion
 

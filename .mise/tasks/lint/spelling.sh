@@ -65,7 +65,7 @@ esac
 list="$(mktemp)"
 trap 'rm -f "${list}"' EXIT
 git ls-files --cached --others --exclude-standard -z -- . \
-  ':(exclude).superpowers' ':(exclude)mise.lock' ':(exclude).mise/locks' \
+  ':(exclude).superpowers' ':(exclude)mise.lock' ':(exclude)mise.devcontainer.lock' ':(exclude).mise/locks' \
   ':(exclude).pkl-package' ':(exclude).shellspec-local' ':(exclude)LICENSES' | tr '\0' '\n' >"${list}"
 want="$(grep -c . "${list}" || true)"
 if [ "${want}" -eq 0 ]; then

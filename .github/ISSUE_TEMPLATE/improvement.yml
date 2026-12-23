@@ -1,0 +1,46 @@
+---
+name: Improvement
+description: Suggest a focused improvement to usability, docs, tests, tooling, or maintainability
+title: "[Improvement]: "
+labels: [enhancement]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Small improvements are valuable and first contributions are welcome. If you already know how to make the change, please consider opening a pull request directly and linking this issue.
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Before you continue
+      options:
+        - label: I have searched existing issues and did not find the same improvement.
+          required: true
+  - type: textarea
+    id: current
+    attributes:
+      label: Current experience
+      description: Describe what is difficult, confusing, inefficient, or incomplete today.
+    validations:
+      required: true
+  - type: textarea
+    id: improved
+    attributes:
+      label: Proposed improvement
+      description: Describe the outcome you would like to see.
+    validations:
+      required: true
+  - type: textarea
+    id: scope
+    attributes:
+      label: Suggested scope or affected areas
+      description: Optional. Files, commands, documentation, or tests that may be affected.
+  - type: dropdown
+    id: contribution
+    attributes:
+      label: Would you like to contribute a PR?
+      options:
+        - Yes, I can submit a pull request
+        - Yes, but I would like guidance
+        - Not at the moment
+    validations:
+      required: true

@@ -1,0 +1,13 @@
+# Tools that only the development container's build needs, loaded when
+# MISE_ENV=devcontainer, as the build job of .github/workflows/devcontainer.yml
+# sets it, and locked in mise.devcontainer.lock.
+#
+# They are kept out of mise.toml so that every other job, and every
+# contributor running the gates, installs without them.
+#
+# To use it locally: MISE_ENV=devcontainer mise install
+
+[tools]
+# The Dev Containers CLI, which builds and starts the development container.
+# renovate: datasource=npm depName=@devcontainers/cli
+devcontainer-cli = "0.93.0"

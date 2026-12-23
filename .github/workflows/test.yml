@@ -56,3 +56,6 @@ jobs:
         env:
           REPO_POLICY_PACK_SHELLSPEC: ${{ runner.temp }}/shellspec/shellspec
         run: mise run test:gates
+      - name: Nothing the tasks ran changed the checkout
+        if: ${{ !cancelled() }}
+        run: mise run tree:unchanged

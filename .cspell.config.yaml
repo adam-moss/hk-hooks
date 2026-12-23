@@ -38,6 +38,7 @@ ignorePaths:
   - .git/**
   - .mise/locks/**
   - mise.lock
+  - mise.devcontainer.lock
   - .superpowers/**
   - .pkl-package/**
   - .shellspec-local/**
