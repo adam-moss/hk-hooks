@@ -57,6 +57,7 @@ nsed
 offs
 opencode
 oskip
+ossf
 owenlamont
 packagist
 parsable
@@ -82,6 +83,7 @@ rref
 rsha
 rumdl
 rvben
+sarif
 secretvalue
 selfcheck
 setsid
