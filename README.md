@@ -53,60 +53,18 @@ The behaviour of hk that the hooks depend on is recorded for 2.15.0, and the
 re-run on 2.18.0 is recorded, with the command output that proves it, in
 [docs/reference/hk-behaviour.md](docs/reference/hk-behaviour.md).
 
-## Hooks of the first release
+## Hooks
 
-| Step id                  | Git hook           | Behaviour                                                                                                                 |
-| ------------------------ | ------------------ | ------------------------------------------------------------------------------------------------------------------------- |
-| `add-config-trailer`     | commit-msg         | Adds a `Hooks-Config:` trailer holding the SHA-256 digest of `hk.pkl`.                                                    |
-| `add-skipped-trailer`    | commit-msg         | Adds one `Hooks-Skipped:` trailer for each skipped hook.                                                                  |
-| `add-ssh-signing-key`    | commit-msg         | Adds `user.signingKey` to `ssh-agent` when it is an SSH key and is not loaded.                                            |
-| `remove-ssh-signing-key` | post-commit        | Removes that key from `ssh-agent` after the commit.                                                                       |
-| `block-no-verify`        | prepare-commit-msg | Rejects a commit made with `--no-verify` or `-n`, and a merge made by `git merge --no-verify` or `git pull --no-verify`.  |
-| `block-skip-ci-push`     | pre-push           | Rejects a push that carries a `skip.ci` or `ci.skip` push option, given on the command line or through `push.pushOption`. |
+The package provides fourteen steps. Six belong to the first release and
+`Hooks` groups them by git hook as `Hooks.commitMsg`, `Hooks.postCommit`,
+`Hooks.prepareCommitMsg`, and `Hooks.prePush`. Assign each mapping to the
+`steps` of the matching hook. Six further steps are opt-in, held in
+`Hooks.optionalCommitMsg` and `Hooks.optionalPrePush`, and two REUSE steps are
+built by `Hooks.reusePreCommit`.
 
-The `Hooks` module groups the steps by git hook: `Hooks.commitMsg`,
-`Hooks.postCommit`, `Hooks.prepareCommitMsg`, and `Hooks.prePush`. Assign each
-mapping to the `steps` of the matching hook.
-
-## Optional hooks
-
-Six further steps are opt-in. They are not in the four mappings above, so an
-existing `hk.pkl` behaves as before. The defaults of each step are in
-`Hooks.optionalCommitMsg` and `Hooks.optionalPrePush`, and a consumer picks the
-entries it wants by key. The mappings `Trailers.steps` and
-`CommunityHealth.steps` are unchanged.
-
-| Step id                       | Git hook   | Behaviour                                                                                                                |
-| ----------------------------- | ---------- | ------------------------------------------------------------------------------------------------------------------------ |
-| `check-community-files`       | pre-push   | Fails when a required community file is missing or empty, accepting the locations of GitHub, GitLab, and Forgejo.        |
-| `block-protected-branch-push` | pre-push   | Blocks every update and force update of a protected branch, and blocks its deletion. It allows the push that creates it. |
-| `block-fixup-push`            | pre-push   | Blocks a push that carries a `fixup!`, `squash!`, `amend!`, or work-in-progress commit.                                  |
-| `check-signoff`               | commit-msg | Fails a message with no `Signed-off-by:` trailer, and optionally one that does not name the commit author.               |
-| `add-agent-trailer`           | commit-msg | Adds an `Assisted-by:` trailer naming a detected AI coding agent.                                                        |
-| `block-agent-commits`         | commit-msg | Fails a commit when an AI coding agent is detected.                                                                      |
-
-The defaults are these.
-
-- `check-community-files` requires `README`, `LICENSE`, `CODE_OF_CONDUCT`,
-  `CONTRIBUTING`, and `SECURITY`, searches all three forges, and inherits
-  nothing.
-- `block-protected-branch-push` protects `main` and `master`, and allows neither
-  a force update nor a deletion.
-- `check-signoff` requires a `Signed-off-by:` trailer, and `matchAuthor` is off.
-- `add-agent-trailer` writes the key `Assisted-by`.
-- `block-fixup-push` and `block-agent-commits` have no settings.
-
-Do not select both `add-agent-trailer` and `block-agent-commits`. With an agent
-detected, the second blocks every commit that the first would annotate.
-
-Two more steps, for the REUSE specification, are opt-in too. They need a
-copyright holder and a licence, which have no default, so they are built by a
-function and not listed in the `optional*` mappings.
-
-| Step id          | Git hook   | Behaviour                                                                                  |
-| ---------------- | ---------- | ------------------------------------------------------------------------------------------ |
-| `reuse-annotate` | pre-commit | Adds an SPDX header to each staged file that states no copyright or licence (a fix).       |
-| `reuse-lint`     | pre-commit | Fails when the tree is not compliant with the REUSE specification, with `reuse lint`.      |
+The [hook catalogue](docs/reference/hook-catalogue.md) is the one place that
+lists each step, its git hook, its options and defaults, and its environment.
+This README does not repeat it.
 
 ## Usage
 
@@ -273,15 +231,8 @@ hooks {
 }
 ```
 
-The options are these.
-
-- `copyright` is the holder written into the header, such as `Adam Moss`. It has
-  no default.
-- `license` is one SPDX licence identifier, such as `Apache-2.0`. It has no
-  default.
-- `styles` maps a file name suffix to a comment style of the `reuse` tool, for
-  formats it does not know by name. The default is `.pkl` to `cppsingle`, and a
-  value you set replaces the whole mapping.
+The options and their defaults are in the
+[hook catalogue](docs/reference/hook-catalogue.md#reuseoptions).
 
 The annotate step works on the staged files that are added, copied, modified, or
 renamed. Only the part that is missing is written, so a file with a copyright

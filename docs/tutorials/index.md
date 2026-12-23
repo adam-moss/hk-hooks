@@ -9,5 +9,8 @@ icon: lucide/graduation-cap
 
 # Tutorials
 
-No tutorial exists yet. A tutorial takes a reader from an empty repository to
-a commit that a hook blocks, and it belongs in this section when written.
+| Tutorial               | You will                                                                 |
+| ---------------------- | ------------------------------------------------------------------------ |
+| [First run][first-run] | Install the first-release hooks and watch them block a commit and a push |
+
+[first-run]: first-run.md

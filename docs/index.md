@@ -20,8 +20,11 @@ by the Diataxis framework, so each page serves one kind of need.
 | [Reference][reference]          | Look up verified behaviour and the controls met  |
 | [Explanation][explanation]      | Understand why the package is built as it is     |
 
-The [README][readme] holds the hook catalogue and the option tables.
+The [hook catalogue][catalogue] lists every step and its options. The
+[README][readme] links to it and holds the usage examples and the longer
+behaviour notes.
 
+[catalogue]: reference/hook-catalogue.md
 [explanation]: explanation/index.md
 [how-to]: how-to/index.md
 [readme]: https://github.com/adam-moss/repo-policy-pack#readme
